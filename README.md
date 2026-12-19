@@ -199,8 +199,10 @@ glossary: []
 | 每次改仓库 | 自动检查代码语法和基础测试 | 无 |
 
 **常用操作：**
-- **改公司资料/加产品**：改 `client.config.yaml` → 再点一次 Actions → **client setup** → Run workflow（已写好的文章不会丢）。
-- **绑定自己的域名**：Cloudflare → Workers & Pages → 你的 Pages 项目 → Custom domains → Set up a custom domain，按提示加 DNS 记录；生效后把 `client.config.yaml` 的 `site.domain` 改成你的域名 → 再点一次「client setup」。
+- **改公司资料 / 上下架产品**：直接在 GitHub 网页里改 `client.config.yaml`（改公司信息、`facts`、`products` 列表：加产品就加一项，下架产品就把那一项删掉或注释掉，至少保留 2 个），点 **Commit changes** 提交到 `main` 即可 —— 仓库会自动触发「client setup」重新生成并发布（约 5–8 分钟，已写好的文章不会丢），不用手动点。也可以把这张表交给 WorkBuddy，让它帮你改。
+- **换图 / 加图**：往 `content/materials/` 上传图片并 Commit，同样会自动重跑初始化。
+- **绑定自己的域名（自动）**：先把域名接入 Cloudflare（Cloudflare 控制台 → 添加站点 → 填域名 → 选 Free → 到注册商把 NS 改成 Cloudflare 给的两个地址，等状态变 Active）→ 然后 Actions → **bind domain** → Run workflow → 填域名（如 `www.yourbrand.com`）。工作流会自动建 DNS、把域名加到 Pages 自定义域名、改好 `site.domain`、刷新 Google 验证标签，并自动重跑「client setup」发布到新域名。域名生效需几分钟到几十分钟，期间网页可能短暂打不开，属于正常。
+  - 手工方式：Cloudflare → Workers & Pages → 你的 Pages 项目 → Custom domains 添加域名；再把 `client.config.yaml` 的 `site.domain` 改成你的域名并提交，同样会自动重跑。
 - **手动补跑一次发布**：Actions → **daily publish** → Run workflow。
 - **手动写一篇**：Actions → **content factory** → Run workflow（`topic` 保持 `auto` 即可；`website_url` 填客户官网会先更新事实库）。
 - **忘了后台地址**：打开仓库 `state/infra.json` 里的 `ops_base_url`，后面加 `/admin`。
@@ -225,7 +227,9 @@ glossary: []
 | 配置体检提示「GitHub Secret 缺少 XXX」 | 对应 Secret 没加或名字打错 | 按上面第 4 步补上（注意大小写完全一致） |
 | 「还没找到可用的首屏主视觉图」 | 没上传图，或图片太小/太窄（<1200×480 或 <16KB） | 往 `content/materials/` 传一张横版实拍大图再跑 |
 | 「Cloudflare Token 权限不够或无效」 | API Token 权限没勾全 | 重新建 Token，按 A 步骤勾 4 条权限 |
-| 自定义域名打不开 / 拨测未通过 | 域名还没绑定或 DNS 未生效 | 先去 Cloudflare Pages → Custom domains 绑定；或先把 `site.domain` 留空用 pages.dev |
+| 自定义域名打不开 / 拨测未通过 | 域名还没绑定、DNS 没生效，或域名没接入 Cloudflare | 建议直接跑 Actions → **bind domain**；若报「还没接入 Cloudflare」，先到 Cloudflare 添加站点并改注册商 NS；没绑好前可把 `site.domain` 清空先用 pages.dev |
+| 绑定域名提示「Cloudflare Token 权限不够」 | Token 缺 Zone → DNS:Edit 权限（或域名在别的 Cloudflare 账号下） | 重新建 Token 时在 Zone 权限里加上对应域名的 DNS:Edit；或先把这个域名的 DNS 放到当前账号 |
+| 改了 `client.config.yaml` 没有自动重跑 | 首次初始化还没完成，或改的不是 `main` 分支 | 首次请先跑一次「client setup」；以后提交到 `main` 会自动触发（Actions 里的 **apply changes**） |
 | 初始化步骤「执行失败」 | 看日志最后 5 行中文提示，通常是配置表还有空项 | 按提示补 `client.config.yaml` 后重跑 |
 | 周报/写稿没运行 | 没连接 Google（`GOOGLE_CREDENTIALS_JSON` / `GSC_SERVICE_ACCOUNT_JSON` 都为空）/ 没配 `DEEPSEEK_API_KEY` | 想开启就补对应 Secret，或重新走开通页连接 Google，下次定时自动生效 |
 

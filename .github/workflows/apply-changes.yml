@@ -1,0 +1,45 @@
+name: apply changes
+
+# 改了 client.config.yaml（改资料、上下架产品）或往 content/materials/ 传了新图之后自动生效：
+# 检测到初始化已完成（state/setup_complete.json）→ 自动触发一次「client setup」重新生成并发布。
+# 未初始化的新仓库（开通页正在首次初始化）会安静跳过，避免重复运行。
+on:
+  push:
+    branches: [main]
+    paths:
+      - client.config.yaml
+      - content/materials/**
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: apply-changes
+  cancel-in-progress: true
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查是否已完成初始化
+        id: ready
+        run: |
+          if [ -f state/setup_complete.json ]; then
+            echo "ready=1" >> "$GITHUB_OUTPUT"
+            echo "已初始化：准备触发重新生成"
+          else
+            echo "ready=0" >> "$GITHUB_OUTPUT"
+            echo "尚未完成首次初始化（由开通页或手动触发），本次跳过"
+          fi
+
+      - name: 触发 client setup 重新生成并发布
+        if: steps.ready.outputs.ready == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run client-setup.yml --repo "$GITHUB_REPOSITORY"
+          echo "已触发「client setup」：约 5–8 分钟后网站会按最新配置重建并发布。"

@@ -1,0 +1,73 @@
+name: bind domain
+
+# 绑定正式域名：Actions →「bind domain」→ Run workflow → 填域名（如 www.yourbrand.com）
+# 自动完成：Cloudflare DNS CNAME → Pages 自定义域名 → 更新 client.config.yaml → 刷新 Google 验证标签
+# → 提交后由「apply changes」自动触发「client setup」重新初始化并发布到新域名。
+on:
+  workflow_dispatch:
+    inputs:
+      domain:
+        description: "正式域名（例如 www.yourbrand.com 或 yourbrand.com，不要带 https://）"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bind-domain
+  cancel-in-progress: false
+
+jobs:
+  bind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+      GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 安装运行依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 绑定域名（Cloudflare DNS + Pages 自定义域名 + 配置文件）
+        run: node scripts/bind_domain.mjs --domain "${{ inputs.domain }}" | tee bind_domain.log
+
+      - name: 提交配置变更（提交后会自动触发重新初始化与发布）
+        run: |
+          git config user.name "site-factory-bot"
+          git config user.email "site-factory-bot@users.noreply.github.com"
+          git add client.config.yaml
+          if git diff --cached --quiet; then
+            echo "client.config.yaml 没有变化（域名可能之前已写入）"
+          else
+            git commit -m "chore: bind custom domain ${{ inputs.domain }}"
+            for i in 1 2 3; do
+              git pull --rebase origin main >/dev/null 2>&1 || true
+              if git push; then break; fi
+              sleep 5
+            done
+          fi
+
+      - name: 结果写入运行摘要
+        if: always()
+        run: |
+          {
+            echo "### 绑定域名：${{ inputs.domain }}"
+            echo ""
+            echo '```'
+            cat bind_domain.log 2>/dev/null | tail -40 || echo "没有日志（脚本可能未执行）"
+            echo '```'
+            echo ""
+            echo "域名生效通常需要几分钟（DNS + HTTPS 证书签发）；之后 https://${{ inputs.domain }} 会自动可访问。"
+            echo "如果系统里提示「还没接入 Cloudflare」，先到 Cloudflare 添加站点并把注册商的 NS 改成 Cloudflare 给的两个地址，状态 Active 后再点一次本工作流。"
+          } >> "$GITHUB_STEP_SUMMARY"
