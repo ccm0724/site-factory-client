@@ -31,42 +31,98 @@ function parseSiteIdFromEnvKey(key) {
   return match ? match[1].replace(/_/g, "-").toLowerCase() : null;
 }
 
-async function serviceAccount() {
-  const raw = process.env.GSC_SERVICE_ACCOUNT_JSON;
-  if (!raw) throw new Error("GSC_SERVICE_ACCOUNT_JSON is not configured");
+/**
+ * Google 凭据（二选一，优先 GOOGLE_CREDENTIALS_JSON）：
+ *   - GOOGLE_CREDENTIALS_JSON：开通页「连接 Google 授权」自动写入仓库 Secret 的 authorized_user 凭据
+ *     （{type:"authorized_user", client_id, client_secret, refresh_token}，也兼容 service_account）；
+ *   - GSC_SERVICE_ACCOUNT_JSON：手工配置的服务账号 JSON。
+ */
+export async function loadGoogleCredentials(env = process.env) {
+  const inline = String(env.GOOGLE_CREDENTIALS_JSON || "").trim();
+  if (inline) {
+    let creds;
+    try {
+      creds = JSON.parse(inline);
+    } catch {
+      throw new Error("GOOGLE_CREDENTIALS_JSON is not valid JSON");
+    }
+    if (creds?.type === "authorized_user") {
+      if (!creds.client_id || !creds.client_secret || !creds.refresh_token) {
+        throw new Error("GOOGLE_CREDENTIALS_JSON (authorized_user) is missing client_id, client_secret or refresh_token");
+      }
+      return { kind: "authorized_user", ...creds };
+    }
+    if (!creds?.client_email || !creds?.private_key) {
+      throw new Error("GOOGLE_CREDENTIALS_JSON is missing client_email or private_key");
+    }
+    return { kind: "service_account", ...creds };
+  }
+  const raw = String(env.GSC_SERVICE_ACCOUNT_JSON || "").trim();
+  if (!raw) throw new Error("Google credentials are not configured (GOOGLE_CREDENTIALS_JSON / GSC_SERVICE_ACCOUNT_JSON)");
   const credentials = JSON.parse(raw);
   if (!credentials.client_email || !credentials.private_key) {
     throw new Error("GSC service account JSON is missing client_email or private_key");
   }
-  return credentials;
+  return { kind: "service_account", ...credentials };
 }
 
-async function accessToken(credentials, scope) {
-  const now = Math.floor(Date.now() / 1000);
-  const header = base64url({ alg: "RS256", typ: "JWT" });
-  const claims = base64url({
-    iss: credentials.client_email,
-    scope,
-    aud: "https://oauth2.googleapis.com/token",
-    exp: now + 3600,
-    iat: now,
-  });
-  const signer = crypto.createSign("RSA-SHA256");
-  signer.update(`${header}.${claims}`);
-  const signature = signer.sign(credentials.private_key, "base64url");
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: `${header}.${claims}.${signature}`,
-    }),
-  });
-  const payload = await response.json();
-  if (!response.ok || !payload.access_token) {
-    throw new Error(`Google auth failed (${response.status}: ${payload.error || "unknown"})`);
+const tokenCache = new Map();
+
+export async function accessToken(credentials, scope, fetchImpl = fetch) {
+  const cacheKey = `${credentials.kind || "service_account"}:${credentials.client_email || credentials.refresh_token}:${scope}`;
+  const cached = tokenCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
+
+  let token = "";
+  let expiresIn = 3600;
+  if (credentials.kind === "authorized_user") {
+    // 开通页 OAuth 授权：用 refresh_token 换 access_token（权限范围以授权时客户同意的为准）
+    const response = await fetchImpl("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: credentials.refresh_token,
+        client_id: credentials.client_id,
+        client_secret: credentials.client_secret,
+      }).toString(),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.access_token) {
+      throw new Error(`Google OAuth refresh failed (${response.status}: ${payload.error || "unknown"})`);
+    }
+    token = payload.access_token;
+    expiresIn = Number(payload.expires_in) || 3600;
+  } else {
+    const now = Math.floor(Date.now() / 1000);
+    const header = base64url({ alg: "RS256", typ: "JWT" });
+    const claims = base64url({
+      iss: credentials.client_email,
+      scope,
+      aud: "https://oauth2.googleapis.com/token",
+      exp: now + 3600,
+      iat: now,
+    });
+    const signer = crypto.createSign("RSA-SHA256");
+    signer.update(`${header}.${claims}`);
+    const signature = signer.sign(credentials.private_key, "base64url");
+    const response = await fetchImpl("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion: `${header}.${claims}.${signature}`,
+      }),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.access_token) {
+      throw new Error(`Google auth failed (${response.status}: ${payload.error || "unknown"})`);
+    }
+    token = payload.access_token;
+    expiresIn = Number(payload.expires_in) || 3600;
   }
-  return payload.access_token;
+  tokenCache.set(cacheKey, { token, expiresAt: Date.now() + expiresIn * 1000 });
+  return token;
 }
 
 async function googleJson(url, token, options = {}) {
@@ -254,7 +310,7 @@ async function readGa4(siteUrl, propertyId, credentials, startDate, endDate) {
   };
 }
 
-async function main() {
+export async function main() {
   const startDate = isoDateDaysAgo(LOOKBACK_DAYS);
   const endDate = today();
   const visibility = JSON.parse(await fs.readFile(VISIBILITY_FILE, "utf8"));
@@ -276,7 +332,7 @@ async function main() {
   let siteEntries = [];
   let accountError = null;
   try {
-    credentials = await serviceAccount();
+    credentials = await loadGoogleCredentials();
     token = await accessToken(credentials, "https://www.googleapis.com/auth/webmasters.readonly");
     const accountSites = await googleJson("https://www.googleapis.com/webmasters/v3/sites", token);
     siteEntries = accountSites.siteEntry || [];
@@ -380,21 +436,23 @@ async function main() {
   );
 }
 
-main().catch(async (error) => {
-  const message = safeError(error);
-  const fallback = {
-    mode: "ERROR",
-    generated_at: new Date().toISOString(),
-    error: message,
-    sites: [],
-    data_sources: {
-      google_ranking: { connected: false, source: "Google Search Console API", note: message },
-      indexed_pages: { connected: false, source: "Google Search Console Sitemaps API", note: message },
-      traffic: { connected: false, source: "Google Analytics 4 API", note: message },
-    },
-  };
-  await fs.mkdir(STATE, { recursive: true });
-  await fs.writeFile(GOOGLE_METRICS_FILE, JSON.stringify(fallback, null, 2) + "\n", "utf8");
-  console.error(`[google_metrics] ${message}`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch(async (error) => {
+    const message = safeError(error);
+    const fallback = {
+      mode: "ERROR",
+      generated_at: new Date().toISOString(),
+      error: message,
+      sites: [],
+      data_sources: {
+        google_ranking: { connected: false, source: "Google Search Console API", note: message },
+        indexed_pages: { connected: false, source: "Google Search Console Sitemaps API", note: message },
+        traffic: { connected: false, source: "Google Analytics 4 API", note: message },
+      },
+    };
+    await fs.mkdir(STATE, { recursive: true });
+    await fs.writeFile(GOOGLE_METRICS_FILE, JSON.stringify(fallback, null, 2) + "\n", "utf8");
+    console.error(`[google_metrics] ${message}`);
+    process.exitCode = 1;
+  });
+}

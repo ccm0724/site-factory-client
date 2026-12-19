@@ -397,6 +397,15 @@ def main():
                 injected = _inject_ga4(dst, ga4_id)
                 log.append(f"  ✓ {sid}: GA4 统计代码已注入 {injected} 个页面")
 
+        # 4.8b Google 站点归属验证 meta（开通页一键授权写入 sites.config.yaml 的 site.google.site_verification）
+        gsv_token = str(((site.get("google") or {}).get("site_verification")) or "").strip()
+        if gsv_token:
+            if not re.fullmatch(r"[A-Za-z0-9_-]{10,100}", gsv_token):
+                failures.append(f"{sid}: invalid google site verification token")
+            else:
+                injected = _inject_google_site_verification(dst, gsv_token)
+                log.append(f"  ✓ {sid}: Google 站点验证 meta 已注入 {injected} 个页面")
+
         # 4.9 应用人工/AI 已确认的 SEO 覆盖（标题、描述），只改头部 meta，不动正文
         seo_applied = _apply_seo_overrides(dst, sid)
         if seo_applied:
@@ -550,6 +559,24 @@ def _inject_ga4(root, ga4_id):
             html = html.replace("</head>", snippet + "</head>", 1)
             if "</body>" in html:
                 html = html.replace("</body>", body_snippet + "</body>", 1)
+            open(path, "w", encoding="utf-8").write(html)
+            count += 1
+    return count
+
+
+def _inject_google_site_verification(root, token):
+    """把 Google Search Console 的 META 验证标签注入所有页面 <head>（幂等）。"""
+    snippet = f'\n<meta name="google-site-verification" content="{token}">\n'
+    count = 0
+    for dirpath, _, filenames in os.walk(root):
+        for name in filenames:
+            if not name.lower().endswith(".html"):
+                continue
+            path = os.path.join(dirpath, name)
+            html = open(path, encoding="utf-8").read()
+            if "</head>" not in html or "google-site-verification" in html:
+                continue
+            html = html.replace("</head>", snippet + "</head>", 1)
             open(path, "w", encoding="utf-8").write(html)
             count += 1
     return count

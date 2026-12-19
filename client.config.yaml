@@ -47,6 +47,9 @@ ga4:
   measurement_id: ""     # GA4 衡量 ID（G-XXXXXXXXXX）
   property_id: ""        # GA4 媒体资源 ID（纯数字，读取 GA4 数据用）
 
+google:
+  site_verification: ""  # Search Console 站点验证 token（开通页「连接 Google 授权」自动填写；手工方式留空即可）
+
 # 必填：产品（至少 2 个，建议 3–8 个；name/bullets 用目标语言写，必须真实）
 products: []
 # 示例（复制下面结构到 products: 下，把示例内容换成你的真实产品；注意缩进）：

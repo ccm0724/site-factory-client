@@ -252,12 +252,12 @@ def main():
                 "google_ranking": {
                     "connected": False,
                     "source": "Google Search Console API",
-                    "note": "GSC_SERVICE_ACCOUNT_JSON 未配置",
+                    "note": "Google 凭据未配置（GOOGLE_CREDENTIALS_JSON / GSC_SERVICE_ACCOUNT_JSON）",
                 },
                 "indexed_pages": {
                     "connected": False,
                     "source": "Google Search Console Sitemaps API",
-                    "note": "GSC_SERVICE_ACCOUNT_JSON 未配置",
+                    "note": "Google 凭据未配置（GOOGLE_CREDENTIALS_JSON / GSC_SERVICE_ACCOUNT_JSON）",
                 },
                 "traffic": {
                     "connected": False,

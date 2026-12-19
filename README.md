@@ -136,7 +136,8 @@ glossary: []
 | `OPS_ADMIN_KEY` | 你自己设的一串随机字符（**≥16 位**，建议 24 位字母数字混排；后台登录和管理密钥都用它，请存好） | 必须 |
 | `DEEPSEEK_API_KEY` | DeepSeek API Key（见下方 B） | 自动写稿必须 |
 | `DINGTALK_WEBHOOK_URL` | 钉钉群机器人 Webhook 地址（见下方 C） | 选填 |
-| `GSC_SERVICE_ACCOUNT_JSON` | Google 服务账号 JSON 全文（见下方 D） | 选填 |
+| `GOOGLE_CREDENTIALS_JSON` | 用开通页「连接 Google 授权」时自动写入（无需手工填）；也可手工填 Google 授权 JSON（`authorized_user`） | 自动写入 |
+| `GSC_SERVICE_ACCOUNT_JSON` | Google 服务账号 JSON 全文（手工方式，见下方 D；与 `GOOGLE_CREDENTIALS_JSON` 二选一） | 选填 |
 | `INDEXNOW_KEY` | 16–128 位字母数字随机串（Bing 收录提交用，选填） | 选填 |
 
 ### A. Cloudflare（网站部署 + 运营后台）
@@ -163,6 +164,8 @@ glossary: []
 
 ### D. Google 搜索数据（选填，按需再接）
 > 不配也能正常建站、发布、写稿；只是周度搜索体检不会跑。
+> **推荐**：直接用开通页的「连接 Google 授权」——它会自动建 GA4 媒体资源+数据流、把站点加入 Search Console、生成验证标签，并把凭据写成 `GOOGLE_CREDENTIALS_JSON`，不需要下面 1–5 步。
+> 下面是**手工方式**（不想用一键授权时）：
 1. 打开 https://console.cloud.google.com → 新建项目 → **APIs & Services → Library** 启用两个 API：`Google Search Console API`、`Google Analytics Data API`。
 2. **IAM & Admin → Service Accounts → Create Service Account** → 名字随意 → 创建 → 进入该服务账号 → **Keys → Add key → Create new key → JSON** → 下载 JSON 文件。
 3. 复制 JSON 文件的**全部内容** → 填到 `GSC_SERVICE_ACCOUNT_JSON`。
@@ -224,6 +227,6 @@ glossary: []
 | 「Cloudflare Token 权限不够或无效」 | API Token 权限没勾全 | 重新建 Token，按 A 步骤勾 4 条权限 |
 | 自定义域名打不开 / 拨测未通过 | 域名还没绑定或 DNS 未生效 | 先去 Cloudflare Pages → Custom domains 绑定；或先把 `site.domain` 留空用 pages.dev |
 | 初始化步骤「执行失败」 | 看日志最后 5 行中文提示，通常是配置表还有空项 | 按提示补 `client.config.yaml` 后重跑 |
-| 周报/写稿没运行 | 没配 `GSC_SERVICE_ACCOUNT_JSON` / `DEEPSEEK_API_KEY` | 想开启就补对应 Secret，下次定时自动生效 |
+| 周报/写稿没运行 | 没连接 Google（`GOOGLE_CREDENTIALS_JSON` / `GSC_SERVICE_ACCOUNT_JSON` 都为空）/ 没配 `DEEPSEEK_API_KEY` | 想开启就补对应 Secret，或重新走开通页连接 Google，下次定时自动生效 |
 
 有需要帮忙：把这次 Actions 运行链接发给服务方即可。

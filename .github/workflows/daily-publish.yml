@@ -24,6 +24,7 @@ jobs:
       RADAR_LLM_BASE: https://api.deepseek.com
       RADAR_LLM_MODEL: deepseek-chat
       GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+      GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
       OPS_ADMIN_KEY: ${{ secrets.OPS_ADMIN_KEY }}
       DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
       INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
@@ -55,13 +56,17 @@ jobs:
         if: steps.ctx.outputs.setup_ready == '1'
         run: python run_pipeline.py --skip-monitor
 
+      - name: Verify site in Google Search Console (auto, retry)
+        if: steps.ctx.outputs.setup_ready == '1' && (env.GOOGLE_CREDENTIALS_JSON != '' || env.GSC_SERVICE_ACCOUNT_JSON != '')
+        run: node scripts/google_site_verify.mjs || true
+
       - name: Pull Google Search Console and Analytics metrics
-        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        if: steps.ctx.outputs.setup_ready == '1' && (env.GOOGLE_CREDENTIALS_JSON != '' || env.GSC_SERVICE_ACCOUNT_JSON != '')
         run: node pipelines/google_metrics.mjs
 
-      - name: Skip Google metrics when GSC is not configured
-        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON == ''
-        run: echo "未配置 GSC_SERVICE_ACCOUNT_JSON：跳过搜索/访问指标拉取（不影响网站发布）"
+      - name: Skip Google metrics when Google is not connected
+        if: steps.ctx.outputs.setup_ready == '1' && env.GOOGLE_CREDENTIALS_JSON == '' && env.GSC_SERVICE_ACCOUNT_JSON == ''
+        run: echo "还没连接 Google：跳过搜索/访问指标拉取（不影响网站发布）；在开通页点「连接 Google 授权」即可自动接入"
 
       - name: Deploy to Cloudflare Pages
         if: steps.ctx.outputs.setup_ready == '1'

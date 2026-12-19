@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 25
     env:
       GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+      GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
       DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
       RADAR_LLM_BASE: https://api.deepseek.com
       RADAR_LLM_MODEL: deepseek-chat
@@ -51,36 +52,38 @@ jobs:
         run: node scripts/ci_prepare.mjs --github-env
 
       - name: Skip when not initialized or Google is not connected
-        if: steps.ctx.outputs.setup_ready != '1' || env.GSC_SERVICE_ACCOUNT_JSON == ''
+        if: steps.ctx.outputs.setup_ready != '1' || (env.GOOGLE_CREDENTIALS_JSON == '' && env.GSC_SERVICE_ACCOUNT_JSON == '')
         run: |
           if [ "${{ steps.ctx.outputs.setup_ready }}" != "1" ]; then
             echo "尚未完成初始化：请先到 Actions →「client setup」点一次 Run workflow。"
           else
-            echo "未配置 GSC_SERVICE_ACCOUNT_JSON：跳过每周搜索体检（不影响建站、发布、写稿；以后接上 Google 数据会自动生效）。"
+            echo "还没连接 Google（未配置 GOOGLE_CREDENTIALS_JSON / GSC_SERVICE_ACCOUNT_JSON）：跳过每周搜索体检（不影响建站、发布、写稿；在开通页连接 Google 授权后会自动生效）。"
           fi
 
       - name: Install google-seo-mcp (pinned v0.19.2)
-        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        if: steps.ctx.outputs.setup_ready == '1' && (env.GOOGLE_CREDENTIALS_JSON != '' || env.GSC_SERVICE_ACCOUNT_JSON != '')
         run: |
           git clone --depth 1 --branch v0.19.2 https://github.com/Akxan/google-seo-mcp.git "$RUNNER_TEMP/google-seo-mcp"
           cd "$RUNNER_TEMP/google-seo-mcp"
           npm ci --no-audit --no-fund
           npm run build
 
-      - name: Materialize Google service-account credentials
-        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+      # 开通页「连接 Google 授权」的凭据走 GOOGLE_CREDENTIALS_JSON（google-seo-mcp 直接读取）；
+      # 只有手工配了服务账号 JSON 时才需要落盘成 GOOGLE_APPLICATION_CREDENTIALS。
+      - name: Materialize Google service-account credentials (fallback)
+        if: steps.ctx.outputs.setup_ready == '1' && env.GOOGLE_CREDENTIALS_JSON == '' && env.GSC_SERVICE_ACCOUNT_JSON != ''
         run: |
           printf '%s' "$GSC_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/google-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/google-service-account.json" >> "$GITHUB_ENV"
 
       - name: Run weekly SEO digest and notify
-        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        if: steps.ctx.outputs.setup_ready == '1' && (env.GOOGLE_CREDENTIALS_JSON != '' || env.GSC_SERVICE_ACCOUNT_JSON != '')
         env:
           SEO_MCP_READ_ONLY: "1"
         run: node scripts/seo_weekly_audit.mjs --days 7
 
       - name: AI diagnose and propose title/description fixes
-        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        if: steps.ctx.outputs.setup_ready == '1' && (env.GOOGLE_CREDENTIALS_JSON != '' || env.GSC_SERVICE_ACCOUNT_JSON != '')
         env:
           SEO_MCP_READ_ONLY: "1"
           # 低风险（无数字/认证/价格/客户名等事实声明）的措辞优化自动写入 content/seo-overrides.yaml；
@@ -96,7 +99,7 @@ jobs:
 
       - name: Persist weekly report and SEO overrides
         id: persist
-        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        if: steps.ctx.outputs.setup_ready == '1' && (env.GOOGLE_CREDENTIALS_JSON != '' || env.GSC_SERVICE_ACCOUNT_JSON != '')
         run: |
           git config user.name "site-factory-bot"
           git config user.email "site-factory-bot@users.noreply.github.com"
@@ -126,7 +129,7 @@ jobs:
           fi
 
       - name: Upload weekly report artifact
-        if: always() && steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        if: always() && steps.ctx.outputs.setup_ready == '1' && (env.GOOGLE_CREDENTIALS_JSON != '' || env.GSC_SERVICE_ACCOUNT_JSON != '')
         uses: actions/upload-artifact@v4
         with:
           name: weekly-seo-${{ github.run_id }}

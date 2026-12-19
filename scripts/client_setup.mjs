@@ -105,6 +105,7 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
   const facts = (cfg && typeof cfg.facts === "object" && cfg.facts) || {};
   const company = (cfg && typeof cfg.company === "object" && cfg.company) || {};
   const ga4 = (cfg && typeof cfg.ga4 === "object" && cfg.ga4) || {};
+  const google = (cfg && typeof cfg.google === "object" && cfg.google) || {};
 
   const id = text(site.id);
   if (!id) add("site.id 还没填：站点代号（小写字母/数字/连字符，例如 acme-mx）");
@@ -200,6 +201,12 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
     if (!text(g.anchor)) warnings.push(`glossary 第 ${idx + 1} 条缺少 anchor（术语原文），已忽略`);
   });
 
+  // google 站点验证 token（由开通页一键授权自动填写；手工配置可留空）
+  const siteVerification = text(google.site_verification);
+  if (siteVerification && !/^[A-Za-z0-9_-]{10,100}$/.test(siteVerification)) {
+    add(`google.site_verification 格式不对（"${siteVerification}"）：只能包含字母、数字、下划线和连字符；可留空由开通页自动填写`);
+  }
+
   const clean = {
     site: {
       id,
@@ -240,6 +247,9 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
       measurement_id: text(ga4.measurement_id),
       property_id: text(ga4.property_id),
     },
+    google: {
+      site_verification: /^[A-Za-z0-9_-]{10,100}$/.test(siteVerification) ? siteVerification : "",
+    },
     products: products.map((p) => ({
       sku: text(p.sku),
       name: text(p.name),
@@ -277,9 +287,21 @@ export function checkEnv(env = process.env) {
   if (!text(env.DEEPSEEK_API_KEY)) {
     warnings.push("未配置 DEEPSEEK_API_KEY：网站仍可建站发布，但每周自动写稿会跳过（想开启就补这个 Secret）");
   }
+  const googleOAuth = text(env.GOOGLE_CREDENTIALS_JSON);
   const gsc = text(env.GSC_SERVICE_ACCOUNT_JSON);
-  if (!gsc) {
-    warnings.push("未配置 GSC_SERVICE_ACCOUNT_JSON：搜索报表/周度体检/指标会跳过（不影响建站、发布、写稿；以后补上也行）");
+  if (!googleOAuth && !gsc) {
+    warnings.push("未连接 Google（未配置 GOOGLE_CREDENTIALS_JSON / GSC_SERVICE_ACCOUNT_JSON）：访问量、搜索报表与周度体检会跳过（不影响建站、发布、写稿；以后在开通页连接 Google 或补这个 Secret 即可）");
+  } else if (googleOAuth) {
+    try {
+      const parsed = JSON.parse(googleOAuth);
+      if (parsed?.type === "authorized_user") {
+        if (!parsed.client_id || !parsed.client_secret || !parsed.refresh_token) throw new Error("missing fields");
+      } else if (!parsed?.client_email || !parsed?.private_key) {
+        throw new Error("missing fields");
+      }
+    } catch {
+      errors.push("GOOGLE_CREDENTIALS_JSON 不是有效的 Google 授权凭据（由开通页连接 Google 授权时自动生成；authorized_user 需含 client_id、client_secret、refresh_token）；不想现在接就先删掉这个 Secret");
+    }
   } else {
     try {
       const parsed = JSON.parse(gsc);
@@ -629,6 +651,7 @@ export async function runClientSetup(options = {}) {
               },
             }
           : {}),
+        ...(clean.google.site_verification ? { google: { site_verification: clean.google.site_verification } } : {}),
       },
     ],
   };
