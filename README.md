@@ -206,6 +206,7 @@ glossary: []
 - **手动补跑一次发布**：Actions → **daily publish** → Run workflow。
 - **手动写一篇**：Actions → **content factory** → Run workflow（`topic` 保持 `auto` 即可；`website_url` 填客户官网会先更新事实库）。
 - **忘了后台地址**：打开仓库 `state/infra.json` 里的 `ops_base_url`，后面加 `/admin`。
+- **遇到问题 / 想让 agent 帮你改**：把仓库拉到本地，用 WorkBuddy 打开这个仓库文件夹——技能 `site-factory-ops` 已内置在 `.workbuddy/skills/` 里会自动生效；对它说「我是 Site Factory 客户，帮我改 xxx / 查 xxx」并附上仓库地址即可。它只会在**你本人已登录的** GitHub / Cloudflare / Google 账号里操作；需要登录或付款时会停下来让你自己来，不会索要密码或密钥。不用 WorkBuddy 的话，其他 agent 也可以直接读 `.workbuddy/skills/site-factory-ops/SKILL.md` 照着做。
 
 ---
 
@@ -217,6 +218,8 @@ glossary: []
 4. **不要用外挂批量做外链**：本站点不做批量外链/买链接；优先把内容和收录做好。
 5. **流量预期**：新站被 Google 收录通常要几天到几周，自然流量一般 3–6 个月起量；我们不承诺排名、流量或询盘数量。
 6. 第一次用建议先用 `pages.dev` 测试地址跑通，确认没问题再绑正式域名。
+7. **账号安全**：GitHub、Google、Cloudflare 建议都开两步验证；运营后台的管理密钥只自己保存，别发到群里；钉钉里的确认链接带 token，只自己点。怀疑后台密钥泄露：到仓库 Settings → Secrets 换一个新的 `OPS_ADMIN_KEY`，再重跑一次 `client setup`。
+8. **仓库保持私有**：不要把仓库改成公开，也不要把陌生人加为 Collaborator。知道站点名字或网址并不能改你的站——修改权限只来自你本人登录账号后的授权。
 
 ---
 
