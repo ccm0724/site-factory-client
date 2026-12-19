@@ -1,0 +1,81 @@
+# ============================================================
+# 客户站信息表 —— 你只需要改这一个文件（其余都自动）
+# 填好后：上传图片到 content/materials/ → 配好 GitHub Secrets → 点 Actions「客户站一键初始化」
+# 详细图文步骤见 README.md（本仓库首页）
+# ============================================================
+version: 1
+
+site:
+  id: ""                 # 必填：站点代号，小写字母/数字/连字符，例如 acme-mx
+  name: ""               # 必填：站点/公司展示名（当地语言或英文）
+  brand: ""              # 必填：品牌短名，会加在网页标题后面，例如 ACME
+  lang: ""               # 必填：目标语言，只支持 es-MX（西语-墨西哥）或 vi-VN（越语-越南）
+  domain: ""             # 选填：正式域名（如 www.yourbrand.com）；暂时没有就留空，先用 pages.dev 测试地址
+  project: ""            # 必填：Cloudflare Pages 项目名（小写字母/数字/连字符，3–53 位，例如 acme-site）
+  industry: "auto"       # 选填：行业骨架。auto 自动匹配；也可填 industrial-equipment（工业设备/制造）或 logistics-manufacturing（服务/物流/制造服务）
+  sector: ""             # 必填（industry=auto 时）：行业描述（当地语言），例如 bombas y filtración industrial
+  product: ""            # 必填：主打产品/品类（当地语言），例如 bombas industriales
+  market: ""             # 必填：目标客户/市场（当地语言），例如 plantas de agua en México
+  origin: ""             # 必填：工厂/公司所在地（当地语言），例如 Monterrey, México
+  years: 0               # 必填：行业年限（数字，例如 12）
+  email: ""              # 选填：询盘接收邮箱（会显示在网站联系区）
+  phone: ""              # 选填：联系电话（会显示在网站联系区）
+  primary_color: "#127bbf"   # 选填：品牌主色（#RRGGBB），默认蓝色
+  accent_color: "#12b287"    # 选填：强调色（#RRGGBB），默认青绿
+
+# 关键事实（必须真实，会显示在网站首页第二屏；没有的不要编）
+facts:
+  lead_time: ""          # 必填：交期，例如 15–30 días
+  capacity: ""           # 必填：业绩/产能，例如 300+ plantas 或 200+ proyectos
+  certification: ""      # 必填：认证，例如 ISO 9001（确实没有就按真实情况写，不要编造）
+  response: ""           # 必填：技术响应时间，例如 24 h
+
+website_url: ""          # 选填：客户官网（系统会抓取公开页面辅助补充事实与图片；没有就留空，只用上传资料）
+
+# 选填：公司信息（不填就用上面的站名/所在地/产品自动生成）
+company:
+  name_zh: ""            # 公司中文名（可留空）
+  name_en: ""            # 公司英文/当地注册名（可留空，默认用 site.name）
+  location: ""           # 所在地（默认用 site.origin）
+  founded: ""            # 成立时间/年份（如 2012）
+  employees: ""          # 员工规模（如 50-100）
+  certifications: []     # 认证列表（默认用 facts.certification），如 ["ISO 9001"]
+  strengths: []          # 真实优势 2–4 条（当地语言或中文均可，写稿会引用），如 ["自有工厂，直供价格", "15 年行业经验"]
+
+# 选填：GA4 统计（以后要接也行；先留空）
+ga4:
+  measurement_id: ""     # GA4 衡量 ID（G-XXXXXXXXXX）
+  property_id: ""        # GA4 媒体资源 ID（纯数字，读取 GA4 数据用）
+
+# 必填：产品（至少 2 个，建议 3–8 个；name/bullets 用目标语言写，必须真实）
+products: []
+# 示例（复制下面结构到 products: 下，把示例内容换成你的真实产品；注意缩进）：
+# products:
+#   - sku: "bomba-centrifuga"
+#     name: "Bomba centrífuga industrial"
+#     name_en: "Industrial centrifugal pump"
+#     tag: "Alta eficiencia"
+#     bullets:
+#       - "Caudal: hasta 200 m³/h"
+#       - "Presión: hasta 16 bar"
+#       - "Motor IE3 disponible"
+#     image: ""
+#     cta: "Solicitar cotización →"
+#   - sku: "sistema-filtracion"
+#     name: "Sistema de filtración industrial"
+#     name_en: "Industrial filtration system"
+#     tag: "A medida"
+#     bullets:
+#       - "Filtración 5–100 μm"
+#       - "Cabezal en acero inoxidable 304"
+#     image: ""
+#     cta: "Solicitar cotización →"
+
+# 选填：术语表（统一写稿用词；不填会自动用产品名做术语）
+# 示例：
+# glossary:
+#   - anchor: "bomba centrífuga"
+#     en: "centrifugal pump"
+#     es-MX: "bomba centrífuga"
+#     vi-VN: "bơm ly tâm"
+glossary: []

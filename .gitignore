@@ -1,0 +1,11 @@
+# 客户站模板 · 忽略清单
+.env
+.env.*
+node_modules/
+__pycache__/
+*.pyc
+state/
+dist/
+.wrangler/
+# 由 scripts/client_infra.mjs 现场生成（含 KV 命名空间 id），不入库
+ops/worker/wrangler.client.toml

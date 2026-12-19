@@ -1,0 +1,141 @@
+# 行业样板站骨架：B2B 工业设备 / 合同制造
+# 用法：node scripts/scaffold_site.mjs --industry industrial-equipment --site acme-mx ...
+# 占位符：{brand} {product} {market} {origin} {years}
+# 文案只提供结构与通用句式；具体产品、交期、产能、认证由 --facts 与 sites.config 提供（禁止编造）。
+version: 1
+id: industrial-equipment
+name: "Industrial equipment & contract manufacturing (B2B)"
+description: "Hero → trust strip → catalog → advantages → FAQ → RFQ. Generic manufacturer skeleton with two locales."
+pick_when: "泵/阀/过滤/包装机械/建材/五金等工厂直供工业品：需要产品目录、参数卡与工厂事实条的制造型企业"
+keywords: [pump, pumps, valve, valves, filter, filters, bomba, bombas, válvula, válvulas, filtro, filtros, may bom, máy bơm, van, lọc, equipment, equipos, maquinaria, machinery, industrial equipment, spare parts, repuestos, phụ tùng, oem parts, packaging machine, máy móc, thiết bị công nghiệp, membrana, membrane, mbr]
+supported_langs: [es-MX, vi-VN]
+# 行业默认区块顺序：scaffold_site.mjs 按此顺序渲染，可按站点用 --layout 覆盖
+layout: [hero, trust_strip, catalog, advantages, faq, contact]
+locales:
+  es:
+    template_id: template-c-industrial-es
+    title: "{brand} | {product}"
+    meta_description: "Fabricante de {product} para {market}. Consulte plazos de producción, capacidad de planta, certificaciones y solicite una cotización técnica."
+    kicker: "FABRICANTE · {years}+ AÑOS · {origin}"
+    hero_title: "{product} para {market}"
+    hero_image_alt: "Planta de {brand} fabricando {product} en {origin}"
+    hero_text: "{brand} fabrica {product} en {origin}. Experiencia de {years}+ años, atención directa de fábrica y respuesta técnica en 24 h."
+    cta_primary: "Solicitar cotización"
+    cta_secondary: "Ver productos"
+    nav: {products: "Productos", advantages: "Ventajas", faq: "Preguntas", nav_cta: "Cotizar"}
+    ids: {products: "productos", contact: "contacto"}
+    sections:
+      products:
+        kicker: "CATÁLOGO"
+        title: "Productos y soluciones"
+        text: "Especificaciones claras para compradores técnicos. Cada producto enlaza a su ficha con parámetros y aplicación."
+      advantages:
+        kicker: "POR QUÉ {brand}"
+        title: "Ventajas para compradores industriales"
+        text: "Lo que revisa un área de compras antes de pedir una cotización."
+      faq:
+        kicker: "FAQ"
+        title: "Preguntas frecuentes"
+        text: "Respuestas directas para compradores y despachos de ingeniería."
+      contact:
+        kicker: "COTIZACIÓN"
+        title: "Solicite una cotización técnica"
+        text: "Indique producto, cantidad, aplicación y mercado de destino. Respondemos en 24 h hábiles."
+        info_title: "Contacto directo de fábrica"
+        info_text: "También puede enviarnos especificaciones por correo o mensajería."
+    advantages:
+      - title: "Fábrica propia, precio directo"
+        text: "Sin intermediarios: control de calidad y trazabilidad desde la materia prima hasta el embarque."
+      - title: "Plazo de entrega definido"
+        text: "Confirmamos calendario de producción y documentación de exportación antes de aceptar el pedido."
+      - title: "Soporte técnico 24 h"
+        text: "Un ingeniero responde con propuesta inicial y datos de selección para su aplicación."
+    faq:
+      - question: "¿Cuál es el plazo de producción y entrega?"
+        answer: "El plazo estándar de producción es el indicado en la franja de datos clave; el tránsito marítimo se cotiza según puerto de destino."
+      - question: "¿Pueden fabricar según nuestra especificación?"
+        answer: "Sí. Comparta planos, normas aplicables y volumen estimado; respondemos con factibilidad y propuesta técnica."
+      - question: "¿Qué certificaciones y documentos de exportación entregan?"
+        answer: "Entregamos certificado de calidad, lista de empaque, factura comercial y documentos de origen según el destino."
+    form:
+      name: "Nombre"
+      email: "Correo electrónico"
+      message: "Requisitos del proyecto (producto, cantidad, destino)"
+      submit: "Enviar solicitud"
+      note: "Usamos sus datos solo para responder esta cotización."
+    footer: "Fabricante industrial · Respuesta técnica en 24 h"
+    facts_aria: "Datos clave de fábrica"
+    facts_labels:
+      lead_time: "Plazo de producción estándar"
+      capacity: "Capacidad de planta"
+      certification: "Certificación de calidad"
+      response: "Respuesta técnica inicial"
+    # 缺资料时的中性补位文案（--fill-missing 才启用；只写不承诺数字/证书的措辞，写入 site-facts 并标记 needs_review）
+    fact_fallbacks:
+      lead_time: { value: "Según pedido", label: "Plazo de producción confirmado en la cotización" }
+      capacity: { value: "{years}+ años", label: "Experiencia fabricando {product}" }
+      certification: { value: "Control por lote", label: "Inspección de calidad en cada lote" }
+      response: { value: "24 h", label: "Respuesta técnica inicial (tiempo objetivo)" }
+  vi:
+    template_id: template-c-industrial-vi
+    title: "{brand} | {product}"
+    meta_description: "Nhà sản xuất {product} cho {market}. Xem thời gian sản xuất, năng lực nhà máy, chứng nhận chất lượng và gửi yêu cầu báo giá kỹ thuật."
+    kicker: "NHÀ SẢN XUẤT · {years}+ NĂM · {origin}"
+    hero_title: "{product} cho {market}"
+    hero_image_alt: "Nhà máy {brand} sản xuất {product} tại {origin}"
+    hero_text: "{brand} sản xuất {product} tại {origin}. Kinh nghiệm {years}+ năm, làm việc trực tiếp với nhà máy và phản hồi kỹ thuật trong 24 giờ."
+    cta_primary: "Yêu cầu báo giá"
+    cta_secondary: "Xem sản phẩm"
+    nav: {products: "Sản phẩm", advantages: "Ưu điểm", faq: "Hỏi đáp", nav_cta: "Báo giá"}
+    ids: {products: "sanpham", contact: "lienhe"}
+    sections:
+      products:
+        kicker: "DANH MỤC"
+        title: "Sản phẩm và giải pháp"
+        text: "Thông số rõ ràng cho người mua kỹ thuật. Mỗi sản phẩm liên kết tới trang chi tiết với thông số và ứng dụng."
+      advantages:
+        kicker: "VÌ SAO {brand}"
+        title: "Ưu điểm cho người mua công nghiệp"
+        text: "Những điều bộ phận mua hàng kiểm tra trước khi yêu cầu báo giá."
+      faq:
+        kicker: "FAQ"
+        title: "Câu hỏi thường gặp"
+        text: "Trả lời trực tiếp cho người mua và phòng kỹ thuật."
+      contact:
+        kicker: "BÁO GIÁ"
+        title: "Gửi yêu cầu báo giá kỹ thuật"
+        text: "Nêu rõ sản phẩm, số lượng, ứng dụng và thị trường đích. Chúng tôi phản hồi trong 24 giờ làm việc."
+        info_title: "Liên hệ trực tiếp nhà máy"
+        info_text: "Bạn cũng có thể gửi thông số kỹ thuật qua email hoặc tin nhắn."
+    advantages:
+      - title: "Nhà máy trực tiếp, giá gốc"
+        text: "Không qua trung gian: kiểm soát chất lượng và truy xuất nguồn gốc từ nguyên liệu đến lúc xuất hàng."
+      - title: "Thời gian giao hàng rõ ràng"
+        text: "Chốt lịch sản xuất và chứng từ xuất khẩu trước khi xác nhận đơn hàng."
+      - title: "Hỗ trợ kỹ thuật 24 giờ"
+        text: "Kỹ sư phản hồi kèm đề xuất sơ bộ và dữ liệu lựa chọn phù hợp ứng dụng."
+    faq:
+      - question: "Thời gian sản xuất và giao hàng là bao lâu?"
+        answer: "Thời gian sản xuất tiêu chuẩn ghi ở dải thông tin chính; thời gian vận chuyển đường biển báo theo cảng đích."
+      - question: "Có thể sản xuất theo quy cách của chúng tôi không?"
+        answer: "Có. Hãy gửi bản vẽ, tiêu chuẩn áp dụng và sản lượng dự kiến; chúng tôi phản hồi tính khả thi và đề xuất kỹ thuật."
+      - question: "Cung cấp những chứng nhận và chứng từ xuất khẩu nào?"
+        answer: "Chúng tôi cung cấp chứng nhận chất lượng, phiếu đóng gói, hóa đơn thương mại và chứng từ xuất xứ theo thị trường."
+    form:
+      name: "Họ tên"
+      email: "Email"
+      message: "Yêu cầu dự án (sản phẩm, số lượng, thị trường)"
+      submit: "Gửi yêu cầu"
+      note: "Thông tin chỉ dùng để phản hồi yêu cầu báo giá này."
+    footer: "Nhà sản xuất công nghiệp · Phản hồi kỹ thuật trong 24 giờ"
+    facts_aria: "Thông tin nhà sản xuất"
+    facts_labels:
+      lead_time: "Thời gian sản xuất tiêu chuẩn"
+      capacity: "Năng lực nhà máy"
+      certification: "Chứng nhận chất lượng"
+      response: "Phản hồi kỹ thuật ban đầu"
+    fact_fallbacks:
+      lead_time: { value: "Theo đơn hàng", label: "Thời gian sản xuất xác nhận khi báo giá" }
+      capacity: { value: "{years}+ năm", label: "Kinh nghiệm sản xuất {product}" }
+      certification: { value: "Kiểm tra từng lô", label: "Kiểm soát chất lượng từng lô" }
+      response: { value: "24 giờ", label: "Phản hồi kỹ thuật ban đầu (mục tiêu)" }

@@ -1,0 +1,136 @@
+name: daily publish
+
+on:
+  schedule:
+    - cron: "0 13 * * *" # 21:00 Beijing
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site-factory-daily
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_ENABLED: "1"
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      RADAR_LLM_BASE: https://api.deepseek.com
+      RADAR_LLM_MODEL: deepseek-chat
+      GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+      OPS_ADMIN_KEY: ${{ secrets.OPS_ADMIN_KEY }}
+      DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
+      INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Node dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Prepare runtime context
+        id: ctx
+        run: node scripts/ci_prepare.mjs --github-env
+
+      - name: Skip when not initialized yet
+        if: steps.ctx.outputs.setup_ready != '1'
+        run: echo "尚未完成初始化：请先到 Actions →「client setup」点一次 Run workflow。"
+
+      - name: Run gated pipeline
+        if: steps.ctx.outputs.setup_ready == '1'
+        run: python run_pipeline.py --skip-monitor
+
+      - name: Pull Google Search Console and Analytics metrics
+        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        run: node pipelines/google_metrics.mjs
+
+      - name: Skip Google metrics when GSC is not configured
+        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON == ''
+        run: echo "未配置 GSC_SERVICE_ACCOUNT_JSON：跳过搜索/访问指标拉取（不影响网站发布）"
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.ctx.outputs.setup_ready == '1'
+        run: |
+          npx --yes wrangler pages deploy "dist/${SITE_ID}" --project-name="${PAGES_PROJECT}" --branch=main --commit-dirty=true
+          python pipelines/06_publish.py --mark-published --site="${SITE_ID}" --deployment-id=cloudflare-pages
+
+      - name: Submit new URLs to IndexNow (optional)
+        if: steps.ctx.outputs.setup_ready == '1' && env.INDEXNOW_KEY != ''
+        run: python pipelines/07_indexnow.py --live
+
+      - name: Monitor live routes
+        if: steps.ctx.outputs.setup_ready == '1'
+        run: python pipelines/08_monitor.py --live
+
+      - name: Build operations metrics snapshot
+        if: steps.ctx.outputs.setup_ready == '1'
+        run: python pipelines/10_metrics.py
+
+      - name: Push metrics snapshot to ops dashboard
+        if: steps.ctx.outputs.setup_ready == '1'
+        run: |
+          if [ -n "$OPS_METRICS_URL" ] && [ -n "$OPS_ADMIN_KEY" ]; then
+            curl --fail-with-body -sS -X POST "$OPS_METRICS_URL" \
+              -H "X-Admin-Key: $OPS_ADMIN_KEY" \
+              -H "Content-Type: application/json" \
+              --data-binary @state/metrics_report.json
+            echo ""
+          else
+            echo "未配置运营后台：跳过指标推送"
+          fi
+
+      - name: Send alert notifications
+        if: always() && steps.ctx.outputs.setup_ready == '1'
+        run: |
+          node scripts/notify.mjs \
+            --workflow-status "${{ job.status }}" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true
+
+      - name: Persist generated content and state
+        if: steps.ctx.outputs.setup_ready == '1'
+        run: |
+          git config user.name "site-factory-bot"
+          git config user.email "site-factory-bot@users.noreply.github.com"
+          for p in content/drafts content/topics/pool.yaml content/facts content/seo-overrides.yaml sites; do
+            if [ -e "$p" ]; then git add "$p"; fi
+          done
+          if [ -d state ]; then git add -f state; fi
+          if git diff --cached --quiet; then
+            echo "没有需要保存的变更"
+          else
+            git commit -m "chore: automated site factory release"
+            for i in 1 2 3; do
+              git pull --rebase origin main >/dev/null 2>&1 || true
+              if git push; then break; fi
+              sleep 5
+            done
+          fi
+
+      - name: Upload daily report artifact
+        if: always() && steps.ctx.outputs.setup_ready == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-report-${{ github.run_id }}
+          path: |
+            state/daily-report.html
+            state/pipeline.log
+            state/qa_report.json
+            state/build_report.json
+            state/indexnow_report.json
+            state/google_metrics.json
+            state/monitor_latest.json

@@ -1,0 +1,762 @@
+#!/usr/bin/env node
+/**
+ * client_setup.mjs — 客户站一键初始化（读取 client.config.yaml → 生成内容/站点/事实库）
+ *
+ * 用法：
+ *   node scripts/client_setup.mjs --check-only [--skip-env] [--json]   # 只体检，不写任何文件
+ *   node scripts/client_setup.mjs [--root <dir>] [--json]             # 体检 + 生成站点/内容/事实库
+ *
+ * 设计目标：
+ *   - 客户只改一个文件（client.config.yaml）+ 上传图片到 content/materials/ + 配好 GitHub Secrets；
+ *   - 缺什么直接用大白话说清楚（不出现堆栈/英文报错），第一次点按钮就能跑通；
+ *   - 不编造事实：profile / site-facts / catalog 全部来自客户填写；官网抓取只补充素材；
+ *   - 每一步可重复执行（幂等）：改完配置再点一次即可重新生成。
+ */
+import fs from "node:fs/promises";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
+const IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]);
+const SUPPORTED_LANGS = ["es-MX", "vi-VN"];
+const SITE_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const PROJECT_RE = /^[a-z0-9][a-z0-9-]{1,52}$/;
+const SKU_RE = /^[a-z0-9][a-z0-9-]*$/;
+const DOMAIN_RE = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const LABELS = {
+  es: { cta: "Solicitar cotización →", timezone: "America/Mexico_City" },
+  vi: { cta: "Yêu cầu báo giá →", timezone: "Asia/Ho_Chi_Minh" },
+};
+
+function parseCli(argv) {
+  const args = { root: DEFAULT_ROOT, checkOnly: false, skipEnv: false, json: false, force: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === "--check-only") args.checkOnly = true;
+    else if (a === "--skip-env") args.skipEnv = true;
+    else if (a === "--json") args.json = true;
+    else if (a === "--force") args.force = true;
+    else if (a === "--help" || a === "-h") args.help = true;
+    else if (a === "--root") args.root = path.resolve(argv[++i] || ".");
+    else if (a.startsWith("--root=")) args.root = path.resolve(a.slice(7));
+  }
+  return args;
+}
+
+async function walkFiles(dir, base = dir) {
+  const out = [];
+  let entries;
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    if (entry.name === "assets" || entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+    const abs = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...await walkFiles(abs, base));
+    else if (entry.isFile()) out.push(path.relative(base, abs).replaceAll("\\", "/"));
+  }
+  return out;
+}
+
+function text(value) {
+  if (value === null || value === undefined) return "";
+  return String(value).trim();
+}
+
+function asList(value) {
+  if (Array.isArray(value)) return value.map((v) => text(v)).filter(Boolean);
+  const s = text(value);
+  return s ? [s] : [];
+}
+
+async function readConfigFile(root) {
+  const configPath = path.join(root, "client.config.yaml");
+  let raw;
+  try {
+    raw = await fs.readFile(configPath, "utf8");
+  } catch {
+    return { error: "找不到 client.config.yaml（请确认仓库根目录有这个文件）" };
+  }
+  let doc;
+  try {
+    doc = parseYaml(raw);
+  } catch (error) {
+    return { error: `client.config.yaml 格式写错了（YAML 解析失败）：${String(error?.message || error).slice(0, 200)}` };
+  }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) {
+    return { error: "client.config.yaml 内容为空或格式不对（需要是一个 YAML 对象）" };
+  }
+  return { config: doc, raw };
+}
+
+export function validateConfig(cfg, { root, images = [] } = {}) {
+  const errors = [];
+  const warnings = [];
+  const add = (msg) => errors.push(msg);
+
+  const site = (cfg && typeof cfg.site === "object" && cfg.site) || {};
+  const facts = (cfg && typeof cfg.facts === "object" && cfg.facts) || {};
+  const company = (cfg && typeof cfg.company === "object" && cfg.company) || {};
+  const ga4 = (cfg && typeof cfg.ga4 === "object" && cfg.ga4) || {};
+
+  const id = text(site.id);
+  if (!id) add("site.id 还没填：站点代号（小写字母/数字/连字符，例如 acme-mx）");
+  else if (!SITE_ID_RE.test(id)) add(`site.id 格式不对（"${id}"）：只能用小写字母、数字、连字符，例如 acme-mx`);
+
+  const brand = text(site.brand);
+  if (!brand) add("site.brand 还没填：品牌短名（如 ACME），会加在网页标题后面");
+
+  const name = text(site.name);
+  if (!name) add("site.name 还没填：站点/公司展示名（当地语言或英文）");
+
+  const lang = text(site.lang);
+  if (!lang) add(`site.lang 还没填：选 es-MX（西语-墨西哥）或 vi-VN（越语-越南）`);
+  else if (!SUPPORTED_LANGS.includes(lang)) add(`site.lang 目前只支持 ${SUPPORTED_LANGS.join(" 或 ")}，收到 "${lang}"`);
+
+  const project = text(site.project);
+  if (!project) add("site.project 还没填：Cloudflare Pages 项目名（小写字母/数字/连字符，例如 acme-site，需全球唯一）");
+  else if (!PROJECT_RE.test(project)) add(`site.project 格式不对（"${project}"）：3–53 位小写字母/数字/连字符，不能以连字符开头或结尾`);
+
+  let domain = text(site.domain).replace(/^https?:\/\//i, "").replace(/\/+$/, "").toLowerCase();
+  if (domain && !DOMAIN_RE.test(domain)) add(`site.domain 格式不对（"${domain}"）：应类似 www.yourbrand.com；暂时没有域名就留空 ""`);
+  if (!domain) warnings.push("site.domain 留空：会先用 <project>.pages.dev 作为测试域名，绑定正式域名后改这里再重跑初始化即可");
+
+  const product = text(site.product);
+  if (!product) add("site.product 还没填：主打产品/品类（当地语言，例如 bombas industriales）");
+  const market = text(site.market);
+  if (!market) add("site.market 还没填：目标客户/市场（当地语言，例如 plantas de agua en México）");
+  const origin = text(site.origin);
+  if (!origin) add("site.origin 还没填：工厂/公司所在地（当地语言）");
+  const years = Number(site.years);
+  if (!site.years && site.years !== 0) add("site.years 还没填：行业年限（数字，例如 12）");
+  else if (!Number.isFinite(years) || years <= 0) add(`site.years 必须是大于 0 的数字，收到 "${site.years}"`);
+  const email = text(site.email);
+  if (email && !EMAIL_RE.test(email)) add(`site.email 邮箱格式不对（"${email}"）`);
+  if (!email) warnings.push("site.email 留空：网站联系区不会显示邮箱（建议填上）");
+
+  const industry = text(site.industry) || "auto";
+  if (!["auto", "industrial-equipment", "logistics-manufacturing"].includes(industry)) {
+    add(`site.industry 只能填 auto / industrial-equipment / logistics-manufacturing，收到 "${industry}"`);
+  }
+  if (industry === "auto" && !text(site.sector) && !product && !market) {
+    add("site.industry 是 auto 时，请填 site.sector（行业描述，例如 bombas y filtración industrial）帮助自动匹配行业骨架");
+  }
+
+  for (const [key, label] of [
+    ["lead_time", "交期（如 15–30 días）"],
+    ["capacity", "业绩/产能（如 300+ plantas / 200+ proyectos）"],
+    ["certification", "认证（如 ISO 9001；没有请按真实情况填写，不要编造）"],
+    ["response", "技术响应时间（如 24 h）"],
+  ]) {
+    if (!text(facts[key])) add(`facts.${key} 还没填：${label}（必须真实，会显示在网站首页第二屏）`);
+  }
+
+  const websiteUrl = text(cfg.website_url);
+  if (websiteUrl) {
+    try {
+      const u = new URL(websiteUrl);
+      if (!/^https?:$/.test(u.protocol)) throw new Error("bad protocol");
+    } catch {
+      add(`website_url 不是合法网址（"${websiteUrl}"）：应类似 https://www.yourbrand.com；没有就留空`);
+    }
+  }
+
+  // products
+  const products = Array.isArray(cfg.products) ? cfg.products : [];
+  if (products.length < 2) add("products 至少填 2 个产品（复制示例再填几个，3–8 个最好）");
+  const seenSku = new Set();
+  products.forEach((p, idx) => {
+    const n = idx + 1;
+    if (!p || typeof p !== "object") {
+      add(`products 第 ${n} 项格式不对（应是一个产品对象）`);
+      return;
+    }
+    const sku = text(p.sku);
+    if (!sku) add(`products 第 ${n} 项缺 sku（产品短代号，小写英文/数字/连字符）`);
+    else if (!SKU_RE.test(sku)) add(`products 第 ${n} 项 sku 格式不对（"${sku}"）：只用小写字母/数字/连字符`);
+    else if (seenSku.has(sku)) add(`products 第 ${n} 项 sku 重复（"${sku}"）`);
+    else seenSku.add(sku);
+    if (!text(p.name)) add(`products 第 ${n} 项缺 name（产品名，用 ${lang || "当地语言"} 写）`);
+    const bullets = asList(p.bullets);
+    if (bullets.length < 1) add(`products 第 ${n} 项（${text(p.name) || sku || "未命名"}）缺 bullets：至少写 1 条真实规格/卖点`);
+  });
+
+  const imagesFromDisk = Array.isArray(images) ? images : [];
+  if (root && !imagesFromDisk.length) {
+    add("没找到任何图片：请先往 content/materials/ 文件夹上传至少 1 张横版实拍图（工厂/产品/场景，宽 ≥1200px、高 ≥480px、JPG/PNG/WebP、≥16KB）；再加 1 张 logo 更好");
+  }
+
+  // glossary (optional)
+  const glossary = Array.isArray(cfg.glossary) ? cfg.glossary : [];
+  glossary.forEach((g, idx) => {
+    if (!g || typeof g !== "object") return;
+    if (!text(g.anchor)) warnings.push(`glossary 第 ${idx + 1} 条缺少 anchor（术语原文），已忽略`);
+  });
+
+  const clean = {
+    site: {
+      id,
+      brand,
+      name,
+      lang,
+      domain: domain || `${project}.pages.dev`,
+      customDomain: domain || "",
+      project,
+      industry,
+      sector: text(site.sector),
+      product,
+      market,
+      origin,
+      years: Number.isFinite(years) ? years : 0,
+      email,
+      phone: text(site.phone),
+      primary: /^#[0-9a-fA-F]{6}$/.test(text(site.primary_color)) ? text(site.primary_color) : "#127bbf",
+      accent: /^#[0-9a-fA-F]{6}$/.test(text(site.accent_color)) ? text(site.accent_color) : "#12b287",
+    },
+    facts: {
+      lead_time: text(facts.lead_time),
+      capacity: text(facts.capacity),
+      certification: text(facts.certification),
+      response: text(facts.response),
+    },
+    company: {
+      name_zh: text(company.name_zh),
+      name_en: text(company.name_en) || name,
+      location: text(company.location) || origin,
+      founded: text(company.founded),
+      employees: text(company.employees),
+      certifications: asList(company.certifications).length ? asList(company.certifications) : (text(facts.certification) ? [text(facts.certification)] : []),
+      strengths: asList(company.strengths),
+    },
+    website_url: websiteUrl,
+    ga4: {
+      measurement_id: text(ga4.measurement_id),
+      property_id: text(ga4.property_id),
+    },
+    products: products.map((p) => ({
+      sku: text(p.sku),
+      name: text(p.name),
+      name_en: text(p.name_en) || text(p.name),
+      tag: text(p.tag),
+      bullets: asList(p.bullets),
+      image: text(p.image),
+      cta: text(p.cta),
+    })),
+    glossary: glossary
+      .filter((g) => g && typeof g === "object" && text(g.anchor))
+      .map((g) => ({
+        anchor: text(g.anchor),
+        en: text(g.en) || text(g.anchor),
+        ...(text(g["es-MX"]) ? { "es-MX": text(g["es-MX"]) } : {}),
+        ...(text(g["vi-VN"]) ? { "vi-VN": text(g["vi-VN"]) } : {}),
+      })),
+  };
+  return { errors, warnings, clean };
+}
+
+export function checkEnv(env = process.env) {
+  const errors = [];
+  const warnings = [];
+  const req = [
+    ["CLOUDFLARE_API_TOKEN", "Cloudflare API Token（部署网站 + 后台用）"],
+    ["CLOUDFLARE_ACCOUNT_ID", "Cloudflare Account ID"],
+    ["OPS_ADMIN_KEY", "后台管理密钥（自己生成的一串 ≥16 位随机字符）"],
+  ];
+  for (const [name, label] of req) {
+    if (!text(env[name])) errors.push(`GitHub Secret 缺少 ${name}：${label}`);
+  }
+  const admin = text(env.OPS_ADMIN_KEY);
+  if (admin && admin.length < 16) errors.push("OPS_ADMIN_KEY 太短：请设置一串至少 16 位的随机字符（建议 24 位以上，字母数字混排）");
+  if (!text(env.DEEPSEEK_API_KEY)) {
+    warnings.push("未配置 DEEPSEEK_API_KEY：网站仍可建站发布，但每周自动写稿会跳过（想开启就补这个 Secret）");
+  }
+  const gsc = text(env.GSC_SERVICE_ACCOUNT_JSON);
+  if (!gsc) {
+    warnings.push("未配置 GSC_SERVICE_ACCOUNT_JSON：搜索报表/周度体检/指标会跳过（不影响建站、发布、写稿；以后补上也行）");
+  } else {
+    try {
+      const parsed = JSON.parse(gsc);
+      if (!parsed.client_email || !parsed.private_key) throw new Error("missing fields");
+    } catch {
+      errors.push("GSC_SERVICE_ACCOUNT_JSON 不是有效的服务账号 JSON（应包含 client_email 和 private_key）；不想现在接就先删掉这个 Secret");
+    }
+  }
+  if (!text(env.DINGTALK_WEBHOOK_URL)) {
+    warnings.push("未配置 DINGTALK_WEBHOOK_URL：不会收到钉钉提醒/确认链接（可选；以后补上即可）");
+  }
+  return { errors, warnings };
+}
+
+function labelForLang(lang) {
+  return lang.toLowerCase().startsWith("es") ? LABELS.es : LABELS.vi;
+}
+
+function buildGlossaryTerms(clean) {
+  const lang = clean.site.lang;
+  const terms = [];
+  for (const g of clean.glossary) {
+    const localized = text(g[lang]) || g.anchor;
+    terms.push({ anchor: g.anchor, en: g.en || g.anchor, [lang]: localized });
+  }
+  const seen = new Set(terms.map((t) => t[lang].toLowerCase()));
+  for (const p of clean.products) {
+    const localized = p.name;
+    if (!localized || seen.has(localized.toLowerCase())) continue;
+    seen.add(localized.toLowerCase());
+    terms.push({ anchor: p.name_en || localized, en: p.name_en || localized, [lang]: localized });
+  }
+  return terms;
+}
+
+function writeYaml(objOrHeader, data) {
+  if (typeof objOrHeader === "string") {
+    return `${objOrHeader}\n${stringifyYaml(data)}`;
+  }
+  return `${stringifyYaml(objOrHeader)}`;
+}
+
+async function buildProfile(clean) {
+  const today = new Date().toISOString().slice(0, 10);
+  const company = clean.company;
+  const site = clean.site;
+  return {
+    version: 1,
+    updated: today,
+    company: {
+      name_zh: company.name_zh || company.name_en,
+      name_en: company.name_en,
+      brand: site.brand,
+      location: company.location,
+      founded: company.founded || "",
+      employees: company.employees || "",
+      certifications: company.certifications,
+    },
+    positioning: {
+      industry: site.sector || site.product,
+      category: site.product,
+      key_products: clean.products.map((p) => p.name_en || p.name),
+      core_strengths: company.strengths,
+    },
+    export_facts: {
+      experience_years: site.years,
+      plants_reference: clean.facts.capacity,
+      export_markets: [site.market],
+      languages_supported: [site.lang],
+    },
+    ops_notes: [],
+    data_sources: [
+      "客户填写 client.config.yaml",
+      ...(clean.website_url ? ["客户官网公开页面（intake_profile 采集）"] : ["客户上传资料 content/materials"]),
+    ],
+  };
+}
+
+const TERM_PATTERNS = {
+  es: (market) => [
+    { id: "proveedor", template: "proveedor de {entity}", intent: "transactional", page_type: "product", funnel: "bottom" },
+    { id: "fabricante", template: "fabricante de {entity}", intent: "transactional", page_type: "product", funnel: "bottom" },
+    { id: "aplicacion", template: `{entity} para ${market}`, intent: "commercial", page_type: "article", funnel: "middle" },
+    { id: "como-elegir", template: "cómo elegir {entity}", intent: "informational", page_type: "article", funnel: "top" },
+    { id: "precio", template: "precio de {entity}", intent: "transactional", page_type: "article", funnel: "middle" },
+    { id: "mantenimiento", template: "mantenimiento de {entity}", intent: "informational", page_type: "article", funnel: "top" },
+  ],
+  vi: (market) => [
+    { id: "nha-cung-cap", template: "nhà cung cấp {entity}", intent: "transactional", page_type: "product", funnel: "bottom" },
+    { id: "nha-san-xuat", template: "nhà sản xuất {entity}", intent: "transactional", page_type: "product", funnel: "bottom" },
+    { id: "ung-dung", template: `{entity} cho ${market}`, intent: "commercial", page_type: "article", funnel: "middle" },
+    { id: "cach-chon", template: "cách chọn {entity}", intent: "informational", page_type: "article", funnel: "top" },
+    { id: "bao-gia", template: "báo giá {entity}", intent: "transactional", page_type: "article", funnel: "middle" },
+    { id: "bao-tri", template: "bảo trì {entity}", intent: "informational", page_type: "article", funnel: "top" },
+  ],
+};
+
+export function buildTerminology(clean, terms) {
+  const lang = clean.site.lang;
+  const isEs = lang.toLowerCase().startsWith("es");
+  const base = (t, idx) => {
+    const source = t.en || t.anchor || t.term || "";
+    const slug = String(source).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return `${slug || "term"}-${idx + 1}`;
+  };
+  const entities = terms.map((t, idx) => ({
+    id: base(t, idx),
+    source: t.en || t.anchor,
+    term: t[lang] || t.anchor,
+    type: "product",
+    tags: idx === 0 ? ["core", "product"] : ["product"],
+  }));
+  const market = clean.site.market || (isEs ? "aplicaciones industriales" : "ứng dụng công nghiệp");
+  return {
+    version: 1,
+    updated: new Date().toISOString().slice(0, 10),
+    locales: {
+      [lang]: {
+        language_name: isEs ? "Español (México)" : "Tiếng Việt (Việt Nam)",
+        entities,
+        patterns: (isEs ? TERM_PATTERNS.es : TERM_PATTERNS.vi)(market),
+      },
+    },
+  };
+}
+
+function runNode(root, script, args = [], { allowFail = false } = {}) {
+  const result = spawnSync(process.execPath, [path.join(root, "scripts", script), ...args], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, PYTHONIOENCODING: "utf-8" },
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (result.status !== 0 && !allowFail) {
+    const detail = ((result.stderr || "") + "\n" + (result.stdout || "")).trim().split(/\r?\n/).filter(Boolean).slice(-6).join("\n");
+    throw new Error(`${script} 执行失败：\n${detail}`);
+  }
+  return result;
+}
+
+function friendlyScaffoldError(message) {
+  const raw = String(message || "");
+  if (raw.includes("无法根据描述自动判断行业")) {
+    return "行业自动匹配失败：请把 client.config.yaml 里的 site.sector 写得更具体（例如 bombas y filtración industrial / packaging machine），或把 site.industry 改成 industrial-equipment / logistics-manufacturing";
+  }
+  if (raw.includes("首屏主视觉")) return `主视觉图片不合格：${raw}`;
+  return `建站失败：${raw}`;
+}
+
+export async function runClientSetup(options = {}) {
+  const root = path.resolve(options.root || DEFAULT_ROOT);
+  const args = options.args || parseCli([]);
+  const report = { ok: true, errors: [], warnings: [], steps: [], files: [], site: null };
+
+  const loaded = await readConfigFile(root);
+  if (loaded.error) {
+    report.ok = false;
+    report.errors.push(loaded.error);
+    return report;
+  }
+  const images = (await walkFiles(path.join(root, "content", "materials")))
+    .filter((rel) => IMAGE_EXTS.has(path.extname(rel).toLowerCase()));
+  const validated = validateConfig(loaded.config, { root, images });
+  report.errors.push(...validated.errors);
+  report.warnings.push(...validated.warnings);
+
+  // if config is not valid enough to derive a clean object, stop early
+  if (validated.errors.length && (args.checkOnly || !validated.clean.site.id || !validated.clean.site.project)) {
+    report.ok = false;
+    return report;
+  }
+  const clean = validated.clean;
+
+  if (!args.skipEnv) {
+    const envCheck = checkEnv(process.env);
+    report.errors.push(...envCheck.errors);
+    report.warnings.push(...envCheck.warnings);
+  }
+
+  if (report.errors.length) {
+    report.ok = false;
+    return report;
+  }
+
+  report.site = {
+    id: clean.site.id,
+    brand: clean.site.brand,
+    lang: clean.site.lang,
+    domain: clean.site.domain,
+    pages_url: `https://${clean.site.project}.pages.dev`,
+    project: clean.site.project,
+  };
+
+  if (args.checkOnly) {
+    report.steps.push("体检通过：配置、图片、密钥都齐了");
+    return report;
+  }
+
+  // ------------------------------------------------------------------
+  // 1) profile.yaml + intake (materials / website) -> hero + brand_assets
+  // ------------------------------------------------------------------
+  const contentDir = path.join(root, "content");
+  await fs.mkdir(path.join(contentDir, "materials"), { recursive: true });
+  await fs.mkdir(path.join(contentDir, "drafts"), { recursive: true });
+  await fs.mkdir(path.join(contentDir, "topics"), { recursive: true });
+  await fs.mkdir(path.join(root, "state"), { recursive: true });
+
+  const profile = await buildProfile(clean);
+  await fs.writeFile(
+    path.join(contentDir, "profile.yaml"),
+    "# 企业画像 — 由 scripts/client_setup.mjs 根据 client.config.yaml 生成；改资料请改 client.config.yaml 后重新初始化\n" + stringifyYaml(profile),
+    "utf8",
+  );
+  report.files.push("content/profile.yaml");
+
+  const intakeArgs = ["--site", clean.site.id, "--materials", "content/materials", "--json", "--apply"];
+  if (clean.website_url) intakeArgs.push("--url", clean.website_url);
+  if (process.env.CLIENT_SETUP_OFFLINE === "1") intakeArgs.push("--offline");
+  report.steps.push("采集官网/上传资料，挑选主视觉与品牌素材");
+  const intakeRun = runNode(root, "intake_profile.mjs", intakeArgs, { allowFail: true });
+  let intakeReport = null;
+  try {
+    intakeReport = JSON.parse((await fs.readFile(path.join(root, "state", "intake_report.json"), "utf8")).trim());
+  } catch {
+    intakeReport = null;
+  }
+  if (!intakeReport) {
+    const detail = ((intakeRun.stderr || "") + (intakeRun.stdout || "")).trim().slice(-400);
+    report.ok = false;
+    report.errors.push(`资料采集失败：${detail || "没有生成 state/intake_report.json"}`);
+    return report;
+  }
+  const hero = intakeReport.hero;
+  if (!hero || !hero.file) {
+    report.ok = false;
+    report.errors.push(
+      "还没找到可用的首屏主视觉图：请上传至少一张横版实拍图到 content/materials/（宽度 ≥1200px、高度 ≥480px、JPG/PNG/WebP、文件 ≥16KB，建议 ≥1600px 宽），然后重新运行「客户站一键初始化」",
+    );
+    return report;
+  }
+  report.steps.push(`主视觉选用：${hero.file}（${hero.width || "?"}×${hero.height || "?"}）`);
+
+  // map uploaded files -> stored asset names (for optional per-product images)
+  // intake_report.assets is a summary {total, by_role, manifest}; the real list lives in the manifest file.
+  const assetBySource = new Map();
+  let manifestAssets = [];
+  try {
+    const manifestRel = text(intakeReport.assets?.manifest) || "content/materials/assets/manifest.json";
+    const manifest = JSON.parse(await fs.readFile(path.join(root, manifestRel), "utf8"));
+    manifestAssets = Array.isArray(manifest.assets) ? manifest.assets : [];
+  } catch {
+    manifestAssets = [];
+  }
+  for (const asset of manifestAssets) {
+    if (asset.source_file) assetBySource.set(path.basename(asset.source_file), asset.file);
+    if (asset.file) assetBySource.set(asset.file, asset.file);
+  }
+  const pickProductImage = (product) => {
+    const wanted = text(product.image);
+    if (!wanted) return null;
+    const hit = assetBySource.get(path.basename(wanted)) || assetBySource.get(wanted);
+    if (!hit) {
+      report.warnings.push(`产品 ${product.sku} 指定的图片 ${wanted} 没在 content/materials/ 找到，改用主视觉图`);
+      return null;
+    }
+    return hit;
+  };
+
+  // ------------------------------------------------------------------
+  // 2) glossary / terminology / catalog / topics / tools / overrides
+  // ------------------------------------------------------------------
+  const terms = buildGlossaryTerms(clean);
+  const glossary = { version: 1, terms };
+  await fs.writeFile(
+    path.join(contentDir, "glossary.yaml"),
+    "# 术语表 — 由 client_setup.mjs 根据 client.config.yaml 生成（可手工补充，重跑初始化会覆盖）\n" + stringifyYaml(glossary),
+    "utf8",
+  );
+  await fs.writeFile(
+    path.join(contentDir, "terminology.yaml"),
+    "# 本地语言术语库 — 由 client_setup.mjs 生成（供关键词研究与写稿）\n" + stringifyYaml(buildTerminology(clean, terms)),
+    "utf8",
+  );
+  report.files.push("content/glossary.yaml", "content/terminology.yaml");
+
+  const defaults = labelForLang(clean.site.lang);
+  const catalog = {
+    version: 1,
+    products: clean.products.map((p) => {
+      const img = pickProductImage(p) || hero.file;
+      return {
+        sku: p.sku,
+        status: "active",
+        sites: ["*"],
+        image: `img/${img}`,
+        i18n: {
+          [clean.site.lang]: {
+            name: p.name,
+            tag: p.tag || "",
+            bullets: p.bullets,
+            cta: p.cta || defaults.cta,
+          },
+        },
+      };
+    }),
+  };
+  await fs.writeFile(
+    path.join(contentDir, "catalog.yaml"),
+    "# 产品目录 — 由 client_setup.mjs 根据 client.config.yaml 生成\n" + stringifyYaml(catalog),
+    "utf8",
+  );
+  report.files.push("content/catalog.yaml");
+
+  await fs.writeFile(path.join(contentDir, "tools.yaml"), "version: 1\ntools: []\n", "utf8");
+  await fs.writeFile(path.join(contentDir, "topics", "pool.yaml"), "version: 1\ntopics: []\n", "utf8");
+  await fs.writeFile(path.join(contentDir, "seo-overrides.yaml"), "# 路由级 title/description 覆盖（AI 低风险优化或钉钉确认后写入）\nsites: {}\n", "utf8");
+  await fs.writeFile(path.join(contentDir, "drafts", ".gitkeep"), "", "utf8");
+
+  // ------------------------------------------------------------------
+  // 3) sites.config.yaml (single site, deploy + ga4 + active)
+  // ------------------------------------------------------------------
+  const minTerms = Math.min(5, Math.max(1, terms.length - 1));
+  const sitesConfig = {
+    version: 1,
+    defaults: {
+      posts_per_week: 1,
+      qa_chain: { term_glossary: true, min_terms: minTerms, structure_check: true, human_spotcheck: false },
+      seo_assets: { sitemap: true, hreflang_pairs: true, llms_txt: true, robots: true },
+    },
+    sites: [
+      {
+        id: clean.site.id,
+        name: clean.site.name,
+        lang: clean.site.lang,
+        domain: clean.site.domain,
+        template: "template-auto",
+        timezone: defaults.timezone,
+        publish_window: "09:00-11:00",
+        topic_clusters: [clean.site.product, clean.site.sector].filter(Boolean),
+        active: true,
+        deploy: { provider: "cloudflare-pages", project: clean.site.project, region: "auto" },
+        ...(clean.ga4.measurement_id || clean.ga4.property_id
+          ? {
+              ga4: {
+                ...(clean.ga4.measurement_id ? { measurementId: clean.ga4.measurement_id } : {}),
+                ...(clean.ga4.property_id ? { propertyId: clean.ga4.property_id } : {}),
+              },
+            }
+          : {}),
+      },
+    ],
+  };
+  await fs.writeFile(
+    path.join(root, "sites.config.yaml"),
+    "# 站点配置 — 由 client_setup.mjs 根据 client.config.yaml 生成\n" + stringifyYaml(sitesConfig),
+    "utf8",
+  );
+  report.files.push("sites.config.yaml");
+
+  // fresh site-facts + site dir so edited config takes effect on re-run
+  await fs.rm(path.join(contentDir, "site-facts.yaml"), { force: true });
+  await fs.rm(path.join(root, "sites", clean.site.id), { recursive: true, force: true });
+
+  // ------------------------------------------------------------------
+  // 4) scaffold + audit + facts
+  // ------------------------------------------------------------------
+  report.steps.push("生成行业骨架首页");
+  const scaffoldArgs = [
+    "--site", clean.site.id,
+    "--name", clean.site.name,
+    "--domain", clean.site.domain,
+    "--lang", clean.site.lang,
+    "--industry", clean.site.industry,
+    "--sector", clean.site.sector || clean.site.product,
+    "--brand", clean.site.brand,
+    "--product", clean.site.product,
+    "--market", clean.site.market,
+    "--origin", clean.site.origin,
+    "--years", String(clean.site.years),
+    "--lead-time", clean.facts.lead_time,
+    "--capacity", clean.facts.capacity,
+    "--certification", clean.facts.certification,
+    "--response", clean.facts.response,
+    "--primary", clean.site.primary,
+    "--accent", clean.site.accent,
+    "--hero-image", "auto",
+    "--assets-from", "content/materials/assets",
+    "--force",
+    "--json",
+  ];
+  if (clean.site.email) scaffoldArgs.push("--email", clean.site.email);
+  if (clean.site.phone) scaffoldArgs.push("--phone", clean.site.phone);
+  const scaffoldRun = runNode(root, "scaffold_site.mjs", scaffoldArgs, { allowFail: true });
+  if (scaffoldRun.status !== 0) {
+    let message = (scaffoldRun.stderr || scaffoldRun.stdout || "").trim();
+    try {
+      const parsed = JSON.parse(scaffoldRun.stdout.trim());
+      if (parsed?.error) message = parsed.error;
+    } catch { /* keep raw */ }
+    report.ok = false;
+    report.errors.push(friendlyScaffoldError(message));
+    return report;
+  }
+  report.files.push(`sites/${clean.site.id}/index.html`, "content/site-facts.yaml");
+
+  const auditRun = runNode(root, "audit_skeleton.mjs", ["--site", clean.site.id, "--json"], { allowFail: true });
+  if (auditRun.status !== 0) {
+    report.ok = false;
+    report.errors.push(`骨架自检未通过：${(auditRun.stderr || auditRun.stdout || "").trim().slice(-500)}`);
+    return report;
+  }
+  report.steps.push("骨架审计通过");
+
+  report.steps.push("生成事实库（写稿只允许引用事实库里的数字/认证）");
+  const factsRun = runNode(root, "content_facts.mjs", ["--site", clean.site.id], { allowFail: true });
+  if (factsRun.status !== 0) {
+    report.ok = false;
+    report.errors.push(`事实库生成失败：${(factsRun.stderr || factsRun.stdout || "").trim().slice(-500)}`);
+    return report;
+  }
+  report.files.push(`content/facts/${clean.site.id}.yaml`);
+
+  const setupState = {
+    version: 1,
+    site: clean.site.id,
+    brand: clean.site.brand,
+    lang: clean.site.lang,
+    domain: clean.site.domain,
+    custom_domain: clean.site.customDomain || null,
+    pages_project: clean.site.project,
+    pages_url: `https://${clean.site.project}.pages.dev`,
+    completed_at: new Date().toISOString(),
+  };
+  await fs.writeFile(path.join(root, "state", "setup_complete.json"), JSON.stringify(setupState, null, 2) + "\n", "utf8");
+  report.files.push("state/setup_complete.json");
+  report.steps.push("初始化完成");
+  return report;
+}
+
+function printHuman(report) {
+  if (report.ok) {
+    console.log("✅ 客户站初始化检查通过");
+    if (report.site) {
+      console.log(`   站点：${report.site.id}（${report.site.brand} / ${report.site.lang}）`);
+      console.log(`   域名：${report.site.domain}`);
+      console.log(`   部署项目：${report.site.project}（${report.site.pages_url}）`);
+    }
+  } else {
+    console.log("❌ 还不能开始，请按下面清单补齐：");
+    for (const err of report.errors) console.log(`   - ${err}`);
+  }
+  if (report.warnings.length) {
+    console.log("\n提醒（不阻塞，可后补）：");
+    for (const w of report.warnings) console.log(`   - ${w}`);
+  }
+  if (report.steps.length && report.ok) {
+    console.log("\n已完成：");
+    for (const s of report.steps) console.log(`   ✓ ${s}`);
+  }
+  if (!report.ok) console.log("\n补齐后：在 GitHub 仓库点 Actions →「客户站一键初始化」→ Run workflow 重新运行即可。");
+}
+
+async function main() {
+  const args = parseCli(process.argv.slice(2));
+  if (args.help) {
+    console.log("用法: node scripts/client_setup.mjs [--root <dir>] [--check-only] [--skip-env] [--json]");
+    return;
+  }
+  const report = await runClientSetup({ root: args.root, args });
+  if (args.json) console.log(JSON.stringify(report, null, 2));
+  else printHuman(report);
+  process.exitCode = report.ok ? 0 : 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(`✗ 初始化脚本异常：${error?.message || error}`);
+    process.exitCode = 1;
+  });
+}

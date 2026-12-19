@@ -1,0 +1,211 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { validateConfig, checkEnv } from "../scripts/client_setup.mjs";
+import { computeContext } from "../scripts/ci_prepare.mjs";
+
+function validConfig() {
+  return {
+    version: 1,
+    site: {
+      id: "acme-mx",
+      name: "ACME Soluciones Industriales",
+      brand: "ACME",
+      lang: "es-MX",
+      domain: "",
+      project: "acme-site",
+      industry: "auto",
+      sector: "bombas y filtración industrial",
+      product: "bombas industriales",
+      market: "plantas de agua en México",
+      origin: "Monterrey, México",
+      years: 12,
+      email: "ventas@acme.com",
+      phone: "",
+      primary_color: "#127bbf",
+      accent_color: "#12b287",
+    },
+    facts: {
+      lead_time: "15–30 días",
+      capacity: "200+ proyectos",
+      certification: "ISO 9001",
+      response: "24 h",
+    },
+    website_url: "",
+    company: {
+      name_zh: "",
+      name_en: "ACME Soluciones Industriales S.A. de C.V.",
+      location: "Monterrey, Nuevo León",
+      founded: "2012",
+      employees: "50-100",
+      certifications: ["ISO 9001"],
+      strengths: ["Fábrica propia", "12 años de experiencia"],
+    },
+    ga4: { measurement_id: "", property_id: "" },
+    products: [
+      {
+        sku: "bomba-centrifuga",
+        name: "Bomba centrífuga industrial",
+        name_en: "Industrial centrifugal pump",
+        tag: "Alta eficiencia",
+        bullets: ["Caudal: hasta 200 m³/h", "Presión: hasta 16 bar"],
+        image: "",
+        cta: "Solicitar cotización →",
+      },
+      {
+        sku: "sistema-filtracion",
+        name: "Sistema de filtración industrial",
+        name_en: "Industrial filtration system",
+        tag: "A medida",
+        bullets: ["Filtración 5–100 μm"],
+        image: "",
+        cta: "",
+      },
+    ],
+    glossary: [{ anchor: "bomba centrífuga", en: "centrifugal pump", "es-MX": "bomba centrífuga" }],
+  };
+}
+
+test("validateConfig: 填好的配置零错误（未填域名仅提醒），并整理出干净对象", () => {
+  const cfg = validConfig();
+  const { errors, warnings, clean } = validateConfig(cfg, { root: "/tmp/client", images: ["hero.jpg"] });
+  assert.deepEqual(errors, []);
+  assert.equal(warnings.length, 1);
+  assert.ok(warnings[0].includes("site.domain 留空"), "没填域名只给不阻塞的提醒");
+  assert.equal(clean.site.id, "acme-mx");
+  assert.equal(clean.site.domain, "acme-site.pages.dev", "没填域名时先用 pages.dev");
+  assert.equal(clean.site.customDomain, "");
+  assert.equal(clean.site.primary, "#127bbf");
+  assert.equal(clean.company.name_en, "ACME Soluciones Industriales S.A. de C.V.");
+  assert.equal(clean.company.location, "Monterrey, Nuevo León");
+  assert.deepEqual(clean.company.certifications, ["ISO 9001"]);
+  assert.equal(clean.products.length, 2);
+  assert.equal(clean.products[1].name_en, "Industrial filtration system");
+  assert.equal(clean.glossary.length, 1);
+  assert.equal(clean.ga4.measurement_id, "");
+});
+
+test("validateConfig: 空配置会用中文逐条说清缺什么，不抛异常", () => {
+  const { errors, warnings } = validateConfig({}, { root: "/tmp/client", images: [] });
+  const all = errors.join("\n");
+  for (const keyword of ["site.id", "site.brand", "site.name", "site.lang", "site.project", "facts.lead_time", "facts.capacity", "facts.certification", "facts.response", "products 至少填 2 个"]) {
+    assert.ok(all.includes(keyword), `应提示缺少 ${keyword}`);
+  }
+  assert.ok(errors.some((e) => e.includes("content/materials/")), "没图片时提示上传图片");
+  assert.ok(warnings.some((w) => w.includes("site.domain 留空")), "没域名时给出不阻塞的提醒");
+});
+
+test("validateConfig: 格式不对时给出可照着改的提示", () => {
+  const cfg = validConfig();
+  cfg.site.id = "Acme_MX"; // 大写+下划线
+  cfg.site.lang = "fr-FR";
+  cfg.site.domain = "not a domain";
+  cfg.site.project = "-bad";
+  cfg.site.years = 0;
+  cfg.site.email = "bad-email";
+  cfg.products[1].sku = "bomba-centrifuga"; // 重复
+  cfg.products[1].bullets = [];
+  const { errors } = validateConfig(cfg, { root: "/tmp/client", images: ["hero.jpg"] });
+  const all = errors.join("\n");
+  assert.match(all, /site\.id 格式不对/);
+  assert.match(all, /只支持 es-MX 或 vi-VN/);
+  assert.match(all, /site\.domain 格式不对/);
+  assert.match(all, /site\.project 格式不对/);
+  assert.match(all, /site\.years 必须是大于 0 的数字/);
+  assert.match(all, /site\.email 邮箱格式不对/);
+  assert.match(all, /sku 重复/);
+  assert.match(all, /缺 bullets/);
+});
+
+test("validateConfig: 自定义域名原样保留，图片有上传时不再报缺图", () => {
+  const cfg = validConfig();
+  cfg.site.domain = "https://www.ACME-industrial.com/";
+  cfg.products[0].image = "producto-1.jpg";
+  const { errors, clean } = validateConfig(cfg, { root: "/tmp/client", images: ["producto-1.jpg", "hero.jpg"] });
+  assert.deepEqual(errors, []);
+  assert.equal(clean.site.domain, "www.acme-industrial.com");
+  assert.equal(clean.site.customDomain, "www.acme-industrial.com");
+  assert.equal(clean.products[0].image, "producto-1.jpg");
+});
+
+test("checkEnv: 必需的 Secret 缺失/太短会报错，选填缺失只提醒", () => {
+  const bad = checkEnv({});
+  assert.ok(bad.errors.some((e) => e.includes("CLOUDFLARE_API_TOKEN")));
+  assert.ok(bad.errors.some((e) => e.includes("CLOUDFLARE_ACCOUNT_ID")));
+  assert.ok(bad.errors.some((e) => e.includes("OPS_ADMIN_KEY")));
+  assert.ok(bad.warnings.some((w) => w.includes("DEEPSEEK_API_KEY")));
+  assert.ok(bad.warnings.some((w) => w.includes("GSC_SERVICE_ACCOUNT_JSON")));
+  assert.ok(bad.warnings.some((w) => w.includes("DINGTALK_WEBHOOK_URL")));
+
+  const short = checkEnv({ CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "a", OPS_ADMIN_KEY: "short" });
+  assert.ok(short.errors.some((e) => e.includes("OPS_ADMIN_KEY 太短")));
+
+  const badGsc = checkEnv({
+    CLOUDFLARE_API_TOKEN: "t",
+    CLOUDFLARE_ACCOUNT_ID: "a",
+    OPS_ADMIN_KEY: "0123456789abcdef",
+    GSC_SERVICE_ACCOUNT_JSON: "not-json",
+  });
+  assert.ok(badGsc.errors.some((e) => e.includes("GSC_SERVICE_ACCOUNT_JSON 不是有效")));
+});
+
+test("checkEnv: 全部配好时零错误；带合法 GSC JSON 不报警", () => {
+  const gsc = JSON.stringify({ client_email: "bot@proj.iam.gserviceaccount.com", private_key: "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n" });
+  const good = checkEnv({
+    CLOUDFLARE_API_TOKEN: "token",
+    CLOUDFLARE_ACCOUNT_ID: "account",
+    OPS_ADMIN_KEY: "0123456789abcdef01234567",
+    DEEPSEEK_API_KEY: "sk-xxx",
+    GSC_SERVICE_ACCOUNT_JSON: gsc,
+    DINGTALK_WEBHOOK_URL: "https://oapi.dingtalk.com/robot/send?access_token=x",
+  });
+  assert.deepEqual(good.errors, []);
+  assert.deepEqual(good.warnings, []);
+});
+
+test("computeContext: 未初始化时 setup_ready=0，初始化后输出站点/后台/GA4/IndexNow key 文件", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "sf-client-ctx-"));
+  try {
+    const cfg = validConfig();
+    cfg.site.project = "acme-site";
+    cfg.ga4 = { measurement_id: "G-TEST12345", property_id: "123456" };
+    // 只放配置、不放 state/sites：应视为未初始化
+    const yaml = await import("yaml");
+    await fs.writeFile(path.join(root, "client.config.yaml"), yaml.stringify(cfg), "utf8");
+    let ctx = computeContext(root, { INDEXNOW_KEY: "abcdefghijklmnop1234" });
+    assert.equal(ctx.setup_ready, "0");
+    assert.equal(ctx.site_id, "acme-mx");
+    assert.equal(ctx.site_domain, "acme-site.pages.dev");
+    assert.equal(ctx.pages_url, "https://acme-site.pages.dev");
+    assert.equal(ctx.indexnow_key_file, "", "未初始化不写 key 文件");
+    assert.equal(ctx.alert_skip_sites, "");
+
+    // 初始化产物齐备
+    await fs.mkdir(path.join(root, "state"), { recursive: true });
+    await fs.mkdir(path.join(root, "sites", "acme-mx"), { recursive: true });
+    await fs.writeFile(path.join(root, "sites", "acme-mx", "index.html"), "<html></html>", "utf8");
+    await fs.writeFile(path.join(root, "state", "setup_complete.json"), JSON.stringify({ site: "acme-mx" }), "utf8");
+    await fs.writeFile(
+      path.join(root, "state", "infra.json"),
+      JSON.stringify({ ops_base_url: "https://acme-site-ops.acme.workers.dev/" }),
+      "utf8",
+    );
+    ctx = computeContext(root, { INDEXNOW_KEY: "abcdefghijklmnop1234" });
+    assert.equal(ctx.setup_ready, "1");
+    assert.equal(ctx.ops_base_url, "https://acme-site-ops.acme.workers.dev");
+    assert.equal(ctx.ops_lead_url, "https://acme-site-ops.acme.workers.dev/lead");
+    assert.equal(ctx.ops_metrics_url, "https://acme-site-ops.acme.workers.dev/api/metrics");
+    assert.deepEqual(JSON.parse(ctx.ga4_sites_json), { "acme-mx": { propertyId: "123456", measurementId: "G-TEST12345" } });
+    assert.equal(ctx.indexnow_key_file, "sites/acme-mx/abcdefghijklmnop1234.txt");
+    const keyFile = await fs.readFile(path.join(root, "sites", "acme-mx", "abcdefghijklmnop1234.txt"), "utf8");
+    assert.equal(keyFile.trim(), "abcdefghijklmnop1234");
+
+    // 非法 key 不写文件
+    const ctxBad = computeContext(root, { INDEXNOW_KEY: "short" });
+    assert.equal(ctxBad.indexnow_key_file, "");
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

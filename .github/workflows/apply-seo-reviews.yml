@@ -1,0 +1,72 @@
+name: apply seo reviews
+
+on:
+  schedule:
+    # 每小时一次，北京时间 09:00–23:00（UTC 01:00–15:00）；没有待处理项时几十秒结束
+    - cron: "0 1-15 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: site-factory-apply-seo-reviews
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPS_ADMIN_KEY: ${{ secrets.OPS_ADMIN_KEY }}
+      DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Node dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Prepare runtime context
+        id: ctx
+        run: node scripts/ci_prepare.mjs --github-env
+
+      - name: Skip when not initialized
+        if: steps.ctx.outputs.setup_ready != '1'
+        run: echo "尚未完成初始化：请先到 Actions →「client setup」点一次 Run workflow。"
+
+      - name: Apply approved review items to content/seo-overrides.yaml
+        if: steps.ctx.outputs.setup_ready == '1'
+        run: node scripts/seo_apply_reviews.mjs --json
+
+      - name: Commit applied overrides
+        id: commit
+        if: steps.ctx.outputs.setup_ready == '1'
+        run: |
+          git config user.name "site-factory-bot"
+          git config user.email "site-factory-bot@users.noreply.github.com"
+          if [ -f content/seo-overrides.yaml ]; then git add content/seo-overrides.yaml; fi
+          if [ -f state/seo_review_applied.json ]; then git add -f state/seo_review_applied.json; fi
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "feat: apply approved SEO title/description overrides"
+            for i in 1 2 3; do
+              git pull --rebase origin main >/dev/null 2>&1 || true
+              if git push; then break; fi
+              sleep 5
+            done
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger daily publish to deploy changes
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run daily-publish.yml --ref main || echo "dispatch failed (will deploy at next daily run)"

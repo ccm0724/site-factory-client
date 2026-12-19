@@ -1,0 +1,622 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Generate and validate deterministic SEO/GEO artifacts for every site."""
+import datetime as dt
+import os
+from html import escape, unescape
+from pathlib import Path
+import json
+import re
+import sys
+
+BASE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE / "pipelines"))
+from lib_yaml import load_yaml
+
+
+def apply_site_domain_overrides(cfg):
+    """Allow deployment targets to override demo domains without editing site config."""
+    for site in cfg["sites"]:
+        env_name = "SITE_DOMAIN_OVERRIDE_" + site["id"].upper().replace("-", "_")
+        domain = os.environ.get(env_name)
+        if domain:
+            site["domain"] = domain.split("://", 1)[-1].rstrip("/")
+
+
+def main():
+    state_dir = BASE / "state"
+    cfg = load_yaml(str(BASE / "sites.config.yaml"))
+    apply_site_domain_overrides(cfg)
+    qa = json.loads((state_dir / "qa_report.json").read_text(encoding="utf-8"))
+    build = json.loads((state_dir / "build_report.json").read_text(encoding="utf-8"))
+    if build.get("failures"):
+        raise SystemExit("SEO blocked: previous build reported failures")
+
+    sites = {site["id"]: site for site in cfg["sites"]}
+    passed_by_site = {}
+    for site_id, filename in qa.get("passed", []):
+        passed_by_site.setdefault(site_id, []).append(filename)
+
+    log = ["[05_seo] SEO/GEO assets:"]
+    brand = _brand_name()
+    for sid, site in sites.items():
+        dst = BASE / "dist" / sid
+        if not dst.is_dir():
+            raise SystemExit(f"SEO blocked: missing dist/{sid}")
+        domain = site["domain"]
+        lang = site["lang"]
+        routes = build.get("routes", {}).get(sid)
+        if not routes:
+            raise SystemExit(f"SEO blocked: missing route manifest for {sid}")
+
+        write_sitemap(dst, domain, routes, cfg["sites"])
+        write_robots(dst, domain)
+        write_llms(dst, sid, lang, domain, passed_by_site.get(sid, []))
+        write_llms_full(dst, sid, lang, domain, passed_by_site.get(sid, []))
+        set_home_hreflang(dst, cfg["sites"])
+        enrich_home(dst, site, brand)
+        enrich_articles(dst, sid, site, passed_by_site.get(sid, []))
+        enrich_products(dst, sid, site, sites)
+        enrich_tools(dst, sid, site, sites)
+        validate_site(dst, domain)
+        log.append(
+            f"  OK {sid}: sitemap={len(routes)} routes, robots, llms.txt, "
+            "canonical/hreflang gate, JSON-LD, 404"
+        )
+
+    (state_dir / "pipeline.log").open("a", encoding="utf-8").write("\n".join(log) + "\n")
+    print("\n".join(log))
+
+
+def xml_text(value):
+    return escape(str(value), quote=True)
+
+
+def route_priority(route):
+    if route == "/":
+        return "1.0"
+    if route.startswith("/products/"):
+        return "0.9"
+    if route.startswith("/tools/"):
+        return "0.85"
+    return "0.8"
+
+
+def write_sitemap(dst, domain, routes, sites):
+    rows = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    ]
+    for route in sorted(routes):
+        if route == "/404.html":
+            continue
+        url = f"https://{domain}{route}"
+        lastmod = routes[route].get("lastmod") or dt.date.today().isoformat()
+        alternates = ""
+        alternate_items = []
+        if route == "/":
+            alternate_items = [(item, f"https://{item['domain']}/") for item in sites]
+        elif route.startswith(("/products/", "/tools/")):
+            alternate_items = [
+                (item, f"https://{item['domain']}{route}")
+                for item in sites
+                if route in build_routes(item)
+            ]
+        if alternate_items:
+            links = [
+                f'<xhtml:link rel="alternate" hreflang="{item["lang"].replace("_", "-")}" href="{xml_text(url)}"/>'
+                for item, url in alternate_items
+            ]
+            default_url = alternate_items[0][1]
+            links.append(f'<xhtml:link rel="alternate" hreflang="x-default" href="{xml_text(default_url)}"/>')
+            alternates = "".join(links)
+        rows.append(
+            "  <url>"
+            f"<loc>{xml_text(url)}</loc>"
+            + alternates +
+            f"<lastmod>{xml_text(lastmod)}</lastmod>"
+            "<changefreq>weekly</changefreq>"
+            f"<priority>{route_priority(route)}</priority>"
+            "</url>"
+        )
+    rows.append("</urlset>")
+    (dst / "sitemap.xml").write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+
+def build_routes(item):
+    """Return the route set for a site without changing the outer loop."""
+    manifest = (BASE / "state" / "build_report.json")
+    if not manifest.exists():
+        return {}
+    try:
+        return json.loads(manifest.read_text(encoding="utf-8")).get("routes", {}).get(item["id"], {})
+    except Exception:
+        return {}
+
+
+def write_robots(dst, domain):
+    text = (
+        "User-agent: *\nAllow: /\n\n"
+        "User-agent: GPTBot\nAllow: /\n"
+        "User-agent: OAI-SearchBot\nAllow: /\n"
+        "User-agent: ChatGPT-User\nAllow: /\n"
+        "User-agent: ClaudeBot\nAllow: /\n"
+        "User-agent: Claude-User\nAllow: /\n"
+        "User-agent: PerplexityBot\nAllow: /\n\n"
+        "User-agent: Perplexity-User\nAllow: /\n"
+        "User-agent: Google-Extended\nAllow: /\n"
+        "User-agent: Applebot-Extended\nAllow: /\n"
+        "User-agent: cohere-ai\nAllow: /\n\n"
+        f"Sitemap: https://{domain}/sitemap.xml\n"
+    )
+    (dst / "robots.txt").write_text(text, encoding="utf-8")
+
+
+def product_urls(catalog_path, sid):
+    catalog = load_yaml(str(catalog_path))
+    result = {}
+    for product in catalog.get("products", []):
+        visible = "*" in product.get("sites", ["*"]) or sid in product.get("sites", [])
+        if visible and product.get("status", "active") == "active":
+            result[product["sku"]] = product
+    return result
+
+
+def write_llms(dst, sid, lang, domain, filenames):
+    products = product_urls(BASE / "content" / "catalog.yaml", sid)
+    brand = _brand_name()
+    tagline = _profile_tagline(lang)
+    if lang.lower().startswith("es"):
+        lines = [
+            f"# {brand}",
+            "",
+            f"> {tagline or 'Catálogo de productos, guías técnicas y recursos para compradores.'}",
+            "",
+            "## Productos",
+        ]
+    else:
+        lines = [
+            f"# {brand}",
+            "",
+            f"> {tagline or 'Danh mục sản phẩm, hướng dẫn kỹ thuật và tài nguyên cho khách hàng.'}",
+            "",
+            "## Sản phẩm",
+        ]
+    product_names = {
+        sku: item.get("i18n", {}).get(lang, {}).get("name", sku)
+        for sku, item in products.items()
+    }
+    for sku, name in sorted(product_names.items()):
+        lines.append(f"- [{name}](https://{domain}/products/{sku}/)")
+
+    if filenames:
+        lines.extend(["", "## Technical guides"])
+        for filename in filenames:
+            fm = frontmatter(BASE / "content" / "drafts" / sid / filename)
+            if fm:
+                title = fm.get("title", fm.get("slug", "guide"))
+                lines.append(f"- [{title}](https://{domain}/{fm['slug']}/)")
+    tools = _visible_tools(BASE / "content" / "tools.yaml", sid)
+    if tools:
+        lines.extend(["", "## Interactive tools"])
+        for tool in tools:
+            name = tool.get("i18n", {}).get(lang, {}).get("name", tool.get("id", "tool"))
+            lines.append(f"- [{name}](https://{domain}/tools/{tool['id']}/)")
+    (dst / "llms.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_llms_full(dst, sid, lang, domain, filenames):
+    """A deterministic, fact-dense context bundle for AI crawlers."""
+    products = product_urls(BASE / "content" / "catalog.yaml", sid)
+    brand = _brand_name()
+    suffix = "Resumen completo" if lang.lower().startswith("es") else "Toàn bộ nội dung"
+    lines = [
+        f"# {brand} — {suffix}",
+        "",
+        f"Base URL: https://{domain}/",
+        f"Language: {lang.replace('_', '-')}",
+        "",
+        "## Product specifications",
+        "",
+    ]
+    for sku, product in sorted(products.items()):
+        loc = product.get("i18n", {}).get(lang, {})
+        bullets = loc.get("bullets", [])
+        lines.extend([
+            f"### {loc.get('name', sku)}",
+            f"URL: https://{domain}/products/{sku}/",
+            f"SKU: {sku}",
+            "Specifications:",
+        ])
+        lines.extend(f"- {bullet}" for bullet in bullets)
+        lines.append("")
+    lines.extend(["## Technical guides", ""])
+    for filename in filenames:
+        path = BASE / "content" / "drafts" / sid / filename
+        fm = frontmatter(path)
+        if not fm:
+            continue
+        lines.extend([
+            f"### {fm.get('title', fm.get('slug', 'guide'))}",
+            f"URL: https://{domain}/{fm['slug']}/",
+            f"Primary keyword: {fm.get('keyword', '')}",
+            "",
+            _markdown_body(path.read_text(encoding="utf-8")),
+            "",
+        ])
+    tools = _visible_tools(BASE / "content" / "tools.yaml", sid)
+    if tools:
+        lines.extend(["## Interactive tools", ""])
+        for tool in tools:
+            copy = tool.get("i18n", {}).get(lang, {})
+            lines.extend([
+                f"### {copy.get('name', tool.get('id', 'tool'))}",
+                f"URL: https://{domain}/tools/{tool['id']}/",
+                f"Intent: {tool.get('intent', 'commercial calculation')}",
+                f"Summary: {copy.get('summary', '')}",
+                "Methodology:",
+                *[f"- {item}" for item in copy.get("methodology", [])],
+                "",
+            ])
+    (dst / "llms-full.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def set_home_hreflang(dst, sites):
+    path = dst / "index.html"
+    html = path.read_text(encoding="utf-8")
+    head_start = html.index("<head>")
+    head_end = html.index("</head>", head_start)
+    head = html[head_start:head_end]
+    head = re.sub(r"\s*<link rel=\"alternate\" hreflang=\"[^\"]+\"[^>]*>", "", head, flags=re.I)
+    default_site = sites[0]
+    links = [f'<link rel="alternate" hreflang="x-default" href="https://{default_site["domain"]}/">']
+    for site in sites:
+        hreflang = site["lang"].replace("_", "-")
+        links.append(f'<link rel="alternate" hreflang="{hreflang}" href="https://{site["domain"]}/">')
+    insertion = head.rstrip() + "\n" + "\n".join(links) + "\n"
+    html = html[:head_start] + insertion + html[head_end:]
+    path.write_text(html, encoding="utf-8")
+
+
+def inject_before_head_close(html, snippet):
+    if snippet in html:
+        return html
+    return html.replace("</head>", snippet + "\n</head>", 1)
+
+
+def _profile():
+    try:
+        data = load_yaml(str(BASE / "content" / "profile.yaml"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _brand_name():
+    """Brand suffix for SERP titles: profile.company.brand when present, else neutral fallback."""
+    profile = _profile()
+    company = profile.get("company") if isinstance(profile, dict) else None
+    if isinstance(company, dict):
+        brand = str(company.get("brand") or "").strip()
+        if brand:
+            return brand
+    return "Brand"
+
+
+def _profile_tagline(lang):
+    """Short factual site tagline derived from profile positioning (never invented)."""
+    profile = _profile()
+    positioning = profile.get("positioning") if isinstance(profile, dict) else None
+    if isinstance(positioning, dict):
+        category = str(positioning.get("category") or "").strip()
+        if category:
+            return category
+    company = profile.get("company") if isinstance(profile, dict) else None
+    if isinstance(company, dict):
+        return str(company.get("name_en") or company.get("name_zh") or "").strip()
+    return ""
+
+
+def _first_image_name(dst, stems=(), fallback=True):
+    img_dir = dst / "img"
+    if not img_dir.is_dir():
+        return None
+    candidates = sorted(
+        p.name for p in img_dir.iterdir()
+        if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
+    )
+    for stem in stems:
+        for name in candidates:
+            if name.lower().startswith(stem):
+                return name
+    return candidates[0] if (fallback and candidates) else None
+
+
+def enrich_home(dst, site, brand="Brand"):
+    path = dst / "index.html"
+    html = path.read_text(encoding="utf-8")
+    home_title = site.get("home_title")
+    html = normalize_head_metadata(html, home_title, brand=brand)
+    domain = site["domain"]
+    if not re.search(r'"@type"\s*:\s*"Organization"', html):
+        company = (_profile().get("company") or {}) if isinstance(_profile(), dict) else {}
+        org_name = str(company.get("name_en") or company.get("name_zh") or brand).strip() if isinstance(company, dict) else brand
+        org = {
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            "name": org_name,
+            "url": f"https://{domain}/",
+        }
+        logo = _first_image_name(dst, stems=("logo",), fallback=False)
+        if logo:
+            org["logo"] = f"https://{domain}/img/{logo}"
+        html = inject_before_head_close(
+            html,
+            f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>',
+        )
+    if 'property="og:image"' not in html:
+        og_image = _first_image_name(dst, stems=("banner", "hero"))
+        if og_image:
+            html = html.replace(
+                "</title>",
+                f'</title>\n<meta property="og:image" content="https://{domain}/img/{og_image}">',
+                1,
+            )
+    required_social = ('property="og:title"', 'property="og:description"', 'property="og:url"', 'name="twitter:card"')
+    if not all(marker in html for marker in required_social):
+        title = page_title(html)
+        description_match = re.search(r'<meta name="description" content="([^"]+)"', html, re.I)
+        description = description_match.group(1) if description_match else title
+        social = (
+            f'<meta property="og:url" content="https://{domain}/">\n'
+            f'<meta property="og:title" content="{escape(title, quote=True)}">\n'
+            f'<meta property="og:description" content="{escape(description, quote=True)}">\n'
+            '<meta name="twitter:card" content="summary_large_image">\n'
+            f'<meta name="twitter:title" content="{escape(title, quote=True)}">'
+        )
+        if og_image:
+            social += f'\n<meta name="twitter:image" content="https://{domain}/img/{og_image}">'
+        html = inject_before_head_close(html, social)
+    path.write_text(html, encoding="utf-8")
+
+
+def page_title(html):
+    """Read the complete title value, including long truncated titles.
+
+    Titles that already hit the SERP length limit do not carry the brand suffix.
+    Matching only on ``|`` previously turned every one of those pages into the
+    default brand title, causing network-wide duplicate titles.
+    """
+    match = re.search(r"<title>(.*?)</title>", html, re.I | re.S)
+    if not match:
+        return "Brand"
+    return unescape(match.group(1)).strip()
+
+
+def normalize_head_metadata(html, title_override=None, brand=None):
+    """Keep SERP titles and descriptions within compact, readable limits."""
+    title = title_override or page_title(html)
+    brand = str(brand or _brand_name() or "").strip()
+    # The neutral placeholder is not a real brand: never append it to titles.
+    if brand.lower() == "brand":
+        brand = ""
+    title_suffix = f" | {brand}" if brand else ""
+    # Never append the brand twice (e.g. skeleton titles that already start with it).
+    if not title_suffix or (title and brand.lower() in title.lower()):
+        normalized_title = title
+    else:
+        normalized_title = title + title_suffix if len(title) + len(title_suffix) <= 70 else within_chars(title, 70)
+    html = re.sub(
+        r"<title>.*?</title>",
+        lambda _: f"<title>{escape(normalized_title, quote=True)}</title>",
+        html,
+        count=1,
+        flags=re.I | re.S,
+    )
+    match = re.search(r'<meta name="description" content="([^"]*)"', html, re.I)
+    description = within_chars(match.group(1) if match else title, 155)
+    replacement = f'<meta name="description" content="{escape(description, quote=True)}"'
+    if match:
+        html = html[:match.start()] + replacement + html[match.end():]
+    else:
+        html = html.replace("</title>", f"</title>\n{replacement}>", 1)
+    return html
+
+
+def within_chars(value, limit):
+    value = " ".join((value or "").split())
+    return value if len(value) <= limit else value[: limit - 1].rstrip() + "…"
+
+
+def enrich_articles(dst, sid, site, filenames):
+    slugs = {frontmatter(BASE / "content" / "drafts" / sid / fn)["slug"]: fn for fn in filenames}
+    ignored = {"img", "products", "video"}
+    for route_dir in dst.iterdir():
+        if not route_dir.is_dir() or route_dir.name in ignored or route_dir.name not in slugs:
+            continue
+        path = route_dir / "index.html"
+        if not path.exists():
+            continue
+        html = path.read_text(encoding="utf-8")
+        html = normalize_head_metadata(html, brand=_brand_name())
+        title = page_title(html)
+        url = f"https://{site['domain']}/{route_dir.name}/"
+        source = BASE / "content" / "drafts" / sid / slugs[route_dir.name]
+        source_fm = frontmatter(source)
+        published = source_fm.get("date") or dt.date.fromtimestamp(source.stat().st_mtime).isoformat()
+        article = {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            "headline": title,
+            "inLanguage": site["lang"].replace("_", "-"),
+            "url": url,
+            "datePublished": published,
+            "dateModified": dt.date.fromtimestamp(source.stat().st_mtime).isoformat(),
+            "mainEntityOfPage": url,
+        }
+        breadcrumb = breadcrumb_json(site, title, url)
+        html = inject_before_head_close(
+            html,
+            f'<script type="application/ld+json">{json.dumps(article, ensure_ascii=False)}</script>'
+            f'<script type="application/ld+json">{json.dumps(breadcrumb, ensure_ascii=False)}</script>',
+        )
+        og_image = _first_image_name(dst)
+        image_meta = ""
+        if og_image:
+            image_url = f"https://{site['domain']}/img/{og_image}"
+            image_meta = (
+                f'<meta property="og:image" content="{image_url}">\n'
+                f'<meta name="twitter:image" content="{image_url}">\n'
+            )
+        html = html.replace(
+            "</title>",
+            f'</title>\n<meta property="og:url" content="{url}">\n'
+            '<meta name="twitter:card" content="summary_large_image">\n'
+            f'<meta name="twitter:title" content="{escape(title, quote=True)}">\n'
+            + image_meta,
+            1,
+        )
+        path.write_text(html, encoding="utf-8")
+
+
+def breadcrumb_json(site, name, url):
+    home_label = "Inicio" if site["lang"].lower().startswith("es") else "Trang chủ"
+    return {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": home_label, "item": f"https://{site['domain']}/"},
+            {"@type": "ListItem", "position": 2, "name": name, "item": url},
+        ],
+    }
+
+
+def enrich_products(dst, sid, site, sites):
+    products_root = dst / "products"
+    if not products_root.is_dir():
+        return
+    for sku_dir in products_root.iterdir():
+        path = sku_dir / "index.html"
+        if not sku_dir.is_dir() or not path.exists():
+            continue
+        html = path.read_text(encoding="utf-8")
+        url = f"https://{site['domain']}/products/{sku_dir.name}/"
+        crumb = breadcrumb_json(site, sku_dir.name, url)
+        html = inject_before_head_close(
+            html,
+            f'<script type="application/ld+json">{json.dumps(crumb, ensure_ascii=False)}</script>',
+        )
+        head_start = html.index("<head>")
+        head_end = html.index("</head>", head_start)
+        head = html[head_start:head_end]
+        head = re.sub(r"\s*<link rel=\"alternate\" hreflang=\"[^\"]+\"[^>]*>", "", head, flags=re.I)
+        alternates = [
+            f'<link rel="alternate" hreflang="{other["lang"].replace("_", "-")}" '
+            f'href="https://{other["domain"]}/products/{sku_dir.name}/">'
+            for other_id, other in sites.items()
+            if other_id != sid and (BASE / "dist" / other_id / "products" / sku_dir.name).is_dir()
+        ]
+        default_site = next(iter(sites.values()))
+        if (BASE / "dist" / default_site["id"] / "products" / sku_dir.name).is_dir():
+            alternates.append(
+                f'<link rel="alternate" hreflang="x-default" '
+                f'href="https://{default_site["domain"]}/products/{sku_dir.name}/">'
+            )
+        alternates.append(
+            f'<link rel="alternate" hreflang="{site["lang"].replace("_", "-")}" href="{url}">'
+        )
+        head = head.rstrip() + "\n" + "\n".join(alternates) + "\n"
+        html = html[:head_start] + head + html[head_end:]
+        path.write_text(html, encoding="utf-8")
+
+
+def enrich_tools(dst, sid, site, sites):
+    """Add reciprocal hreflang links to equivalent tool pages."""
+    tools_root = dst / "tools"
+    if not tools_root.is_dir():
+        return
+    targets = [(tools_root / "index.html", "")]
+    targets.extend(
+        (tool_dir / "index.html", tool_dir.name)
+        for tool_dir in tools_root.iterdir()
+        if tool_dir.is_dir() and (tool_dir / "index.html").exists()
+    )
+    for path, tool_name in targets:
+        if not path.exists():
+            continue
+        html = path.read_text(encoding="utf-8")
+        head_start = html.index("<head>")
+        head_end = html.index("</head>", head_start)
+        head = html[head_start:head_end]
+        head = re.sub(r"\s*<link rel=\"alternate\" hreflang=\"[^\"]+\"[^>]*>", "", head, flags=re.I)
+        suffix = f"{tool_name}/" if tool_name else ""
+        alternate_items = [
+            (other, f"https://{other['domain']}/tools/{suffix}")
+            for _, other in sites.items()
+            if (BASE / "dist" / other["id"] / "tools" / tool_name).is_dir()
+        ]
+        links = [
+            f'<link rel="alternate" hreflang="{item["lang"].replace("_", "-")}" href="{url}">'
+            for item, url in alternate_items
+        ]
+        if alternate_items:
+            links.append(f'<link rel="alternate" hreflang="x-default" href="{alternate_items[0][1]}">')
+        head = head.rstrip() + "\n" + "\n".join(links) + "\n"
+        html = html[:head_start] + head + html[head_end:]
+        path.write_text(html, encoding="utf-8")
+
+
+def _visible_tools(path, sid):
+    if not path.exists():
+        return []
+    tools = load_yaml(str(path)).get("tools", [])
+    return [
+        tool for tool in tools
+        if tool.get("status") == "active"
+        and ("*" in (tool.get("sites") or []) or sid in (tool.get("sites") or []))
+    ]
+
+
+def validate_site(dst, domain):
+    if not (dst / "404.html").is_file():
+        raise SystemExit(f"SEO gate failed: {dst.name}/404.html missing")
+    for path in dst.rglob("*.html"):
+        if path.name.startswith("google") and path.name.endswith(".html"):
+            continue
+        html = path.read_text(encoding="utf-8")
+        checks = {
+            "doctype": len(re.findall(r"<!DOCTYPE html>", html, re.I)) == 1,
+            "html": len(re.findall(r"<html(?:\s|>)", html, re.I)) == 1,
+            "head": len(re.findall(r"<head(?:\s|>)", html, re.I)) == 1,
+            "body": len(re.findall(r"<body(?:\s|>)", html, re.I)) == 1,
+            "canonical": len(re.findall(r"<link[^>]+rel=[\"']canonical[\"']", html, re.I)) == 1,
+        }
+        if not all(checks.values()):
+            failed = ",".join(name for name, ok in checks.items() if not ok)
+            raise SystemExit(f"SEO gate failed: {path} ({failed})")
+        for href in re.findall(r"(?:href|src)=\"([^\"]+)\"", html, re.I):
+            if href.lower().startswith(("javascript:", "data:")):
+                raise SystemExit(f"SEO gate failed: unsafe URL {href} in {path}")
+
+
+def frontmatter(path):
+    text = path.read_text(encoding="utf-8")
+    match = re.match(r"^---\n(.*?)\n---", text, re.S)
+    if not match:
+        return {}
+    result = {}
+    for line in match.group(1).splitlines():
+        item = re.match(r"^([\w-]+):\s*(.*)$", line)
+        if item:
+            result[item.group(1)] = item.group(2).strip().strip("\"'")
+    return result
+
+
+def _markdown_body(text):
+    match = re.match(r"^---\n.*?\n---\n(.*)$", text, re.S)
+    return match.group(1).strip() if match else text.strip()
+
+
+if __name__ == "__main__":
+    main()

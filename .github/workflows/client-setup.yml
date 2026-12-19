@@ -1,0 +1,132 @@
+name: client setup
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: client-setup
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_ENABLED: "1"
+      OPS_ADMIN_KEY: ${{ secrets.OPS_ADMIN_KEY }}
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+      DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
+      INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+      RADAR_LLM_BASE: https://api.deepseek.com
+      RADAR_LLM_MODEL: deepseek-chat
+      SEO_MCP_DIR: ${{ runner.temp }}/google-seo-mcp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装运行依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 配置体检（缺什么会直接说清楚）
+        run: node scripts/client_setup.mjs --check-only
+
+      - name: 开通 Cloudflare Pages 项目与运营后台
+        run: node scripts/client_infra.mjs
+
+      - name: 生成站点、产品目录、术语与事实库
+        run: node scripts/client_setup.mjs
+
+      - name: 准备运行环境变量
+        run: node scripts/ci_prepare.mjs --github-env
+
+      - name: 首次构建与 SEO/GEO 资产
+        run: python run_pipeline.py --skip-monitor
+
+      - name: 首次部署上线
+        run: |
+          npx --yes wrangler pages deploy "dist/${SITE_ID}" --project-name="${PAGES_PROJECT}" --branch=main --commit-dirty=true
+          python pipelines/06_publish.py --mark-published --site="${SITE_ID}" --deployment-id=cloudflare-pages
+
+      - name: 线上拨测与指标汇总
+        run: |
+          sleep 5
+          python pipelines/08_monitor.py --live || echo "线上拨测未通过（若填写了自定义域名，请先在 Cloudflare Pages 绑定域名；用 pages.dev 会立即生效）"
+          python pipelines/10_metrics.py || true
+
+      - name: 推送首份指标到运营后台
+        run: |
+          if [ -n "$OPS_METRICS_URL" ] && [ -n "$OPS_ADMIN_KEY" ] && [ -f state/metrics_report.json ]; then
+            curl --fail-with-body -sS -X POST "$OPS_METRICS_URL" \
+              -H "X-Admin-Key: $OPS_ADMIN_KEY" \
+              -H "Content-Type: application/json" \
+              --data-binary @state/metrics_report.json || echo "指标推送失败（不影响网站上线）"
+            echo ""
+          else
+            echo "未配置运营后台：跳过指标推送"
+          fi
+
+      - name: 提交初始化结果
+        run: |
+          git config user.name "site-factory-bot"
+          git config user.email "site-factory-bot@users.noreply.github.com"
+          git add client.config.yaml content sites.config.yaml sites
+          if [ -d state ]; then git add -f state; fi
+          if git diff --cached --quiet; then
+            echo "没有需要提交的变更"
+          else
+            git commit -m "chore: client site initialized (auto setup)"
+            for i in 1 2 3; do
+              git pull --rebase origin main >/dev/null 2>&1 || true
+              if git push; then break; fi
+              sleep 5
+            done
+          fi
+
+      - name: 显示上线地址
+        run: |
+          {
+            echo "### 初始化完成 ✅"
+            echo ""
+            echo "- 网站地址：${PAGES_URL}"
+            echo "- 运营后台：${OPS_BASE_URL}/admin （登录密钥 = OPS_ADMIN_KEY）"
+            echo "- 已写好的文章与产品页会在网站里直接可见"
+            echo ""
+            echo "以后每天 21:00 自动发布，每周一 09:00 自动搜索体检，每周四 09:30 自动写一篇文章（北京时间）。"
+            echo "绑定正式域名：Cloudflare → Workers & Pages → ${PAGES_PROJECT} → Custom domains，再把 site.domain 填成正式域名并重跑本流程一次。"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "网站地址：${PAGES_URL}"
+          echo "运营后台：${OPS_BASE_URL}/admin"
+
+      - name: Send setup notifications
+        if: always()
+        run: |
+          node scripts/notify.mjs \
+            --workflow-status "${{ job.status }}" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true
+
+      - name: Upload setup logs artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-setup-${{ github.run_id }}
+          path: |
+            state/pipeline.log
+            state/build_report.json
+            state/infra.json
+            state/setup_complete.json

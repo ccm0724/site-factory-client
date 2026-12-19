@@ -1,0 +1,1728 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+04_build.py — 静态构建（把文章页织进样板站骨架）
+
+策略（重要设计决策）：
+  不重新发明模板系统 —— 直接以两个样板站的 index.html 为"母版"：
+  1. 复制样板站全部资产到 dist/<site>/
+  2. 从母版中切出页头/页脚（以 header.nav 结束、footer 开始为界）
+  3. 每篇文章 = 母版头 + 文章正文(套站内既有样式) + 首页入口(文章列表区插进母版) + 母版脚
+  4. 首页 index.html 在 FAQ 区前插入「文章列表区块」（两套模板各自的视觉语言）
+
+好处：新增页与样板站 100% 同风格（用户认可的设计系统），且构建器零模板依赖。
+"""
+import ast
+import html as html_lib
+import os, re, sys, json, shutil, tempfile, uuid, datetime as dt
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(BASE, "pipelines"))
+from lib_yaml import load_yaml
+
+# 建站骨架：第二屏「关键事实条」标记区块（内容由 content/site-facts.yaml 渲染）
+TRUST_STRIP_RE = re.compile(
+    r"<!--\s*SKELETON:TRUST_STRIP:START.*?-->.*?<!--\s*SKELETON:TRUST_STRIP:END\s*-->",
+    re.S,
+)
+
+
+def _esc(value):
+    return html_lib.escape(str(value if value is not None else ""), quote=True)
+
+
+def _load_site_facts(base=None):
+    """Load content/site-facts.yaml → {site_id: entry}; tolerant when the file is absent."""
+    path = os.path.join(base or BASE, "content", "site-facts.yaml")
+    if not os.path.isfile(path):
+        return {}
+    try:
+        data = load_yaml(path)
+    except Exception:
+        return {}
+    sites = data.get("sites") if isinstance(data, dict) else None
+    return sites if isinstance(sites, dict) else {}
+
+
+def _render_trust_strip(site, entry):
+    """Render trust-strip cards (lead time / capacity / certification / response) from facts."""
+    if not isinstance(entry, dict):
+        return ""
+    items = entry.get("trust_strip") or []
+    cards = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        key = str(item.get("key") or "").strip()
+        value = str(item.get("value") or "").strip()
+        label = str(item.get("label") or "").strip()
+        if not key or not value:
+            continue
+        cards.append(
+            f'<div class="stat rv" data-fact="{_esc(key)}"><b>{_esc(value)}</b><span>{_esc(label)}</span></div>'
+        )
+    if not cards:
+        return ""
+    strip_class = str(entry.get("strip_class") or "stats")
+    aria_label = str(entry.get("strip_aria_label") or "Key factory facts")
+    body = "\n".join("    " + card for card in cards)
+    return (
+        f'<!-- SKELETON:TRUST_STRIP:START (rendered from content/site-facts.yaml by 04_build.py) -->\n'
+        f'<div class="{_esc(strip_class)}" data-skeleton="trust-strip" aria-label="{_esc(aria_label)}">\n'
+        f'  <div class="wrap">\n{body}\n  </div>\n</div>\n'
+        f'<!-- SKELETON:TRUST_STRIP:END -->'
+    )
+
+
+def _load_seo_overrides(base=None):
+    """Route-level SEO overrides written by scripts/seo_apply_reviews.mjs (or by hand).
+
+    File: content/seo-overrides.yaml
+      sites:
+        <site-id>:
+          - route: /slug/
+            title: "..."
+            description: "..."
+    Only title/description are honoured; unknown/broken entries are ignored.
+    """
+    path = os.path.join(base or BASE, "content", "seo-overrides.yaml")
+    if not os.path.isfile(path):
+        return {}
+    try:
+        data = load_yaml(path) or {}
+    except Exception:
+        return {}
+    sites = data.get("sites") if isinstance(data, dict) else None
+    result = {}
+    if not isinstance(sites, dict):
+        return {}
+    for sid, entries in sites.items():
+        if not isinstance(entries, list):
+            continue
+        by_route = {}
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            route = str(entry.get("route") or "").strip()
+            if not route.startswith("/"):
+                continue
+            if not route.endswith("/"):
+                route += "/"
+            item = {}
+            title = " ".join(str(entry.get("title") or "").split())
+            desc = " ".join(str(entry.get("description") or "").split())
+            if title:
+                item["title"] = title
+            if desc:
+                item["description"] = desc
+            if item:
+                by_route[route] = item
+        if by_route:
+            result[sid] = by_route
+    return result
+
+
+def _apply_seo_overrides(dst, site_id, overrides=None):
+    """Post-process built HTML: replace <title>, meta description, og/twitter description."""
+    if overrides is None:
+        overrides = _load_seo_overrides()
+    entries = (overrides or {}).get(site_id) or {}
+    applied = 0
+    for route, item in entries.items():
+        rel = route.strip("/")
+        page = os.path.join(dst, "index.html") if not rel else os.path.join(dst, *rel.split("/"), "index.html")
+        if not os.path.isfile(page):
+            continue
+        html = open(page, encoding="utf-8").read()
+        updated = html
+        title = item.get("title")
+        desc = item.get("description")
+        if title:
+            updated = re.sub(
+                r"<title>.*?</title>",
+                lambda _m: f"<title>{_esc(title)}</title>",
+                updated,
+                count=1,
+                flags=re.S,
+            )
+        if desc:
+            esc = _esc(desc)
+            for pattern in (
+                r'(<meta\s+name=["\']description["\']\s+content=["\'])[^"\']*(["\'])',
+                r'(<meta\s+property=["\']og:description["\']\s+content=["\'])[^"\']*(["\'])',
+                r'(<meta\s+name=["\']twitter:description["\']\s+content=["\'])[^"\']*(["\'])',
+            ):
+                updated = re.sub(pattern, lambda m, _e=esc: m.group(1) + _e + m.group(2), updated, count=1, flags=re.I)
+        if updated != html:
+            open(page, "w", encoding="utf-8").write(updated)
+            applied += 1
+    return applied
+
+
+def _inject_trust_strip(html_text, site, site_facts):
+    """Replace the marked trust-strip region with YAML-driven cards (idempotent)."""
+    if not TRUST_STRIP_RE.search(html_text or ""):
+        return html_text
+    rendered = _render_trust_strip(site, (site_facts or {}).get(site))
+    if not rendered:
+        return html_text
+    return TRUST_STRIP_RE.sub(lambda _m: rendered, html_text, count=1)
+
+def _ops_lead_url():
+    """Inquiry endpoint: OPS_LEAD_URL env, else state/infra.json (ops_base_url + /lead)."""
+    explicit = (os.environ.get("OPS_LEAD_URL") or "").strip()
+    if explicit:
+        return explicit
+    try:
+        infra_path = os.path.join(BASE, "state", "infra.json")
+        with open(infra_path, encoding="utf-8") as fh:
+            infra = json.load(fh)
+        base = str(infra.get("ops_base_url") or "").strip().rstrip("/")
+        if base:
+            return base + "/lead"
+    except Exception:
+        pass
+    return ""
+
+
+def apply_site_domain_overrides(cfg):
+    """Allow deployment targets to override demo domains without editing site config."""
+    for site in cfg["sites"]:
+        env_name = "SITE_DOMAIN_OVERRIDE_" + site["id"].upper().replace("-", "_")
+        domain = os.environ.get(env_name)
+        if domain:
+            site["domain"] = domain.split("://", 1)[-1].rstrip("/")
+
+
+def main():
+    state_dir = os.path.join(BASE, "state")
+    dist_root = os.path.join(BASE, "dist")
+    log = ["[04_build] 静态构建："]
+    failures = []
+    routes = {}
+
+    cfg = load_yaml(os.path.join(BASE, "sites.config.yaml"))
+    apply_site_domain_overrides(cfg)
+    ops_lead_url = _ops_lead_url()
+    tools_cfg = load_yaml(os.path.join(BASE, "content", "tools.yaml"))
+    profile = load_yaml(os.path.join(BASE, "content", "profile.yaml"))
+    site_facts = _load_site_facts(BASE)
+    qa = json.load(open(os.path.join(state_dir, "qa_report.json"), encoding="utf-8"))
+    passed = qa.get("passed", [])
+
+    # 按站聚合过审文章
+    by_site = {}
+    for site_id, fn in passed:
+        by_site.setdefault(site_id, []).append(fn)
+
+    tool_failures = _validate_tool_registry(tools_cfg, profile)
+    failures.extend(tool_failures)
+
+    built = []
+    for site in cfg["sites"]:
+        sid = site["id"]
+        src = os.path.normpath(os.path.join(BASE, "sites", sid))
+        dst = os.path.join(dist_root, sid)
+
+        # 1. 先复制到同级临时目录，校验可构建后再整体切换，避免半成品站点。
+        if not os.path.isdir(src):
+            failures.append(f"{sid}: source template missing")
+            continue
+        try:
+            _replace_tree(src, dst)
+        except Exception as exc:
+            failures.append(f"{sid}: template copy failed: {exc}")
+            continue
+
+        idx_path = os.path.join(dst, "index.html")
+        tpl = open(idx_path, encoding="utf-8").read()
+        tpl = re.sub(
+            r'(<link[^>]+rel=["\']canonical["\'][^>]+href=["\'])[^"\']+(["\'])',
+            rf'\1https://{site["domain"]}/\2',
+            tpl,
+            count=1,
+            flags=re.I,
+        )
+        tpl = _inject_trust_strip(tpl, sid, site_facts)
+        open(idx_path, "w", encoding="utf-8").write(tpl)
+
+        # 2. 切母版：只取 body 内的页头/页脚片段。完整 html/head/body 由内页模板自己生成，
+        # 避免出现双 html/head/body 和继承首页 canonical/hreflang。
+        head_m = re.search(r"^(.*?)</header>", tpl, re.S)
+        foot_m = re.search(r"<footer.*", tpl, re.S)
+        body_m = re.search(r"<body[^>]*>", tpl, re.I)
+        if not head_m or not foot_m or not body_m or body_m.end() > head_m.end():
+            failures.append(f"{sid}: template header/footer/body boundary missing")
+            continue
+        foot_raw = tpl[foot_m.start():]
+        foot_end = foot_raw.find("</footer>")
+        head_assets = _template_head_assets(tpl[:body_m.end()])
+        head = tpl[body_m.end():head_m.end()] + "\n"
+        foot = foot_raw[:foot_end + len("</footer>")]
+
+        posts = by_site.get(sid, [])
+        domain = site["domain"]
+        lang = site["lang"]
+        visible_tools = _tools_for_site(tools_cfg.get("tools", []), sid)
+        site_routes = {
+            "/": {
+                "source": idx_path,
+                "lastmod": dt.date.fromtimestamp(os.path.getmtime(os.path.join(src, "index.html"))).isoformat(),
+            }
+        }
+
+        # 3. 逐篇构建文章页
+        cards = []
+        for fn in posts:
+            p = os.path.join(BASE, "content", "drafts", sid, fn)
+            md = open(p, encoding="utf-8").read()
+            fm, body = _split_md(md)
+            if not fm:
+                continue
+            slug = fm["slug"]
+            title = fm.get("title", slug)
+            kw = fm.get("keyword", "")
+            # 日期来自稿件元数据或源稿 mtime，绝不随重建日期漂移。
+            date = fm.get("date") or dt.date.fromtimestamp(os.path.getmtime(p)).isoformat()
+
+            art_html = _article_page(head, foot, head_assets, fm, body, sid, lang, domain, date)
+            out = os.path.join(dst, slug, "index.html")
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            open(out, "w", encoding="utf-8").write(art_html)
+            cards.append({"slug": slug, "title": title, "kw": kw, "date": date,
+                          "desc": _excerpt(body, 150)})
+            built.append(f"{sid}/{slug}/")
+            site_routes[f"/{slug}/"] = {
+                "source": p,
+                "lastmod": date,
+            }
+
+        # 4. 首页插入文章列表区（FAQ 区前）
+        if cards:
+            list_sec = _posts_section(cards, sid, lang)
+            anchor = _faq_anchor(tpl)
+            if anchor:
+                new_idx = tpl.replace(anchor, list_sec + anchor, 1)
+                open(idx_path, "w", encoding="utf-8").write(new_idx)
+                log.append(f"  ✓ {sid}: {len(cards)} 篇文章页 + 首页文章区")
+            else:
+                failures.append(f"{sid}: FAQ anchor missing; homepage article list not inserted")
+        else:
+            log.append(f"  · {sid}: 本轮无过审文章，首页保持")
+
+        # 4.5 产品目录渲染：按 catalog.yaml 重绘产品区（上下架/站点可见性在此生效）
+        idx_html = open(idx_path, encoding="utf-8").read()
+        idx_html, cat_stat, vis_products = _render_catalog(idx_html, sid, lang)
+        open(idx_path, "w", encoding="utf-8").write(idx_html)
+        log.append(f"  ✓ {sid}: 产品目录渲染 {cat_stat}")
+        catalog_path = os.path.join(BASE, "content", "catalog.yaml")
+        catalog_mod = dt.date.fromtimestamp(os.path.getmtime(catalog_path)).isoformat()
+
+        # 4.5b 产品内页：/products/<sku>/（复用文章页头脚 + 规格表 + Product JSON-LD）
+        for p in vis_products:
+            loc = p.get("i18n", {}).get(lang)
+            if not loc:
+                continue
+            out = os.path.join(dst, "products", p["sku"], "index.html")
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            open(out, "w", encoding="utf-8").write(_product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile))
+            built.append(f"{sid}/products/{p['sku']}/")
+            site_routes[f"/products/{p['sku']}/"] = {
+                "source": catalog_path,
+                "lastmod": catalog_mod,
+            }
+        log.append(f"  ✓ {sid}: 产品内页 {len(vis_products)} 个")
+
+        # 4.5c Programmatic tool pages: industry-neutral registry + static local calculation.
+        if visible_tools:
+            runtime_path = tools_cfg.get("runtime", "/assets/site-factory-tools.js").lstrip("/")
+            runtime_source = os.path.join(BASE, runtime_path)
+            if not os.path.isfile(runtime_source):
+                failures.append(f"{sid}: tool runtime missing: {runtime_path}")
+            else:
+                os.makedirs(os.path.join(dst, "assets"), exist_ok=True)
+                shutil.copy2(runtime_source, os.path.join(dst, runtime_path))
+                tools_index = _tools_index_page(
+                    head, foot, head_assets, visible_tools, tools_cfg, profile, sid, lang, domain
+                )
+                os.makedirs(os.path.join(dst, "tools"), exist_ok=True)
+                open(os.path.join(dst, "tools", "index.html"), "w", encoding="utf-8").write(tools_index)
+                built.append(f"{sid}/tools/")
+                site_routes["/tools/"] = {
+                    "source": os.path.join(BASE, "content", "tools.yaml"),
+                    "lastmod": dt.date.fromtimestamp(os.path.getmtime(os.path.join(BASE, "content", "tools.yaml"))).isoformat(),
+                }
+                for tool in visible_tools:
+                    out = os.path.join(dst, "tools", tool["id"], "index.html")
+                    os.makedirs(os.path.dirname(out), exist_ok=True)
+                    open(out, "w", encoding="utf-8").write(
+                        _tool_page(head, foot, head_assets, tool, tools_cfg, profile, sid, lang, domain)
+                    )
+                    built.append(f"{sid}/tools/{tool['id']}/")
+                    site_routes[f"/tools/{tool['id']}/"] = {
+                        "source": os.path.join(BASE, "content", "tools.yaml"),
+                        "lastmod": dt.date.fromtimestamp(os.path.getmtime(os.path.join(BASE, "content", "tools.yaml"))).isoformat(),
+                    }
+
+                idx_html = open(idx_path, encoding="utf-8").read()
+                idx_html, tool_link_state = _inject_tools_section(idx_html, visible_tools, sid, lang)
+                open(idx_path, "w", encoding="utf-8").write(idx_html)
+                log.append(f"  ✓ {sid}: 程序化工具页 {len(visible_tools) + 1} 个，首页入口 {tool_link_state}")
+
+        # 4.6 404：每个站点必须有本地化 404，并显式 noindex。
+        open(os.path.join(dst, "404.html"), "w", encoding="utf-8").write(
+                _status_page(head, foot, head_assets, sid, lang, 404)
+        )
+
+        # 4.6 创始人数字人视频区块（若 sites/<sid>/video/founder.mp4 存在则注入，无则跳过）
+        idx_html = open(idx_path, encoding="utf-8").read()
+        idx_html, vid_stat = _inject_founder_video(idx_html, sid, lang)
+        if vid_stat:
+            open(idx_path, "w", encoding="utf-8").write(idx_html)
+        log.append(f"  · {sid}: 创始人视频 {vid_stat or '未配置（跳过）'}")
+
+        # 4.7 询盘表单接运营后台 /lead（留言集中到 ops 后台）
+        idx_html = open(idx_path, encoding="utf-8").read()
+        if ops_lead_url:
+            idx_html = _wire_lead_form(idx_html, sid, ops_lead_url)
+            open(idx_path, "w", encoding="utf-8").write(idx_html)
+        else:
+            log.append("  ! 询盘表单未接入后台：缺少 OPS_LEAD_URL 或 state/infra.json")
+        # 4.8 GA4 统计代码（可选：GA4_SITES_JSON 或 GA4_MEASUREMENT_ID_<SITE_ID> 配置衡量 ID 后注入所有页面）
+        ga4_id = _ga4_measurement_id(sid)
+        if ga4_id:
+            if not re.fullmatch(r"G-[A-Z0-9]{4,20}", ga4_id):
+                failures.append(f"{sid}: invalid GA4 measurement id")
+            else:
+                injected = _inject_ga4(dst, ga4_id)
+                log.append(f"  ✓ {sid}: GA4 统计代码已注入 {injected} 个页面")
+
+        # 4.9 应用人工/AI 已确认的 SEO 覆盖（标题、描述），只改头部 meta，不动正文
+        seo_applied = _apply_seo_overrides(dst, sid)
+        if seo_applied:
+            log.append(f"  ✓ {sid}: SEO 覆盖生效 {seo_applied} 页（content/seo-overrides.yaml）")
+
+        routes[sid] = site_routes
+
+    # 5. 站点级 hreflang 页对清单（供 05 使用）
+    report = {"built": built, "routes": routes, "failures": failures}
+    json.dump(report, open(os.path.join(state_dir, "build_report.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    with open(os.path.join(state_dir, "pipeline.log"), "a", encoding="utf-8") as f:
+        f.write("\n".join(log) + "\n")
+    print("\n".join(log))
+    if failures:
+        print("\n".join("✗ " + x for x in failures), file=sys.stderr)
+        raise SystemExit(1)
+
+def _ga4_measurement_id(site_id):
+    """Resolve a site's GA4 measurement id from per-site env first, then GA4_SITES_JSON."""
+    explicit = os.environ.get("GA4_MEASUREMENT_ID_" + site_id.upper().replace("-", "_"), "").strip()
+    if explicit:
+        return explicit
+    raw = os.environ.get("GA4_SITES_JSON", "").strip()
+    if not raw:
+        return ""
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    entry = data.get(site_id)
+    if isinstance(entry, str):
+        return entry.strip()
+    if isinstance(entry, dict):
+        return str(entry.get("measurementId") or "").strip()
+    return ""
+
+
+# Consent Mode v2: EEA + UK + CH ISO codes. Visitors in these regions default to analytics denied
+# until they accept the consent banner; elsewhere analytics is granted (ads always denied).
+CONSENT_REGIONS = [
+    "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR",
+    "HU", "IS", "IE", "IT", "LV", "LI", "LT", "LU", "MT", "NL", "NO", "PL",
+    "PT", "RO", "SK", "SI", "ES", "SE", "GB", "CH",
+]
+
+
+def _ga4_snippet(ga4_id):
+    regions = ", ".join(f"'{code}'" for code in CONSENT_REGIONS)
+    return (
+        "\n<!-- Google Analytics 4 + Consent Mode v2 -->\n"
+        f'<script async src="https://www.googletagmanager.com/gtag/js?id={ga4_id}"></script>\n'
+        "<script>\n"
+        "  window.dataLayer = window.dataLayer || [];\n"
+        "  function gtag(){dataLayer.push(arguments);}\n"
+        "  gtag('js', new Date());\n"
+        "  gtag('consent', 'default', {ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied', analytics_storage:'granted'});\n"
+        "  gtag('consent', 'default', {ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied', analytics_storage:'denied', region:[" + regions + "]});\n"
+        f"  gtag('config', '{ga4_id}');\n"
+        "  window.sfTrack = function(name, params){ if (typeof gtag === 'function') gtag('event', name, params || {}); };\n"
+        "</script>\n"
+    )
+
+
+def _consent_banner_snippet():
+    """Consent Mode v2 banner (localized es/vi/en). Stored in localStorage; no external requests."""
+    return r"""
+<!-- SKELETON:CONSENT_BANNER:START (Consent Mode v2 · EEA/UK/CH) -->
+<div data-consent-banner role="dialog" aria-live="polite" aria-label="Consent" style="display:none;position:fixed;left:16px;right:16px;bottom:16px;z-index:9999;max-width:680px;margin:0 auto;background:#0a2a4a;color:#fff;border-radius:14px;padding:16px 18px;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;box-shadow:0 10px 34px rgba(0,0,0,.28);font:14px/1.55 system-ui,-apple-system,sans-serif">
+  <span data-consent-text style="flex:1 1 280px"></span>
+  <span style="display:flex;gap:10px;flex-wrap:wrap">
+    <button type="button" data-consent-choice="denied" style="border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:999px;padding:8px 16px;font-weight:600;cursor:pointer"></button>
+    <button type="button" data-consent-choice="granted" style="border:0;background:#12b287;color:#fff;border-radius:999px;padding:8px 18px;font-weight:700;cursor:pointer"></button>
+  </span>
+</div>
+<script>
+(function(){
+  var KEY='sf_consent_v1';
+  var stored=null;
+  try{stored=localStorage.getItem(KEY);}catch(e){}
+  function apply(v){
+    if(typeof gtag==='function')gtag('consent','update',{analytics_storage:v,ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+  }
+  if(stored==='granted'||stored==='denied'){apply(stored);return;}
+  var box=document.querySelector('[data-consent-banner]');
+  if(!box)return;
+  var lang=(document.documentElement.lang||'en').toLowerCase();
+  var copy=lang.indexOf('es')===0
+    ?{text:'Usamos cookies de analítica para entender qué páginas son útiles. Puede aceptarlas o rechazarlas.',accept:'Aceptar',reject:'Rechazar'}
+    :lang.indexOf('vi')===0
+      ?{text:'Chúng tôi dùng cookie phân tích để biết nội dung nào hữu ích. Bạn có thể đồng ý hoặc từ chối.',accept:'Đồng ý',reject:'Từ chối'}
+      :{text:'We use analytics cookies to understand which pages are useful. You can accept or reject them.',accept:'Accept',reject:'Reject'};
+  box.querySelector('[data-consent-text]').textContent=copy.text;
+  box.querySelector('[data-consent-choice="granted"]').textContent=copy.accept;
+  box.querySelector('[data-consent-choice="denied"]').textContent=copy.reject;
+  box.style.display='flex';
+  box.addEventListener('click',function(ev){
+    var btn=ev.target&&ev.target.closest?ev.target.closest('[data-consent-choice]'):null;
+    if(!btn)return;
+    var choice=btn.getAttribute('data-consent-choice');
+    try{localStorage.setItem(KEY,choice);}catch(e){}
+    apply(choice);
+    box.style.display='none';
+  });
+})();
+</script>
+<!-- SKELETON:CONSENT_BANNER:END -->
+"""
+
+
+def _tracking_snippet():
+    """Delegated click events for the event contract (docs/event-contract.md)."""
+    return r"""
+<!-- SKELETON:TRACKING:START (event contract: docs/event-contract.md) -->
+<script>
+(function(){
+  function track(name, params){ if(window.sfTrack) window.sfTrack(name, params || {}); }
+  document.addEventListener('click', function(ev){
+    var el = ev.target && ev.target.closest ? ev.target.closest('a[href], [data-track]') : null;
+    if(!el) return;
+    var custom = el.getAttribute('data-track');
+    if(custom){
+      track(custom, {site: document.documentElement.lang || '', label: String(el.getAttribute('data-track-label') || el.textContent || '').replace(/\s+/g,' ').trim().slice(0, 80)});
+      return;
+    }
+    var href = el.getAttribute('href') || '';
+    if(/^mailto:/i.test(href)) track('contact_email', {});
+    else if(/wa\.me|api\.whatsapp\.com|whatsapp:/i.test(href)) track('contact_whatsapp', {});
+    else if(/^products\//i.test(href)) track('select_item', {label: href});
+    else if(/(^|\/)(#contacto|#lienhe|#contact)$/i.test(href) && /btn|nav-cta|more/i.test(el.className || '')) track('rfq_cta_click', {label: String(el.textContent || '').replace(/\s+/g,' ').trim().slice(0, 80)});
+  });
+})();
+</script>
+<!-- SKELETON:TRACKING:END -->
+"""
+
+
+def _inject_ga4(root, ga4_id):
+    snippet = _ga4_snippet(ga4_id)
+    body_snippet = _consent_banner_snippet() + _tracking_snippet()
+    count = 0
+    for dirpath, _, filenames in os.walk(root):
+        for name in filenames:
+            if not name.lower().endswith(".html"):
+                continue
+            path = os.path.join(dirpath, name)
+            html = open(path, encoding="utf-8").read()
+            if "</head>" not in html or "googletagmanager.com/gtag/js" in html:
+                continue
+            html = html.replace("</head>", snippet + "</head>", 1)
+            if "</body>" in html:
+                html = html.replace("</body>", body_snippet + "</body>", 1)
+            open(path, "w", encoding="utf-8").write(html)
+            count += 1
+    return count
+
+
+def _replace_tree(src, dst):
+    """Build into a sibling temporary directory, then swap it in atomically."""
+    parent = os.path.dirname(dst)
+    os.makedirs(parent, exist_ok=True)
+    tmp = os.path.join(parent, f".{os.path.basename(dst)}-{uuid.uuid4().hex}.tmp")
+    old = os.path.join(parent, f".{os.path.basename(dst)}-{uuid.uuid4().hex}.old")
+    moved_old = False
+    try:
+        shutil.copytree(src, tmp)
+        if os.path.exists(dst):
+            os.rename(dst, old)
+            moved_old = True
+        os.rename(tmp, dst)
+    except Exception:
+        if moved_old and not os.path.exists(dst) and os.path.exists(old):
+            os.rename(old, dst)
+        raise
+    finally:
+        if os.path.exists(tmp):
+            shutil.rmtree(tmp)
+    if os.path.exists(old):
+        shutil.rmtree(old)
+
+def _template_head_assets(head_html):
+    """Extract stylesheet and icon assets from the source template head."""
+    links = re.findall(
+        r"<link\b[^>]*(?:rel=[\"']stylesheet[\"']|rel=[\"']icon[\"'])[^>]*>",
+        head_html,
+        re.I,
+    )
+    styles = re.findall(r"<style\b[^>]*>.*?</style>", head_html, re.I | re.S)
+    return "\n".join(links + styles)
+
+# ---------- helpers ----------
+
+def _inject_founder_video(html, sid, lang):
+    """创始人数字人视频区块：sites/<sid>/video/founder.mp4 存在时注入（FAQ 区前）。
+    懒加载：poster 封面 + preload=none，点击才拉视频流。
+    数字人视频生产链路（正式版）：口播稿 → laowang-digital-human（形象图+录音）→ 成片放 video/。
+    """
+    vid = os.path.join(BASE, "sites", sid, "video", "founder.mp4")
+    if not os.path.exists(vid):
+        return html, None
+    es = lang.startswith("es")
+    if es:
+        kicker, h2 = "MENSAJE DEL FUNDADOR", "Conozca al fundador"
+        cap = ("Dos minutos con nuestro fundador: la fábrica, el equipo de I+D y por qué confiamos "
+               "cada módulo que embarcamos.")
+    else:
+        kicker, h2 = "THÔNG ĐIỆP TỪ NHÀ SẢNG LẬP", "Gặp gỡ nhà sáng lập"
+        cap = ("Hai phút cùng nhà sáng lập: nhà máy, đội ngũ R&D và lý do chúng tôi tự tin với "
+               "từng mô-đun xuất xưởng.")
+    css = """
+<style>
+  .fv-sec{padding:64px 0;background:linear-gradient(180deg,#0d2233,#0a2a4a)}
+  .fv-sec .sec-head .kicker{color:#7fd0ec;background:rgba(255,255,255,.08)}
+  .fv-sec .sec-head h2{color:#fff}
+  .fv-sec .sec-head p{color:#9db9cf}
+  .fv-box{max-width:760px;margin:0 auto;border-radius:16px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.35);background:#000}
+  .fv-box video{display:block;width:100%;aspect-ratio:16/9}
+  .fv-cap{max-width:760px;margin:14px auto 0;color:#9db9cf;font-size:14px;text-align:center;padding:0 20px}
+</style>
+"""
+    sec = f"""
+{css}
+<section class="fv-sec" id="fundador">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="kicker">{kicker}</span>
+      <h2>{h2}</h2>
+    </div>
+    <div class="fv-box rv">
+      <video controls preload="none" playsinline poster="video/founder-poster.jpg">
+        <source src="video/founder.mp4" type="video/mp4">
+      </video>
+    </div>
+    <p class="fv-cap">{cap}</p>
+  </div>
+</section>
+"""
+    anchor = _faq_anchor(html)
+    if anchor:
+        return html.replace(anchor, sec + anchor, 1), "已注入（founder.mp4 + 懒加载）"
+    return html, "注入失败（无 FAQ 锚点）"
+
+
+def _wire_lead_form(html, sid, lead_url):
+    """把站点询盘表单接运营后台 /lead：无刷新提交 + 留言入库（后台「客户留言」板块可见）。
+    兼容：<form id="quoteForm">（两套模板的询盘表单均带此 id；无表单则注入轻量留言入口）。
+    """
+    is_vi = sid.endswith("vi-vn")
+    success = "✓ Đã gửi. Chúng tôi sẽ phản hồi trong 24 giờ." if is_vi else "✓ Enviado. Le responderemos en 24 h."
+    failure = "No se pudo enviar ahora. Intente de nuevo más tarde." if not is_vi else "Hiện chưa gửi được. Vui lòng thử lại sau."
+    js = f"""
+<script>
+(function(){{
+  var f=document.getElementById('quoteForm')||document.querySelector('#contacto form,#lienhe form,form');
+  if(!f)return;
+  f.addEventListener('submit',function(e){{
+    e.preventDefault();
+    var d=new FormData(f);
+    var msg=f.querySelector('.form-msg');
+    if(!msg){{msg=document.createElement('p');msg.className='form-msg';f.appendChild(msg);}}
+    msg.style.color='#d64545';msg.textContent='';
+    fetch('{lead_url}',{{method:'POST',headers:{{'Content-Type':'application/json'}},
+      body:JSON.stringify({{
+        site:'{sid}',
+        name:d.get('name')||d.get('nombre')||d.get('hoten')||'',
+        email:d.get('email')||d.get('correo')||'',
+        message:d.get('message')||d.get('msg')||d.get('mensaje')||d.get('consulta')||d.get('noidung')||''
+      }})}})
+    .then(function(r){{
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      return r.json().then(function(d){{
+        if(!d||d.ok!==true)throw new Error('rejected');
+        if(window.sfTrack)window.sfTrack('generate_lead',{{site:'{sid}',form:'quote_form'}});
+        f.innerHTML='<p style="color:#12b287;font-weight:600">{success}</p>';
+      }});
+    }})
+    .catch(function(){{msg.textContent='{failure}';}});
+  }});
+}})();
+</script>
+"""
+    if "</body>" in html:
+        html = html.replace("</body>", js + "</body>", 1)
+    return html
+
+def _render_catalog(html, sid, lang):
+    """按 catalog.yaml 重绘首页产品区。
+    模板A（es-mx）：#productos .grid 卡片流
+    模板B（vi-vn）：#sanpham 主力 .feat 大图行 + #sanpham-phu .mini 副产品
+    status=hidden/discontinued 的产品不渲染（下架）。
+    返回 (html, "n主+m副") 统计。
+    """
+    cat_path = os.path.join(BASE, "content", "catalog.yaml")
+    if not os.path.exists(cat_path):
+        return html, "0（无目录）", []
+    catalog = load_yaml(cat_path)
+    products = catalog.get("products", [])
+
+    def visible(p):
+        sites = p.get("sites", ["*"])
+        if "*" not in sites and sid not in sites:
+            return False
+        return p.get("status", "active") == "active" and lang in (p.get("i18n") or {})
+
+    act = [p for p in products if visible(p)]
+    hid = len([p for p in products if p.get("status") != "active"])
+
+    # Generic template (scripts/scaffold_site.mjs): CATALOG marker so any industry skeleton
+    # renders the shared catalog without depending on legacy template ids.
+    if re.search(r"<!--\s*CATALOG:PRODUCTS:START\b", html or ""):
+        cards = []
+        for p in act:
+            loc = p["i18n"][lang]
+            lis = "\n".join(f"            <li>{_esc(b)}</li>" for b in loc.get("bullets", []))
+            cards.append(f'''      <div class="prod rv">
+        <div class="ph"><img src="{p.get('image','')}" alt="{_esc(loc['name'])}" loading="lazy"></div>
+        <div class="bd">
+          <span class="tag">{_esc(loc.get('tag',''))}</span>
+          <h3>{_esc(loc['name'])}</h3>
+          <ul>
+{lis}
+          </ul>
+          <a class="more" href="products/{p['sku']}/">{_esc(loc.get('cta',''))}</a>
+        </div>
+      </div>''')
+        block = (
+            "<!-- CATALOG:PRODUCTS:START (rendered from content/catalog.yaml by 04_build.py) -->\n"
+            + "\n".join(cards)
+            + "\n      <!-- CATALOG:PRODUCTS:END -->"
+        )
+        html = re.sub(
+            r"<!--\s*CATALOG:PRODUCTS:START(?:\s*\([^)]*\))?\s*-->.*?<!--\s*CATALOG:PRODUCTS:END\s*-->",
+            lambda _m: block,
+            html,
+            count=1,
+            flags=re.S,
+        )
+        return html, f"{len(act)} 款在售（{hid} 下架不渲染）", act
+
+    if sid.endswith("es-mx"):
+        # 模板A：替换 #productos 内 .grid 整段（卡片链到产品内页）
+        cards = []
+        for p in act:
+            loc = p["i18n"][lang]
+            lis = "\n".join(f"            <li>{_esc(b)}</li>" for b in loc.get("bullets", []))
+            cards.append(f'''      <div class="prod rv">
+        <div class="ph"><img src="{p.get('image','')}" alt="{_esc(loc['name'])}" loading="lazy"></div>
+        <div class="bd">
+          <span class="tag">{_esc(loc.get('tag',''))}</span>
+          <h3>{_esc(loc['name'])}</h3>
+          <ul>
+{lis}
+          </ul>
+          <a class="more" href="products/{p['sku']}/">{_esc(loc.get('cta',''))}</a>
+        </div>
+      </div>''')
+        section_match = re.search(r'<section id="productos">.*?</section>', html, re.S)
+        if section_match:
+            section_html = section_match.group(0)
+            head_match = re.search(r'<div class="sec-head rv">.*?</div>', section_html, re.S)
+            sec_head = head_match.group(0) if head_match else ""
+            section = f'''<section id="productos">
+  <div class="wrap">
+    {sec_head}
+    <div class="grid">
+{chr(10).join(cards)}
+    </div>
+  </div>
+</section>'''
+            html = html[:section_match.start()] + section + html[section_match.end():]
+        return html, f"{len(act)} 款在售（{hid} 下架不渲染）", act
+
+    else:
+        # 模板B：主力产品前3 → .feat 行；其余 → #sanpham-phu .mini
+        main, mini = [], []
+        for i, p in enumerate(act):
+            loc = p["i18n"][lang]
+            if i < 3:
+                specs = "\n".join(
+                    f'          <div><b>{_esc(b.split(" ")[0] if " " in b else b)}</b>{_esc(b[len(b.split(" ")[0]):].lstrip() if " " in b else "")}</div>'
+                    for b in loc.get("bullets", [])[:4])
+                main.append(f'''    <div class="feat rv">
+      <div class="fimg"><img src="{p.get('image','')}" alt="{_esc(loc['name'])}" loading="lazy"></div>
+      <div>
+        <span class="tag">{_esc(loc.get('tag',''))}</span>
+        <h3>{_esc(loc['name'])}</h3>
+        <div class="specs">
+{specs}
+        </div>
+        <a class="more" href="#lienhe">{_esc(loc.get('cta',''))}</a>
+      </div>
+    </div>''')
+            else:
+                desc = " ".join(loc.get("bullets", [])[:2])
+                mini.append(f'''      <div class="m rv">
+        <div class="mi"><img src="{p.get('image','')}" alt="{_esc(loc['name'])}" loading="lazy"></div>
+        <div>
+          <h4>{_esc(loc['name'])}</h4>
+          <p>{_esc(desc)}</p>
+          <a href="products/{p['sku']}/" style="display:inline-block;margin-top:6px;color:#e8762c;font-weight:600;font-size:13px;text-decoration:none">{_esc(loc.get('cta',''))}</a>
+        </div>
+      </div>''')
+
+        # 替换主力区（#sanpham 内 .feat 序列）
+        m = re.search(r'(<section id="sanpham">.*?)<div class="wrap">(.*?)</div>\s*</section>', html, re.S)
+        if m:
+            inner = "\n".join(main)
+            new_sec = m.group(1) + '<div class="wrap">\n' + (re.search(r'<div class="sec-head rv">.*?</p>\s*</div>', m.group(2), re.S).group(0) if re.search(r'<div class="sec-head rv">', m.group(2)) else "") + "\n\n" + inner + "\n  </div>\n</section>"
+            html = html[:m.start()] + new_sec + html[m.end():]
+
+        # 替换副产品区
+        m2 = re.search(r'(<section style="padding:0 0 62px" id="sanpham-phu">.*?)<div class="mini">.*?</div>\s*</div>\s*</section>', html, re.S)
+        if m2 and mini:
+            inner = "\n".join(mini)
+            html = html[:m2.start()] + m2.group(1) + '<div class="mini">\n' + inner + "\n    </div>\n  </div>\n</section>" + html[m2.end():]
+
+        return html, f"{len(main)} 主力 + {len(mini)} 副（{hid} 下架）", act
+
+def _split_md(text):
+    m = re.match(r"^---\n(.*?)\n---\n(.*)$", text, re.S)
+    if not m:
+        return {}, text
+    fm = {}
+    for line in m.group(1).splitlines():
+        mm = re.match(r'^(\w+):\s*(.*)$', line)
+        if mm:
+            fm[mm.group(1)] = mm.group(2).strip().strip('"').strip("'")
+    return fm, m.group(2)
+
+
+def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=None):
+    """产品内页：复用站点母版头脚 + 规格表 + Product JSON-LD（富摘要资格）+ 询盘 CTA。"""
+    sku = p["sku"]
+    name = loc.get("name", sku)
+    url = f"https://{domain}/products/{sku}/"
+    img = f"https://{domain}/{p.get('image','')}"
+    bullets = loc.get("bullets", [])
+    is_a = lang.lower().startswith("es")
+
+    # 规格（取 bullets：有冒号/单位的首词当 key）
+    spec_rows = "".join(
+        f"<tr><td>{_esc(b.split(':')[0].strip() if ':' in b else '·')}</td><td>{_esc(b.split(':',1)[1].strip() if ':' in b else b)}</td></tr>"
+        for b in bullets)
+
+    desc = " ".join(bullets[:2])
+    if is_a:
+        desc = f"{name}: {desc} Consulte la ficha técnica y solicite una cotización."
+    else:
+        desc = f"{name}: {desc} Liên hệ để nhận thông số kỹ thuật và báo giá."
+    desc = _within_chars(desc, 155)
+    back_href = "/#productos" if is_a else "/#sanpham"
+    contact_href = "/#contacto" if is_a else "/#lienhe"
+    company = profile.get("company") if isinstance(profile, dict) else {}
+    company = company if isinstance(company, dict) else {}
+    brand_name = str(company.get("brand") or company.get("name_en") or company.get("name_zh") or _brand_name()).strip()
+    maker_name = str(company.get("name_en") or company.get("name_zh") or brand_name).strip()
+    jsonld = {
+        "@context": "https://schema.org", "@type": "Product",
+        "name": name, "image": img, "sku": sku, "description": desc,
+        "url": url, "mainEntityOfPage": url,
+        "brand": {"@type": "Brand", "name": brand_name},
+        "manufacturer": {"@type": "Organization", "name": maker_name},
+    }
+
+    if is_a:
+        hero_css = """<style>
+  .pp-hero{background:linear-gradient(100deg,rgba(10,42,74,.97),rgba(13,58,99,.9) 55%,rgba(26,143,201,.6));color:#fff;padding:50px 0 40px}
+  .pp-hero .wrap{max-width:860px;margin:0 auto;padding:0 24px}
+  .pp-hero h1{font-size:29px;line-height:1.3;max-width:740px}
+  .pp-hero .tag{display:inline-block;margin-bottom:12px;font-size:12.5px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 12px;opacity:.9}
+  .pp-body{max-width:860px;margin:0 auto;padding:44px 24px 60px;display:grid;grid-template-columns:1fr 1fr;gap:30px}
+  @media(max-width:820px){.pp-body{grid-template-columns:1fr}}
+  .pp-img{background:#0b0f14;border-radius:14px;padding:20px;display:flex;align-items:center;justify-content:center}
+  .pp-img img{max-width:100%;max-height:340px;object-fit:contain}
+  .pp-spec h2{font-size:19px;color:#0a2a4a;margin:0 0 12px}
+  .pp-spec table{width:100%;border-collapse:collapse;font-size:14px}
+  .pp-spec td{border:1px solid #e2ecf3;padding:9px 12px}
+  .pp-spec td:first-child{background:#eef6fb;color:#0d3a63;font-weight:600;width:42%}
+  .pp-cta{grid-column:1/-1;background:linear-gradient(135deg,#0a2a4a,#0d3a63);border-radius:14px;color:#fff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+  .pp-cta h3{color:#fff;margin:0;font-size:17px}
+  .pp-cta p{color:#c6ddef;margin:4px 0 0;font-size:14px}
+  .pp-cta a{background:#12b287;color:#fff;text-decoration:none;padding:11px 24px;border-radius:999px;font-weight:600}
+  .pp-back{display:inline-block;margin-bottom:20px;color:#1a8fc9;text-decoration:none;font-weight:600}
+</style>"""
+        back_txt, cta_h, cta_p, cta_b = "← Volver a productos", "Solicitar cotización técnica", "Envíenos los parámetros de su proyecto y le respondemos con dimensionamiento en 24 h.", "Pedir cotización →"
+        spec_h = "Especificaciones técnicas"
+    else:
+        hero_css = """<style>
+  .pp-hero{background:linear-gradient(100deg,#0b3a34,#0e4a41 60%,#116355);color:#fff;padding:50px 0 40px}
+  .pp-hero .wrap{max-width:860px;margin:0 auto;padding:0 24px}
+  .pp-hero h1{font-size:29px;line-height:1.3;max-width:740px}
+  .pp-hero .tag{display:inline-block;margin-bottom:12px;font-size:12.5px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 12px;opacity:.9}
+  .pp-body{max-width:860px;margin:0 auto;padding:44px 24px 60px;display:grid;grid-template-columns:1fr 1fr;gap:30px}
+  @media(max-width:820px){.pp-body{grid-template-columns:1fr}}
+  .pp-img{background:#0b0f14;border-radius:14px;padding:20px;display:flex;align-items:center;justify-content:center}
+  .pp-img img{max-width:100%;max-height:340px;object-fit:contain}
+  .pp-spec h2{font-size:19px;color:#0b3a34;margin:0 0 12px}
+  .pp-spec table{width:100%;border-collapse:collapse;font-size:14px}
+  .pp-spec td{border:1px solid #d8e6e1;padding:9px 12px}
+  .pp-spec td:first-child{background:#e9f5f1;color:#0b3a34;font-weight:600;width:42%}
+  .pp-cta{grid-column:1/-1;background:linear-gradient(135deg,#0b3a34,#116355);border-radius:14px;color:#fff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+  .pp-cta h3{color:#fff;margin:0;font-size:17px}
+  .pp-cta p{color:#bfe0d6;margin:4px 0 0;font-size:14px}
+  .pp-cta a{background:#e8762c;color:#fff;text-decoration:none;padding:11px 24px;border-radius:999px;font-weight:600}
+  .pp-back{display:inline-block;margin-bottom:20px;color:#e8762c;text-decoration:none;font-weight:600}
+</style>"""
+        back_txt, cta_h, cta_p, cta_b = "← Về sản phẩm", "Yêu cầu báo giá kỹ thuật", "Gửi thông số dự án của bạn, chúng tôi phản hồi kèm tính toán trong 24 giờ.", "Nhận báo giá →"
+        spec_h = "Thông số kỹ thuật"
+
+    html = f"""<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{_esc(_title_tag(name))}</title>
+<meta name="description" content="{_esc(desc)}">
+<meta property="og:title" content="{_esc(name)}">
+<meta property="og:description" content="{_esc(desc)}">
+<meta property="og:type" content="product">
+<meta property="og:image" content="{img}">
+<meta property="og:url" content="{url}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{_esc(name)}">
+<meta name="twitter:description" content="{_esc(desc)}">
+<meta name="twitter:image" content="{img}">
+<link rel="canonical" href="{url}">
+<script type="application/ld+json">{json.dumps(jsonld, ensure_ascii=False)}</script>
+{head_assets}
+{hero_css}
+</head>
+<body>
+{head}
+<div class="pp-hero">
+  <div class="wrap">
+    <span class="tag">{_esc(loc.get('tag',''))}</span>
+    <h1>{_esc(name)}</h1>
+  </div>
+</div>
+<div class="pp-body">
+  <div class="pp-img rv"><img src="../../{p.get('image','')}" alt="{_esc(name)}" loading="lazy"></div>
+  <div class="pp-spec rv">
+    <a class="pp-back" href="{back_href}" style="margin-bottom:14px">{back_txt}</a>
+    <h2>{spec_h}</h2>
+    <table>{spec_rows}</table>
+  </div>
+  <div class="pp-cta">
+    <div><h3>{cta_h}</h3><p>{cta_p}</p></div>
+    <a href="{contact_href}">{cta_b}</a>
+  </div>
+</div>
+{foot}
+</body>
+</html>"""
+    return html
+
+def _md2html(body):
+    """极简 markdown → html（标题/段落/列表/加粗/内链）。正式版换 markdown-it。"""
+    out, in_ul, in_table = [], False, False
+    def close_table():
+        nonlocal in_table
+        if in_table:
+            out.append("</tbody></table>")
+            in_table = False
+    for raw in body.splitlines():
+        line = raw.rstrip()
+        if not line.strip():
+            if in_ul:
+                out.append("</ul>")
+                in_ul = False
+            close_table()
+            continue
+        m = re.match(r"^(#{2,4})\s+(.*)", line)
+        if m:
+            close_table()
+            lv = len(m.group(1)) + 0  # h2→h2
+            out.append(f"<h{lv}>{_inline(m.group(2))}</h{lv}>")
+            continue
+        m = re.match(r"^\s*[-*]\s+(.*)", line)
+        if m:
+            close_table()
+            if not in_ul:
+                out.append("<ul>")
+                in_ul = True
+            out.append(f"<li>{_inline(m.group(1))}</li>")
+            continue
+        if in_ul:
+            out.append("</ul>")
+            in_ul = False
+        m = re.match(r"^>\s*(.*)", line)
+        if m:
+            out.append(f"<blockquote><p>{_inline(m.group(1))}</p></blockquote>")
+            continue
+        # 表格行 | a | b |
+        if line.startswith("|") and line.endswith("|"):
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            if all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
+                continue
+            if not in_table:
+                out.append("<table><tbody>")
+                in_table = True
+            out.append("<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in cells) + "</tr>")
+            continue
+        close_table()
+        out.append(f"<p>{_inline(line)}</p>")
+    if in_ul:
+        out.append("</ul>")
+    close_table()
+    return "\n".join(out)
+
+def _inline(s):
+    s = _esc(s)
+    s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+    def link(m):
+        return f'<a href="{_safe_url(m.group(2))}">{m.group(1)}</a>'
+    return re.sub(r"\[(.+?)\]\((.+?)\)", link, s)
+
+def _safe_url(raw):
+    url = (raw or "").strip()
+    if not (url.startswith(("/", "#")) or re.match(r"(?i)^(https?:|mailto:)", url)):
+        return "#"
+    return _esc(url)
+
+def _article_page(head, foot, head_assets, fm, body, sid, lang, domain, date):
+    title = fm.get("title", "Artículo")
+    kw = fm.get("keyword", "")
+    slug = fm["slug"]
+    url = f"https://{domain}/{slug}/"
+    desc = fm.get("description") or _excerpt(body, 150)
+    is_es = lang.lower().startswith("es")
+    if is_es:
+        back_txt = "← Volver al inicio"
+        cta_h = "¿Necesita una cotización de módulos MBR?"
+        cta_p = "Escríbanos con los parámetros de su proyecto (caudal, tipo de agua, requisitos de efluente) y le enviaremos una propuesta técnica en 24&nbsp;h."
+        cta_b = "Solicitar cotización →"
+        contact_href = "/#contacto"
+    else:
+        back_txt = "← Về trang chủ"
+        cta_h = "Bạn cần báo giá mô-đun màng MBR?"
+        cta_p = "Gửi thông số dự án (lưu lượng, loại nước thải, yêu cầu đầu ra), chúng tôi gửi đề xuất kỹ thuật trong 24&nbsp;giờ."
+        cta_b = "Nhận báo giá →"
+        contact_href = "/#lienhe"
+    article_css = """
+<style>
+  .art-hero{background:linear-gradient(100deg,rgba(10,42,74,.97),rgba(13,58,99,.9) 55%,rgba(26,143,201,.6));color:#fff;padding:58px 0 46px}
+  .art-hero .wrap{max-width:860px;margin:0 auto;padding:0 24px}
+  .art-hero .meta{font-size:13px;opacity:.75;margin-bottom:10px}
+  .art-hero h1{font-size:31px;line-height:1.3;max-width:760px}
+  .art-hero .kw{display:inline-block;margin-top:14px;font-size:12.5px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 12px;opacity:.85}
+  article.post{max-width:860px;margin:0 auto;padding:46px 24px 60px}
+  article.post h2{font-size:23px;margin:34px 0 12px;color:#0a2a4a}
+  article.post h3{font-size:18px;margin:26px 0 10px;color:#0d3a63}
+  article.post p{margin:12px 0;font-size:16px;color:#2c4258;line-height:1.85}
+  article.post ul{margin:12px 0 12px 22px;font-size:15.5px;color:#2c4258;line-height:1.8}
+  article.post blockquote{border-left:4px solid #1a8fc9;background:#e6f4fb;padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+  article.post blockquote p{margin:0;font-size:15px}
+  article.post table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14.5px}
+  article.post td{border:1px solid #e2ecf3;padding:9px 12px}
+  article.post .back{display:inline-block;margin-bottom:22px;color:#1a8fc9;text-decoration:none;font-weight:600}
+  .cta-inline{background:linear-gradient(135deg,#0a2a4a,#0d3a63);border-radius:14px;color:#fff;padding:26px 28px;margin:34px 0}
+  .cta-inline h3{color:#fff;margin:0 0 8px}
+  .cta-inline p{color:#c6ddef;margin:0 0 14px;font-size:14.5px}
+  .cta-inline a{background:#12b287;color:#fff;text-decoration:none;padding:11px 24px;border-radius:999px;font-weight:600;display:inline-block}
+</style>
+"""
+    html = f"""<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{_esc(_title_tag(title))}</title>
+<meta name="description" content="{_esc(desc)}">
+<meta property="og:title" content="{_esc(title)}">
+<meta property="og:description" content="{_esc(desc)}">
+<meta property="og:type" content="article">
+<link rel="canonical" href="{url}">
+{head_assets}
+{article_css}
+</head>
+<body>
+{head}
+<div class="art-hero">
+  <div class="wrap">
+    <div class="meta">{date} · {kw or sid}</div>
+    <h1>{_esc(title)}</h1>
+    {f'<span class="kw">{_esc(kw)}</span>' if kw else ''}
+  </div>
+</div>
+<article class="post">
+  <a class="back" href="/">{back_txt}</a>
+{_md2html(body)}
+  <div class="cta-inline">
+    <h3>{cta_h}</h3>
+    <p>{cta_p}</p>
+    <a href="{contact_href}">{cta_b}</a>
+  </div>
+</article>
+{foot}
+</body>
+</html>"""
+    return html
+
+
+def _default_share_image(sid, domain):
+    """First real image of the site (prefer banner/hero), never a hardcoded sample filename."""
+    img_dir = os.path.join(BASE, "sites", sid, "img")
+    try:
+        names = sorted(n for n in os.listdir(img_dir) if n.lower().endswith((".jpg", ".jpeg", ".png", ".webp")))
+    except OSError:
+        names = []
+    for stem in ("banner", "hero", "upload", "portada"):
+        for name in names:
+            if name.lower().startswith(stem):
+                return f"https://{domain}/img/{name}"
+    return f"https://{domain}/img/{names[0]}" if names else ""
+
+
+def _validate_tool_registry(registry, profile):
+    """Validate configuration before any page is emitted.
+
+    The tool system is a commercial framework, so bad formulas and incomplete
+    localization must stop the build instead of producing half-working pages.
+    """
+    errors = []
+    if not isinstance(registry, dict):
+        return ["tools.yaml: registry must be a mapping"]
+    if registry.get("version") != 1:
+        errors.append("tools.yaml: unsupported version")
+    if not isinstance(profile, dict) or not isinstance(profile.get("company"), dict):
+        errors.append("profile.yaml: company mapping missing")
+
+    # Interactive tools are optional for client sites: an empty list simply emits no /tools/ pages.
+    tools = registry.get("tools")
+    if tools is None:
+        tools = []
+    if not isinstance(tools, list):
+        errors.append("tools.yaml: tools must be a list")
+        return errors
+    if not tools:
+        return errors
+
+    runtime = str(registry.get("runtime") or "")
+    if not runtime.startswith("/assets/") or not runtime.endswith(".js"):
+        errors.append("tools.yaml: runtime must be a local /assets/*.js path")
+    elif not os.path.isfile(os.path.join(BASE, runtime.lstrip("/"))):
+        errors.append(f"tools.yaml: runtime missing: {runtime}")
+
+    seen = set()
+    for tool in tools:
+        tool_id = str(tool.get("id") or "")
+        label = tool_id or "<missing-id>"
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,63}", tool_id):
+            errors.append(f"tool {label}: invalid id")
+        if tool_id in seen:
+            errors.append(f"tool {tool_id}: duplicate id")
+        seen.add(tool_id)
+        if tool.get("status") not in ("active", "hidden"):
+            errors.append(f"tool {label}: status must be active or hidden")
+            continue
+
+        inputs = tool.get("inputs")
+        outputs = tool.get("outputs")
+        if not isinstance(inputs, list) or not inputs:
+            errors.append(f"tool {label}: inputs required")
+            inputs = []
+        if not isinstance(outputs, list) or not outputs:
+            errors.append(f"tool {label}: outputs required")
+            outputs = []
+
+        input_ids = []
+        for item in inputs:
+            field_id = str(item.get("id") or "")
+            if not re.fullmatch(r"[a-z_][a-z0-9_]*", field_id):
+                errors.append(f"tool {label}: invalid input id {field_id!r}")
+            if field_id in input_ids:
+                errors.append(f"tool {label}: duplicate input {field_id}")
+            input_ids.append(field_id)
+            if item.get("type") != "number":
+                errors.append(f"tool {label}: field {field_id} must be number")
+            for key in ("default", "min", "max", "step"):
+                if not isinstance(item.get(key), (int, float)):
+                    errors.append(f"tool {label}: field {field_id} missing numeric {key}")
+            try:
+                if not float(item["min"]) <= float(item["default"]) <= float(item["max"]):
+                    errors.append(f"tool {label}: field {field_id} default outside range")
+            except (KeyError, TypeError, ValueError):
+                pass
+
+        output_ids = []
+        available = set(input_ids)
+        default_values = {
+            item["id"]: float(item.get("default", 0))
+            for item in inputs
+            if isinstance(item.get("default"), (int, float))
+        }
+        for item in outputs:
+            output_id = str(item.get("id") or "")
+            expression = str(item.get("expression") or "")
+            if not re.fullmatch(r"[a-z_][a-z0-9_]*", output_id):
+                errors.append(f"tool {label}: invalid output id {output_id!r}")
+            if output_id in output_ids:
+                errors.append(f"tool {label}: duplicate output {output_id}")
+            output_ids.append(output_id)
+            if item.get("format") not in ("number", "currency", "percent"):
+                errors.append(f"tool {label}: output {output_id} has invalid format")
+            try:
+                tree = ast.parse(expression, mode="eval")
+            except SyntaxError:
+                errors.append(f"tool {label}: output {output_id} expression syntax error")
+                available.add(output_id)
+                continue
+            names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+            unknown = names - available
+            if unknown:
+                errors.append(f"tool {label}: output {output_id} unknown variables {sorted(unknown)}")
+            allowed_nodes = (
+                ast.Expression, ast.BinOp, ast.Add, ast.Sub, ast.Mult, ast.Div,
+                ast.UnaryOp, ast.UAdd, ast.USub, ast.Constant, ast.Name, ast.Load,
+            )
+            if any(not isinstance(node, allowed_nodes) for node in ast.walk(tree)):
+                errors.append(f"tool {label}: output {output_id} uses unsupported expression syntax")
+            elif not unknown:
+                try:
+                    value = eval(compile(tree, f"<tool:{tool_id}:{output_id}>", "eval"), {"__builtins__": {}}, default_values)
+                    if value != value or value in (float("inf"), float("-inf")):
+                        errors.append(f"tool {label}: output {output_id} default result is not finite")
+                    else:
+                        default_values[output_id] = value
+                except Exception as exc:
+                    errors.append(f"tool {label}: output {output_id} default calculation failed: {exc}")
+            available.add(output_id)
+
+        i18n = tool.get("i18n")
+        if not isinstance(i18n, dict) or not i18n:
+            errors.append(f"tool {label}: i18n required")
+            continue
+        for language, copy in i18n.items():
+            lang_label = f"tool {label}/{language}"
+            required_text = (
+                "name", "summary", "meta_title", "meta_description", "section_title",
+                "results_title", "calculate", "reset", "disclaimer", "cta_title",
+                "cta_text", "cta_button", "home_label", "tools_label",
+                "methodology_title", "faq_title",
+            )
+            for key in required_text:
+                if not str(copy.get(key) or "").strip():
+                    errors.append(f"{lang_label}: missing {key}")
+            description = str(copy.get("meta_description") or "")
+            if description and not 70 <= len(description) <= 165:
+                errors.append(f"{lang_label}: meta_description must be 70-165 chars")
+            field_labels = copy.get("field_labels")
+            output_labels = copy.get("output_labels")
+            if not isinstance(field_labels, dict) or set(field_labels) != set(input_ids):
+                errors.append(f"{lang_label}: field_labels do not match inputs")
+            if not isinstance(output_labels, dict) or set(output_labels) != set(output_ids):
+                errors.append(f"{lang_label}: output_labels do not match outputs")
+            if not isinstance(copy.get("methodology"), list) or not copy.get("methodology"):
+                errors.append(f"{lang_label}: methodology required")
+            if not isinstance(copy.get("faq"), list) or not copy.get("faq"):
+                errors.append(f"{lang_label}: faq required")
+
+        index_copy = registry.get("index")
+        if not isinstance(index_copy, dict):
+            errors.append("tools.yaml: index copy required")
+        else:
+            for language in i18n:
+                if language not in index_copy:
+                    errors.append(f"tools.yaml: index copy missing {language}")
+    return errors
+
+
+def _tools_for_site(tools, sid):
+    return [
+        tool for tool in tools
+        if tool.get("status") == "active"
+        and (
+            "*" in (tool.get("sites") or [])
+            or sid in (tool.get("sites") or [])
+        )
+    ]
+
+
+def _tool_brand(profile):
+    company = profile.get("company", {})
+    return str(company.get("brand") or company.get("name_en") or company.get("name_zh") or "Supplier")
+
+
+def _tool_locale(registry, lang):
+    return str(registry.get("defaults", {}).get("locale", {}).get(lang) or lang.replace("_", "-"))
+
+
+def _tool_runtime_html(registry):
+    return f'<script src="{_esc(registry.get("runtime"))}" defer></script>'
+
+
+def _tool_input_html(tool, copy):
+    fields = []
+    for item in tool.get("inputs", []):
+        field_id = item["id"]
+        fields.append(f'''<label>
+  <span>{_esc(copy.get("field_labels", {}).get(field_id, field_id))}</span>
+  <input type="number" name="{field_id}" data-sf-field="{field_id}" value="{item.get("default", 0)}" min="{item.get("min", 0)}" max="{item.get("max", 100000000)}" step="{item.get("step", 1)}" required>
+</label>''')
+    return "\n".join(fields)
+
+
+def _tool_output_html(tool, copy):
+    fields = []
+    for item in tool.get("outputs", []):
+        field_id = item["id"]
+        fields.append(f'''<article>
+  <span>{_esc(copy.get("output_labels", {}).get(field_id, field_id))}</span>
+  <strong data-sf-output="{field_id}">--</strong>
+</article>''')
+    return "\n".join(fields)
+
+
+def _tool_json_config(tool, registry, lang):
+    return {
+        "outputs": tool.get("outputs", []),
+        "locale": _tool_locale(registry, lang),
+        "currency": registry.get("defaults", {}).get("currency", "USD"),
+    }
+
+
+def _tool_schema(tool, copy, brand, url, lang):
+    return {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": copy.get("name"),
+        "url": url,
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Any",
+        "inLanguage": lang.replace("_", "-"),
+        "description": copy.get("summary"),
+        "publisher": {"@type": "Organization", "name": brand},
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+    }
+
+
+def _breadcrumb_schema(home_label, tools_label, name, url, domain):
+    return {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": home_label, "item": f"https://{domain}/"},
+            {"@type": "ListItem", "position": 2, "name": tools_label, "item": f"https://{domain}/tools/"},
+            {"@type": "ListItem", "position": 3, "name": name, "item": url},
+        ],
+    }
+
+
+def _faq_schema(copy):
+    return {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": item.get("question"),
+                "acceptedAnswer": {"@type": "Answer", "text": item.get("answer")},
+            }
+            for item in copy.get("faq", [])
+        ],
+    }
+
+
+def _tool_page(head, foot, head_assets, tool, registry, profile, sid, lang, domain):
+    copy = tool["i18n"][lang]
+    brand = _tool_brand(profile)
+    url = f"https://{domain}/tools/{tool['id']}/"
+    title = _title_tag(copy["meta_title"], brand)
+    description = _within_chars(copy["meta_description"], 165)
+    contact_href = "/#contacto" if lang.lower().startswith("es") else "/#lienhe"
+    web_app = _tool_schema(tool, copy, brand, url, lang)
+    breadcrumb = _breadcrumb_schema(
+        copy["home_label"],
+        copy["tools_label"],
+        copy["name"],
+        url,
+        domain,
+    )
+    config_id = f"sf-tool-config-{tool['id']}"
+    config = json.dumps(_tool_json_config(tool, registry, lang), ensure_ascii=False).replace("<", "\\u003c")
+    faq_items = "".join(
+        f'<details><summary>{_esc(item.get("question"))}</summary><p>{_esc(item.get("answer"))}</p></details>'
+        for item in copy.get("faq", [])
+    )
+    methodology = "".join(f"<li>{_esc(item)}</li>" for item in copy.get("methodology", []))
+    image = _default_share_image(sid, domain)
+
+    return f"""<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{_esc(title)}</title>
+<meta name="description" content="{_esc(description)}">
+<link rel="canonical" href="{url}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{_esc(copy['name'])}">
+<meta property="og:description" content="{_esc(description)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{image}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{_esc(copy['name'])}">
+<meta name="twitter:description" content="{_esc(description)}">
+<meta name="twitter:image" content="{image}">
+<script type="application/ld+json">{json.dumps(web_app, ensure_ascii=False)}</script>
+<script type="application/ld+json">{json.dumps(breadcrumb, ensure_ascii=False)}</script>
+<script type="application/ld+json">{json.dumps(_faq_schema(copy), ensure_ascii=False)}</script>
+<script type="application/json" id="{config_id}">{config}</script>
+{head_assets}
+{_tool_runtime_html(registry)}
+<style>
+.tool-hero{{background:linear-gradient(105deg,rgba(10,42,74,.98),rgba(13,58,99,.94) 55%,rgba(26,143,201,.55));color:#fff;padding:56px 0 44px}}
+.tool-hero .wrap{{max-width:960px;margin:0 auto;padding:0 24px}}
+.tool-hero h1{{max-width:760px;margin:8px 0 12px;font-size:32px;line-height:1.28}}
+.tool-hero p{{max-width:720px;color:#d7ecf8;line-height:1.75}}
+.tool-body{{display:grid;grid-template-columns:minmax(280px,1fr) minmax(280px,1fr);gap:26px;max-width:1080px;margin:38px auto;padding:0 24px 62px}}
+.tool-panel,.tool-result,.tool-info{{border:1px solid #dfe9f1;border-radius:16px;background:#fff;box-shadow:0 8px 28px rgba(10,42,74,.08)}}
+.tool-panel,.tool-result{{padding:24px}}
+.tool-panel h2,.tool-result h2,.tool-info h2{{margin:0 0 16px;font-size:18px;color:#0a2a4a}}
+.tool-panel label{{display:block;margin-bottom:14px;color:#4c6478;font-size:13px;font-weight:700}}
+.tool-panel span{{display:block;margin-bottom:6px}}
+.tool-panel input{{width:100%;min-height:42px;padding:9px 11px;border:1px solid #cfdce6;border-radius:9px;box-sizing:border-box}}
+.tool-actions{{display:flex;gap:10px;flex-wrap:wrap}}
+.tool-actions button{{border:0;border-radius:9px;padding:11px 18px;font-weight:750;cursor:pointer}}
+.tool-actions button[type=submit]{{color:#fff;background:#127bbf}}
+.tool-actions button[type=reset]{{color:#36596f;background:#eaf3f9}}
+.tool-error{{min-height:20px;color:#c62828;font-size:13px;font-weight:700}}
+.tool-result article{{display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid #e8f0f5}}
+.tool-result article:last-child{{border:0}}
+.tool-result span{{color:#5f7789;font-size:13px}}
+.tool-result strong{{color:#0b2c48;font-size:15px}}
+.tool-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}}
+.tool-cta{{margin:26px 0;padding:22px;border-radius:14px;background:linear-gradient(135deg,#0a2a4a,#127bbf);color:#fff}}
+.tool-cta h3{{margin:0 0 8px;color:#fff}}
+.tool-cta p{{margin:0 0 15px;color:#d7ecf8}}
+.tool-cta a{{display:inline-block;padding:11px 22px;border-radius:999px;background:#12b287;color:#fff;font-weight:750;text-decoration:none}}
+.tool-info{{padding:24px;color:#48647a;line-height:1.75}}
+.tool-info details{{padding:11px 0;border-bottom:1px solid #e8f0f5}}
+.tool-info summary{{color:#0b2c48;font-weight:750;cursor:pointer}}
+.tool-back{{display:inline-block;margin:22px 0;color:#127bbf;font-weight:750;text-decoration:none}}
+@media(max-width:800px){{.tool-body{{grid-template-columns:1fr}}}}
+</style>
+</head>
+<body>
+{head}
+<section class="tool-hero">
+  <div class="wrap">
+    <a class="tool-back" href="/tools/">← {_esc(copy['tools_label'])}</a>
+    <h1>{_esc(copy['name'])}</h1>
+    <p>{_esc(copy['summary'])}</p>
+  </div>
+</section>
+<main class="tool-body">
+  <section class="tool-panel" data-sf-tool="{config_id}">
+    <h2>{_esc(copy['section_title'])}</h2>
+    <form>
+{_tool_input_html(tool, copy)}
+      <div class="tool-actions">
+        <button type="submit">{_esc(copy['calculate'])}</button>
+        <button type="reset">{_esc(copy['reset'])}</button>
+      </div>
+      <p class="tool-error" data-sf-error="" aria-live="polite"></p>
+    </form>
+  </section>
+  <div>
+    <section class="tool-result" aria-live="polite">
+      <h2>{_esc(copy['results_title'])}</h2>
+{_tool_output_html(tool, copy)}
+    </section>
+    <section class="tool-cta">
+      <h3>{_esc(copy['cta_title'])}</h3>
+      <p>{_esc(copy['cta_text'])}</p>
+      <a href="{contact_href}">{_esc(copy['cta_button'])}</a>
+    </section>
+  </div>
+  <section class="tool-info">
+    <h2>{_esc(copy['methodology_title'])}</h2>
+    <ol>{methodology}</ol>
+    <p>{_esc(copy['disclaimer'])}</p>
+    <h2>{_esc(copy['faq_title'])}</h2>
+    {faq_items}
+  </section>
+</main>
+{foot}
+</body>
+</html>"""
+
+
+def _tools_index_page(head, foot, head_assets, tools, registry, profile, sid, lang, domain):
+    copy = registry["index"][lang]
+    brand = _tool_brand(profile)
+    url = f"https://{domain}/tools/"
+    title = _title_tag(copy["meta_title"], brand)
+    description = _within_chars(copy["meta_description"], 165)
+    image = _default_share_image(sid, domain)
+    item_list = {
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        "name": copy.get("name"),
+        "itemListElement": [
+            {"@type": "ListItem", "position": index + 1, "url": f"https://{domain}/tools/{tool['id']}/"}
+            for index, tool in enumerate(tools)
+        ],
+    }
+    cards = "".join(f'''<a href="/tools/{tool['id']}/">
+  <strong>{_esc(tool['i18n'][lang]['name'])}</strong>
+  <span>{_esc(tool['i18n'][lang]['summary'])}</span>
+  <b>{_esc(copy['use_tool'])} →</b>
+</a>''' for tool in tools)
+    return f"""<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{_esc(title)}</title>
+<meta name="description" content="{_esc(description)}">
+<link rel="canonical" href="{url}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{_esc(copy['name'])}">
+<meta property="og:description" content="{_esc(description)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{image}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{_esc(copy['name'])}">
+<meta name="twitter:description" content="{_esc(description)}">
+<meta name="twitter:image" content="{image}">
+<script type="application/ld+json">{json.dumps(item_list, ensure_ascii=False)}</script>
+{head_assets}
+<style>
+.tools-hero{{max-width:920px;margin:0 auto;padding:62px 24px 38px}}
+.tools-hero h1{{margin:8px 0 12px;color:#0a2a4a;font-size:32px}}
+.tools-hero p{{color:#52677d;line-height:1.8}}
+.tools-list{{max-width:920px;margin:0 auto;padding:0 24px 64px;display:grid;gap:15px}}
+.tools-list a{{display:grid;gap:7px;padding:20px;border:1px solid #dfe9f1;border-radius:14px;background:#fff;box-shadow:0 6px 22px rgba(10,42,74,.07);text-decoration:none}}
+.tools-list strong{{color:#0a2a4a;font-size:17px}}
+.tools-list span{{color:#5f7789;line-height:1.65}}
+.tools-list b{{color:#127bbf}}
+</style>
+</head>
+<body>
+{head}
+<main>
+  <section class="tools-hero">
+    <a class="tool-back" href="/">← {_esc(copy['home_label'])}</a>
+    <h1>{_esc(copy['name'])}</h1>
+    <p>{_esc(copy['intro'])}</p>
+  </section>
+  <section class="tools-list" aria-label="{_esc(copy['section_title'])}">
+{cards}
+  </section>
+</main>
+{foot}
+</body>
+</html>"""
+
+
+def _inject_tools_section(html, tools, sid, lang):
+    copy = None
+    # Index copy is read at the caller in normal flow; this fallback keeps the helper testable.
+    registry_path = os.path.join(BASE, "content", "tools.yaml")
+    registry = load_yaml(registry_path)
+    copy = registry["index"][lang]
+    is_a = lang.lower().startswith("es")
+    accent = "#127bbf" if is_a else "#e8762c"
+    cards = "".join(f'''<a href="/tools/{tool['id']}/">
+      <strong>{_esc(tool['i18n'][lang]['name'])}</strong>
+      <span>{_esc(tool['i18n'][lang]['summary'])}</span>
+      <b>{_esc(copy['use_tool'])} →</b>
+    </a>''' for tool in tools)
+    section = f'''<section class="tools-entry" id="tools">
+  <div class="wrap">
+    <div class="sec-head rv"><span class="kicker">TOOLS</span><h2>{_esc(copy['section_title'])}</h2><p>{_esc(copy['intro'])}</p></div>
+    <div class="tool-entry-grid">{cards}</div>
+  </div>
+  <style>.tools-entry{{padding:58px 0;background:#f6f9fb}}.tool-entry-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}}.tools-entry a{{display:grid;gap:7px;background:#fff;border:1px solid #dfe9f1;border-left:4px solid {accent};border-radius:12px;padding:20px;text-decoration:none;box-shadow:0 5px 18px rgba(10,42,74,.07)}}.tools-entry strong{{color:#0a2a4a;font-size:16.5px}}.tools-entry span{{color:#5f7789;line-height:1.6}}.tools-entry b{{color:{accent}}}</style>
+</section>'''
+    anchor = _faq_anchor(html)
+    if not anchor:
+        return html, "failed: FAQ anchor missing"
+    return html.replace(anchor, section + anchor, 1), "ok"
+
+
+def _status_page(head, foot, head_assets, sid, lang, code):
+    is_es = lang.lower().startswith("es")
+    brand = _brand_name()
+    if code == 404:
+        title = f"Página no encontrada | {brand}" if is_es else f"Không tìm thấy trang | {brand}"
+        h1 = "404 · Página no encontrada" if is_es else "404 · Không tìm thấy trang"
+        message = (
+            "La página que busca no existe o fue movida."
+            if is_es else "Trang bạn tìm không tồn tại hoặc đã được chuyển."
+        )
+        action = "Volver al inicio" if is_es else "Về trang chủ"
+    else:
+        title = f"Error {code} | {brand}"
+        h1 = f"Error {code}"
+        message = "Ocurrió un error inesperado." if is_es else "Đã xảy ra lỗi không mong muốn."
+        action = "Volver al inicio" if is_es else "Về trang chủ"
+    return f"""<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{_esc(title)}</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="canonical" href="https://example.invalid/{code}">
+{head_assets}
+<style>
+.sf-status{{max-width:760px;margin:0 auto;padding:72px 24px;text-align:center}}
+.sf-status h1{{font-size:34px;color:#0a2a4a;margin:0 0 12px}}
+.sf-status p{{color:#52677d;margin:0 0 26px}}
+.sf-status a{{display:inline-block;color:#fff;background:#12b287;padding:12px 26px;border-radius:999px;text-decoration:none;font-weight:700}}
+</style>
+</head>
+<body>
+{head}
+<main class="sf-status">
+  <h1>{_esc(h1)}</h1>
+  <p>{_esc(message)}</p>
+  <a href="/">{_esc(action)}</a>
+</main>
+{foot}
+</body>
+</html>"""
+
+def _posts_section(cards, sid, lang):
+    """首页文章列表区块（模板A/B 各自配色，插在 FAQ 锚点前）"""
+    is_a = lang.lower().startswith("es")
+    kicker = "BLOG TÉCNICO" if lang.startswith("es") else "BLOG KỸ THUẬT"
+    h2 = "Guías y análisis técnicos" if lang.startswith("es") else "Hướng dẫn & phân tích kỹ thuật"
+    p = "Selección de módulos, comparativas de materiales y experiencia de proyectos reales." if lang.startswith("es") else "Lựa chọn mô-đun, so sánh vật liệu và kinh nghiệm dự án thực tế."
+    readmore = "Leer análisis →" if lang.startswith("es") else "Đọc tiếp →"
+
+    items = []
+    for c in cards[:6]:
+        items.append(f'''      <a class="pc rv" href="{c['slug']}/">
+        <span class="pc-date">{c['date']}</span>
+        <b>{_esc(c['title'])}</b>
+        <span class="pc-desc">{_esc(c['desc'])}</span>
+        <span class="pc-more">{readmore}</span>
+      </a>''')
+
+    css_a = """
+<style>
+  .posts-sec{padding:64px 0}
+  .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+  .pc{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid #e2ecf3;border-radius:14px;padding:22px;text-decoration:none;box-shadow:0 4px 18px rgba(10,42,74,.08);transition:transform .25s ease}
+  .pc:hover{transform:translateY(-4px)}
+  .pc-date{font-size:12px;color:#5b7188;letter-spacing:1px}
+  .pc b{font-size:16.5px;color:#0a2a4a;line-height:1.45}
+  .pc-desc{font-size:13.5px;color:#5b7188;line-height:1.6}
+  .pc-more{margin-top:auto;font-size:13.5px;color:#1a8fc9;font-weight:600}
+</style>
+"""
+    css_b = """
+<style>
+  .posts-sec{padding:64px 0;background:#f5f9f7}
+  .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+  .pc{display:flex;flex-direction:column;gap:8px;background:#fff;border-left:4px solid #e8762c;border-radius:0 12px 12px 0;padding:22px;text-decoration:none;transition:transform .25s ease}
+  .pc:hover{transform:translateY(-4px)}
+  .pc-date{font-size:12px;color:#5b7188;letter-spacing:1px}
+  .pc b{font-size:16.5px;color:#0b3a34;line-height:1.45}
+  .pc-desc{font-size:13.5px;color:#4a6a63;line-height:1.6}
+  .pc-more{margin-top:auto;font-size:13.5px;color:#e8762c;font-weight:600}
+</style>
+"""
+    css = css_a if is_a else css_b
+    sec = f"""
+{css}
+<section class="posts-sec" id="blog">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="kicker">{kicker}</span>
+      <h2>{h2}</h2>
+      <p>{p}</p>
+    </div>
+    <div class="pc-grid">
+{chr(10).join(items)}
+    </div>
+  </div>
+</section>
+"""
+    return sec
+
+def _faq_anchor(tpl):
+    m = re.search(r'<section[^>]*id="faq".*?>', tpl)
+    return m.group(0) if m else None
+
+def _excerpt(body, n):
+    t = re.sub(r"[#*>\-|]", " ", body)
+    t = re.sub(r"\[|\]|\(|\)", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return (t[:n] + "…") if len(t) > n else t
+
+def _esc(s):
+    return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+def _within_chars(value, limit):
+    value = " ".join((value or "").split())
+    return value if len(value) <= limit else value[: limit - 1].rstrip() + "…"
+
+def _brand_name():
+    """Brand used in titles/404: profile.company.brand when configured, else a neutral fallback."""
+    try:
+        profile = load_yaml(os.path.join(BASE, "content", "profile.yaml"))
+        company = profile.get("company") if isinstance(profile, dict) else None
+        if isinstance(company, dict):
+            brand = str(company.get("brand") or "").strip()
+            if brand:
+                return brand
+    except Exception:
+        pass
+    return "Brand"
+
+
+def _title_tag(value, brand=None):
+    brand = brand or _brand_name()
+    value = " ".join((value or "").split())
+    suffix = f" | {brand}"
+    if len(value) + len(suffix) <= 70:
+        return value + suffix
+    return _within_chars(value, 70)
+
+if __name__ == "__main__":
+    main()

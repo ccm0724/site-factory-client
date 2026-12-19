@@ -1,0 +1,230 @@
+# 行业样板站骨架：物流 / 仓储 / 供应链服务 / 合同制造（服务型 B2B）
+# 架构来源：AstroFlow（MIT）的页面区块顺序（首屏+数字 → 服务能力 → 服务行业 → 流程 → 优势 → FAQ → RFQ），
+# 仅借鉴信息架构与文案句式，全部文案、样式与代码为本仓库自有实现。
+# 用法：node scripts/scaffold_site.mjs --site acme-log --industry logistics-manufacturing ...
+# 占位符：{brand} {product} {market} {origin} {years}
+# 与 industrial-equipment 的差别：没有产品目录区块，改为 services（能力）/ industries（行业）/ process（流程）三段编辑内容。
+version: 2
+id: logistics-manufacturing
+name: "Logistics, warehousing & contract manufacturing services (B2B)"
+description: "Hero → facts → services → industries served → process → advantages → FAQ → RFQ. Service-led architecture with two locales."
+pick_when: "物流/仓储/履约/配送/货运/3PL/供应链服务、合同制造或代工(maquila)：以服务能力与流程而非产品目录为主的企业"
+keywords: [logistics, logistic, logistica, logística, logistico, logísticos, logistica integral, warehousing, almacenaje, almacén, almacen, bodega, warehouse, supply chain, cadena de suministro, fulfillment, cumplimiento logístico, distribution, distribucion, distribución, freight, flete, transporte, transport, 3pl, contract manufacturing, manufactura por contrato, maquila, maquiladora, inventory, inventario, servicios logísticos, logistics services, kho vận, vận tải, van tai, chuỗi cung ứng, gia công, sản xuất theo hợp đồng, kho bãi, phân phối, giao nhận, lưu kho]
+supported_langs: [es-MX, vi-VN]
+# 服务型架构：首屏下方事实条用深色内联样式（stats-inline），不依赖产品目录
+layout: [hero, trust_strip, services, industries, process, advantages, faq, contact]
+locales:
+  es:
+    template_id: template-c-logistics-es
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {product} para {market}. Conozca servicios, industrias atendidas, proceso de trabajo, tiempos de entrega y solicite una cotización."
+    kicker: "LOGÍSTICA Y MANUFACTURA · {years}+ AÑOS · {origin}"
+    hero_title: "{product} para {market}"
+    hero_image_alt: "Operación logística y almacén de {brand} en {origin}"
+    hero_text: "{brand} coordina almacenaje, distribución y manufactura por contrato desde {origin}, con experiencia de {years}+ años y un solo punto de contacto para su cadena de suministro."
+    cta_primary: "Solicitar cotización"
+    cta_secondary: "Ver servicios"
+    nav: {services: "Servicios", industries: "Industrias", process: "Proceso", advantages: "Por qué {brand}", faq: "Preguntas", nav_cta: "Cotizar"}
+    ids: {services: "servicios", industries: "industrias", process: "proceso", contact: "contacto"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "Datos clave de la operación"
+    sections:
+      services:
+        kicker: "CAPACIDADES"
+        title: "Servicios para su cadena de suministro"
+        text: "Lo que podemos operar por usted, con alcance y responsabilidades claras desde la cotización."
+      industries:
+        kicker: "INDUSTRIAS"
+        title: "Sectores que atendemos"
+        text: "Cada industria tiene requisitos operativos distintos: manejamos el detalle de cada sector."
+      process:
+        kicker: "CÓMO TRABAJAMOS"
+        title: "Un proceso claro en cuatro pasos"
+        text: "Desde el diagnóstico inicial hasta la mejora continua, con responsables definidos en cada etapa."
+      advantages:
+        kicker: "POR QUÉ {brand}"
+        title: "Ventajas para compradores y áreas de operaciones"
+        text: "Lo que revisa un equipo de compras o supply chain antes de firmar un contrato de servicio."
+      faq:
+        kicker: "FAQ"
+        title: "Preguntas frecuentes"
+        text: "Respuestas directas para compradores y responsables de logística."
+      contact:
+        kicker: "COTIZACIÓN"
+        title: "Solicite una propuesta de servicio"
+        text: "Indique operación, volumen estimado, destino y frecuencia. Respondemos en 24 h hábiles."
+        info_title: "Contacto directo"
+        info_text: "También puede enviarnos su requerimiento por correo o mensajería."
+    services:
+      - title: "Almacenaje y distribución"
+        text: "Gestión de inventario, preparación de pedidos y despacho con control documentado por lote."
+      - title: "Transporte y coordinación de rutas"
+        text: "Coordinación de fletes y entregas con seguimiento por etapa hacia el destino acordado."
+      - title: "Manufactura por contrato"
+        text: "Producción por proceso según especificación del cliente, con inspección y armado de kits."
+      - title: "Gestión de cadena de suministro"
+        text: "Planificación de compras, inventarios de seguridad y coordinación con proveedores."
+      - title: "Soporte técnico y seguimiento"
+        text: "Un responsable asignado para incidencias, reportes de avance y mejora continua."
+    industries:
+      - title: "Automotriz y autopartes"
+        text: "Entregas justo a tiempo, manejo de piezas y secuenciación para líneas de producción."
+      - title: "Electrónica"
+        text: "Manejo con protección ESD, control de lote y cumplimiento acelerado de pedidos."
+      - title: "Alimentos y bebidas"
+        text: "Manejo de producto perecedero, control de temperatura y trazabilidad por lote."
+      - title: "Farmacéutico y salud"
+        text: "Procedimientos documentados, control de inventario y manejo de suministros sensibles."
+      - title: "Retail y comercio electrónico"
+        text: "Preparación de pedidos, logística inversa y cobertura para picos de demanda."
+      - title: "Manufactura industrial"
+        text: "Soporte de almacén, embarques de exportación y producción por contrato."
+    process:
+      - title: "Diagnóstico"
+        text: "Revisamos su operación actual, puntos críticos y objetivos de servicio para dimensionar el alcance."
+      - title: "Propuesta e implementación"
+        text: "Definimos procesos, responsables y documentación; preparamos la operación antes del arranque."
+      - title: "Operación y seguimiento"
+        text: "Ejecutamos con reportes de avance e indicadores de servicio acordados por contrato."
+      - title: "Mejora continua"
+        text: "Ajustamos rutas, inventarios y procedimientos según resultados y cambios de demanda."
+    advantages:
+      - title: "Un solo responsable de punta a punta"
+        text: "Almacén, transporte y manufactura coordinados por un mismo equipo, sin intermediarios."
+      - title: "Trazabilidad por etapa"
+        text: "Cada movimiento queda documentado: recepción, almacén, producción y embarque."
+      - title: "Respuesta en 24 h"
+        text: "Un responsable responde con alcance, tiempos y supuestos antes de cotizar."
+    faq:
+      - question: "¿Qué zonas cubren y cómo se calcula el tiempo de entrega?"
+        answer: "La cobertura se confirma por ruta en la cotización. El tiempo de entrega indicado en la franja de datos clave es el estándar; el tránsito específico se detalla según origen y destino."
+      - question: "¿Pueden operar solo una parte de nuestra cadena de suministro?"
+        answer: "Sí. Se puede contratar un servicio puntual (almacén, distribución o manufactura) o la coordinación completa. La propuesta define alcance y responsabilidades."
+      - question: "¿Cómo controlan la calidad y la documentación?"
+        answer: "Cada proceso tiene procedimiento e inspección por lote o etapa. Entregamos registros de recepción, inventario, embarque y documentos de exportación según destino."
+      - question: "¿Qué necesitan para preparar una propuesta?"
+        answer: "Producto o mercancía, volumen estimado, origen y destino, frecuencia y requisitos especiales de manejo. Con eso enviamos alcance y supuestos en 24 h."
+    form:
+      name: "Nombre"
+      email: "Correo electrónico"
+      message: "Requisitos del servicio (tipo de operación, volumen, origen/destino)"
+      submit: "Enviar solicitud"
+      note: "Usamos sus datos solo para responder esta cotización."
+    footer: "Logística y manufactura · Respuesta inicial en 24 h"
+    facts_labels:
+      lead_time: "Tiempo de entrega estándar"
+      capacity: "Capacidad operativa"
+      certification: "Control de calidad"
+      response: "Respuesta inicial"
+    fact_fallbacks:
+      lead_time: { value: "Según ruta", label: "Tiempo de entrega confirmado en la cotización" }
+      capacity: { value: "{years}+ años", label: "Operación logística para {product}" }
+      certification: { value: "Control por proceso", label: "Procedimientos e inspección por etapa" }
+      response: { value: "24 h", label: "Respuesta inicial a solicitud (objetivo)" }
+  vi:
+    template_id: template-c-logistics-vi
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {product} cho {market}. Xem dịch vụ, ngành phục vụ, quy trình làm việc, thời gian giao hàng và gửi yêu cầu báo giá."
+    kicker: "KHO VẬN & GIA CÔNG · {years}+ NĂM · {origin}"
+    hero_title: "{product} cho {market}"
+    hero_image_alt: "Kho bãi và vận hành logistics của {brand} tại {origin}"
+    hero_text: "{brand} điều phối lưu kho, phân phối và gia công theo hợp đồng tại {origin}, kinh nghiệm {years}+ năm và một đầu mối duy nhất cho chuỗi cung ứng."
+    cta_primary: "Yêu cầu báo giá"
+    cta_secondary: "Xem dịch vụ"
+    nav: {services: "Dịch vụ", industries: "Ngành", process: "Quy trình", advantages: "Vì sao {brand}", faq: "Hỏi đáp", nav_cta: "Báo giá"}
+    ids: {services: "dichvu", industries: "nganh", process: "quytrinh", contact: "lienhe"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "Thông tin vận hành chính"
+    sections:
+      services:
+        kicker: "NĂNG LỰC"
+        title: "Dịch vụ cho chuỗi cung ứng"
+        text: "Chúng tôi có thể vận hành thay quý khách những hạng mục nào, với phạm vi và trách nhiệm rõ từ báo giá."
+      industries:
+        kicker: "NGÀNH PHỤC VỤ"
+        title: "Các ngành chúng tôi phục vụ"
+        text: "Mỗi ngành có yêu cầu vận hành khác nhau: chúng tôi xử lý đúng đặc thù từng ngành."
+      process:
+        kicker: "CÁCH LÀM VIỆC"
+        title: "Quy trình rõ ràng trong bốn bước"
+        text: "Từ đánh giá ban đầu đến cải tiến liên tục, mỗi bước có người phụ trách cụ thể."
+      advantages:
+        kicker: "VÌ SAO {brand}"
+        title: "Ưu điểm cho người mua và bộ phận vận hành"
+        text: "Những điều bộ phận mua hàng hoặc supply chain kiểm tra trước khi ký hợp đồng dịch vụ."
+      faq:
+        kicker: "FAQ"
+        title: "Câu hỏi thường gặp"
+        text: "Trả lời trực tiếp cho người mua và người phụ trách logistics."
+      contact:
+        kicker: "BÁO GIÁ"
+        title: "Gửi yêu cầu báo giá dịch vụ"
+        text: "Nêu rõ nghiệp vụ, sản lượng dự kiến, điểm đến và tần suất. Chúng tôi phản hồi trong 24 giờ làm việc."
+        info_title: "Liên hệ trực tiếp"
+        info_text: "Bạn cũng có thể gửi yêu cầu qua email hoặc tin nhắn."
+    services:
+      - title: "Lưu kho và phân phối"
+        text: "Quản lý tồn kho, soạn đơn và xuất hàng với hồ sơ kiểm soát theo lô."
+      - title: "Vận tải và điều phối tuyến"
+        text: "Điều phối hàng hóa và giao nhận, theo dõi từng chặng tới điểm đến đã thỏa thuận."
+      - title: "Gia công theo hợp đồng"
+        text: "Sản xuất theo quy trình và đặc tả của khách hàng, có kiểm tra và đóng gói theo bộ."
+      - title: "Quản lý chuỗi cung ứng"
+        text: "Lập kế hoạch mua hàng, tồn kho an toàn và điều phối nhà cung cấp."
+      - title: "Hỗ trợ kỹ thuật và theo dõi"
+        text: "Một người phụ trách cho xử lý sự cố, báo cáo tiến độ và cải tiến liên tục."
+    industries:
+      - title: "Ô tô và phụ tùng"
+        text: "Giao hàng đúng lúc (JIT), xử lý linh kiện và sắp xếp theo thứ tự cho dây chuyền sản xuất."
+      - title: "Điện tử"
+        text: "Xử lý chống tĩnh điện ESD, kiểm soát theo lô và hoàn tất đơn nhanh."
+      - title: "Thực phẩm và đồ uống"
+        text: "Hàng dễ hư hỏng, kiểm soát nhiệt độ và truy xuất theo lô."
+      - title: "Dược phẩm và y tế"
+        text: "Quy trình có hồ sơ, kiểm soát tồn kho và xử lý vật tư nhạy cảm."
+      - title: "Bán lẻ và thương mại điện tử"
+        text: "Soạn đơn, logistics ngược và đáp ứng cao điểm."
+      - title: "Sản xuất công nghiệp"
+        text: "Hỗ trợ kho bãi, xuất khẩu và sản xuất theo hợp đồng."
+    process:
+      - title: "Đánh giá"
+        text: "Rà soát vận hành hiện tại, điểm nghẽn và mục tiêu dịch vụ để xác định phạm vi."
+      - title: "Đề xuất và triển khai"
+        text: "Thống nhất quy trình, người phụ trách và hồ sơ; chuẩn bị vận hành trước khi khởi động."
+      - title: "Vận hành và theo dõi"
+        text: "Thực hiện với báo cáo tiến độ và chỉ số dịch vụ theo hợp đồng."
+      - title: "Cải tiến liên tục"
+        text: "Điều chỉnh tuyến, tồn kho và quy trình theo kết quả và thay đổi nhu cầu."
+    advantages:
+      - title: "Một đầu mối xuyên suốt"
+        text: "Kho bãi, vận tải và gia công do cùng một đội điều phối, không qua trung gian."
+      - title: "Truy xuất theo từng chặng"
+        text: "Mọi dịch chuyển đều có hồ sơ: nhận hàng, lưu kho, sản xuất và xuất hàng."
+      - title: "Phản hồi trong 24 giờ"
+        text: "Người phụ trách phản hồi phạm vi, thời gian và giả định trước khi báo giá."
+    faq:
+      - question: "Các bạn phục vụ khu vực nào và thời gian giao hàng tính thế nào?"
+        answer: "Phạm vi được xác nhận theo tuyến trong báo giá. Thời gian giao hàng tiêu chuẩn ghi ở dải thông tin chính; thời gian vận chuyển cụ thể được nêu theo điểm đi và điểm đến."
+      - question: "Có thể chỉ vận hành một phần chuỗi cung ứng của chúng tôi không?"
+        answer: "Có. Quý khách có thể chọn một dịch vụ riêng (kho, phân phối hoặc gia công) hoặc điều phối toàn bộ. Đề xuất sẽ nêu rõ phạm vi và trách nhiệm."
+      - question: "Kiểm soát chất lượng và hồ sơ như thế nào?"
+        answer: "Mỗi quy trình có thủ tục và kiểm tra theo lô hoặc theo chặng. Chúng tôi cung cấp hồ sơ nhận hàng, tồn kho, xuất hàng và chứng từ xuất khẩu theo thị trường."
+      - question: "Cần những gì để lập đề xuất?"
+        answer: "Loại hàng, sản lượng dự kiến, điểm đi và điểm đến, tần suất và yêu cầu xử lý đặc biệt. Với các thông tin này, chúng tôi gửi phạm vi và giả định trong 24 giờ."
+    form:
+      name: "Họ tên"
+      email: "Email"
+      message: "Yêu cầu dịch vụ (loại nghiệp vụ, sản lượng, điểm đi/đến)"
+      submit: "Gửi yêu cầu"
+      note: "Thông tin chỉ dùng để phản hồi yêu cầu báo giá này."
+    footer: "Kho vận và gia công · Phản hồi ban đầu trong 24 giờ"
+    facts_labels:
+      lead_time: "Thời gian giao hàng tiêu chuẩn"
+      capacity: "Năng lực vận hành"
+      certification: "Kiểm soát chất lượng"
+      response: "Phản hồi ban đầu"
+    fact_fallbacks:
+      lead_time: { value: "Theo tuyến", label: "Thời gian giao hàng xác nhận khi báo giá" }
+      capacity: { value: "{years}+ năm", label: "Vận hành logistics cho {product}" }
+      certification: { value: "Kiểm soát theo quy trình", label: "Thủ tục và kiểm tra từng chặng" }
+      response: { value: "24 giờ", label: "Phản hồi ban đầu cho yêu cầu (mục tiêu)" }

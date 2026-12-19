@@ -1,0 +1,137 @@
+name: weekly seo audit
+
+on:
+  schedule:
+    - cron: "0 1 * * 1" # Monday 09:00 Beijing (UTC+8)
+  workflow_dispatch:
+    inputs:
+      force_review:
+        description: "强制让 AI 生成修改建议（即使本周没有掉点击的页面，用于演练/新站）"
+        type: boolean
+        default: false
+      require_confirm_all:
+        description: "演练用：所有建议都走钉钉确认页（关闭低风险自动应用）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: site-factory-weekly-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      RADAR_LLM_BASE: https://api.deepseek.com
+      RADAR_LLM_MODEL: deepseek-chat
+      OPS_ADMIN_KEY: ${{ secrets.OPS_ADMIN_KEY }}
+      DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
+      SEO_MCP_DIR: ${{ runner.temp }}/google-seo-mcp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Node dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Prepare runtime context
+        id: ctx
+        run: node scripts/ci_prepare.mjs --github-env
+
+      - name: Skip when not initialized or Google is not connected
+        if: steps.ctx.outputs.setup_ready != '1' || env.GSC_SERVICE_ACCOUNT_JSON == ''
+        run: |
+          if [ "${{ steps.ctx.outputs.setup_ready }}" != "1" ]; then
+            echo "尚未完成初始化：请先到 Actions →「client setup」点一次 Run workflow。"
+          else
+            echo "未配置 GSC_SERVICE_ACCOUNT_JSON：跳过每周搜索体检（不影响建站、发布、写稿；以后接上 Google 数据会自动生效）。"
+          fi
+
+      - name: Install google-seo-mcp (pinned v0.19.2)
+        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        run: |
+          git clone --depth 1 --branch v0.19.2 https://github.com/Akxan/google-seo-mcp.git "$RUNNER_TEMP/google-seo-mcp"
+          cd "$RUNNER_TEMP/google-seo-mcp"
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Materialize Google service-account credentials
+        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        run: |
+          printf '%s' "$GSC_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/google-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/google-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Run weekly SEO digest and notify
+        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        env:
+          SEO_MCP_READ_ONLY: "1"
+        run: node scripts/seo_weekly_audit.mjs --days 7
+
+      - name: AI diagnose and propose title/description fixes
+        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        env:
+          SEO_MCP_READ_ONLY: "1"
+          # 低风险（无数字/认证/价格/客户名等事实声明）的措辞优化自动写入 content/seo-overrides.yaml；
+          # 需要确认的进钉钉确认页。设为 "0" 可全部改为人工确认。
+          SEO_REVIEW_AUTO_APPLY: "1"
+          # 私密仓库日志里输出确认页链接，便于排查（不写入仓库文件）
+          SEO_REVIEW_PRINT_URL: "1"
+        run: |
+          FLAGS=""
+          if [ "${{ inputs.force_review }}" = "true" ]; then FLAGS="$FLAGS --force"; fi
+          if [ "${{ inputs.require_confirm_all }}" = "true" ]; then export SEO_REVIEW_AUTO_APPLY=0; fi
+          node scripts/seo_ai_review.mjs $FLAGS --print-url
+
+      - name: Persist weekly report and SEO overrides
+        id: persist
+        if: steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        run: |
+          git config user.name "site-factory-bot"
+          git config user.email "site-factory-bot@users.noreply.github.com"
+          for f in state/seo_weekly_digest.json state/seo_weekly_report.md state/seo_review.json state/seo_review_applied.json; do
+            if [ -f "$f" ]; then git add -f "$f"; fi
+          done
+          if [ -f content/seo-overrides.yaml ]; then git add content/seo-overrides.yaml; fi
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "chore: weekly SEO audit report & AI review"
+            for i in 1 2 3; do
+              git pull --rebase origin main >/dev/null 2>&1 || true
+              if git push; then break; fi
+              sleep 5
+            done
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger daily publish when SEO overrides changed
+        if: steps.persist.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git show --name-only --pretty=format: HEAD | grep -q '^content/seo-overrides.yaml$'; then
+            gh workflow run daily-publish.yml --ref main || echo "dispatch failed (will deploy at next daily run)"
+          fi
+
+      - name: Upload weekly report artifact
+        if: always() && steps.ctx.outputs.setup_ready == '1' && env.GSC_SERVICE_ACCOUNT_JSON != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-seo-${{ github.run_id }}
+          if-no-files-found: ignore
+          path: |
+            state/seo_weekly_report.md
+            state/seo_weekly_digest.json
+            state/seo_review.json

@@ -1,0 +1,125 @@
+name: content factory
+
+on:
+  schedule:
+    - cron: "30 1 * * 4" # Thursday 09:30 Beijing (UTC+8)
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "站点 id（留空 = 自动用 client.config.yaml 里的 site.id）"
+        required: false
+        default: ""
+      topic:
+        description: "选题：auto（优先选题池，无可用则从事实库自动提出）/ 选题 id / slug"
+        required: false
+        default: "auto"
+      website_url:
+        description: "客户官网 URL（可选；填写则重新抓官网更新事实库，再写稿）"
+        required: false
+        default: ""
+      publish:
+        description: "校验通过后直接写入 content/drafts 并触发构建发布"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: site-factory-content-factory
+  cancel-in-progress: false
+
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      INPUT_SITE: ${{ github.event.inputs.site || '' }}
+      INPUT_TOPIC: ${{ github.event.inputs.topic || 'auto' }}
+      INPUT_WEBSITE_URL: ${{ github.event.inputs.website_url || '' }}
+      INPUT_PUBLISH: ${{ github.event.inputs.publish || 'true' }}
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      RADAR_LLM_BASE: https://api.deepseek.com
+      RADAR_LLM_MODEL: deepseek-chat
+      DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Node dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Prepare runtime context
+        id: ctx
+        run: node scripts/ci_prepare.mjs --github-env
+
+      - name: Skip when not initialized or DeepSeek is not configured
+        if: steps.ctx.outputs.setup_ready != '1' || env.DEEPSEEK_API_KEY == ''
+        run: |
+          if [ "${{ steps.ctx.outputs.setup_ready }}" != "1" ]; then
+            echo "尚未完成初始化：请先到 Actions →「client setup」点一次 Run workflow。"
+          else
+            echo "未配置 DEEPSEEK_API_KEY：跳过本次自动写稿（补上 Secret 后每周四自动生效）。"
+          fi
+
+      - name: Resolve target site
+        id: target
+        if: steps.ctx.outputs.setup_ready == '1' && env.DEEPSEEK_API_KEY != ''
+        run: |
+          SID="${INPUT_SITE:-$SITE_ID}"
+          if [ -z "$SID" ]; then echo "找不到站点 id：请检查 client.config.yaml 的 site.id"; exit 1; fi
+          echo "SITE_ID=$SID" >> "$GITHUB_ENV"
+          echo "site=$SID" >> "$GITHUB_OUTPUT"
+          echo "本次写稿站点：$SID"
+
+      - name: Refresh facts from customer website (optional)
+        if: steps.ctx.outputs.setup_ready == '1' && env.DEEPSEEK_API_KEY != '' && env.INPUT_WEBSITE_URL != ''
+        run: node scripts/content_facts.mjs --site "$SITE_ID" --url "$INPUT_WEBSITE_URL"
+
+      - name: Ensure facts library exists
+        if: steps.ctx.outputs.setup_ready == '1' && env.DEEPSEEK_API_KEY != ''
+        run: |
+          if [ ! -f "content/facts/${SITE_ID}.yaml" ]; then
+            node scripts/content_facts.mjs --site "$SITE_ID"
+          fi
+
+      - name: Generate evidence-checked article
+        if: steps.ctx.outputs.setup_ready == '1' && env.DEEPSEEK_API_KEY != ''
+        run: |
+          FLAGS=""
+          if [ "$INPUT_PUBLISH" = "true" ]; then FLAGS="--publish"; fi
+          node scripts/content_write.mjs --site "$SITE_ID" --topic "${INPUT_TOPIC:-auto}" $FLAGS
+
+      - name: Persist article
+        id: persist
+        if: steps.ctx.outputs.setup_ready == '1' && env.DEEPSEEK_API_KEY != ''
+        run: |
+          git config user.name "site-factory-bot"
+          git config user.email "site-factory-bot@users.noreply.github.com"
+          for p in content/facts content/topics/pool.yaml content/drafts content/candidates; do
+            if [ -e "$p" ]; then git add "$p"; fi
+          done
+          if [ -f state/content_review.json ]; then git add -f state/content_review.json; fi
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "content: evidence-checked article for ${SITE_ID} (${INPUT_TOPIC:-auto})"
+            for i in 1 2 3; do
+              git pull --rebase origin main >/dev/null 2>&1 || true
+              if git push; then break; fi
+              sleep 5
+            done
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger daily publish
+        if: steps.persist.outputs.changed == 'true' && env.INPUT_PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run daily-publish.yml --ref main || echo "dispatch failed (will deploy at next daily run)"

@@ -1,0 +1,15 @@
+{
+  "name": "site-factory",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-locale SEO/GEO static site factory (Python pipeline + Node onboarding CLI)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "tweetnacl": "^1.0.3",
+    "tweetnacl-sealedbox-js": "^1.2.0",
+    "yaml": "^2.9.1"
+  }
+}

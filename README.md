@@ -1,0 +1,227 @@
+# 客户站 · 使用说明（5 步上线，之后自动运行）
+
+> 这个仓库是一个「自动建站 + 自动写稿 + 自动体检」的客户站模板。
+> 你只需要做 4 件事：**改一张表、上传图片、配几个密钥、点一下初始化**。之后每天自动发布、每周自动体检、每周自动写文章。
+
+---
+
+## 你只需要准备
+
+| 项目 | 说明 | 是否必须 |
+|---|---|---|
+| GitHub 账号 | 用本模板新建一个你自己的网站仓库 | 必须 |
+| Cloudflare 账号 | 用来托管网站和运营后台（免费额度足够） | 必须 |
+| DeepSeek 账号 | 写文章用（按量付费，很便宜） | 想自动写稿就必须 |
+| 钉钉群机器人 | 接收周报、待确认提醒、故障告警 | 选填（建议） |
+| Google 账号 | 接入搜索数据（GSC/GA4）后，周报才有搜索数据 | 选填（建议） |
+
+---
+
+## 第 1 步：创建你的网站仓库
+
+1. 打开模板仓库页面，点右上角 **Use this template**（或复制本仓库文件夹）→ **Create a new repository**。
+2. 名字随意（例如 `my-site`），建议选 **Private（私有）**，点 Create。
+3. 进入你自己的仓库页面。
+
+---
+
+## 第 2 步：上传图片（放在 `content/materials/`）
+
+1. 打开仓库里的 `content/materials` 文件夹 → 右上角 **Add file → Upload files**。
+2. 上传这几类真实素材（有多少传多少，**至少 1 张横版主视觉图**）：
+   - **主视觉图**：工厂/产线/产品/应用场景横图，宽度 ≥1200px（建议 ≥1600px）、高度 ≥480px、JPG/PNG/WebP、文件 ≥16KB（不能太小）
+   - **公司 Logo**（JPG/PNG）
+   - **产品图 / 工厂图 / 案例图**（3–10 张随意）
+   - 也可以上传公司介绍文字资料（txt / md / docx / xlsx / pdf 文本版）
+3. 点 **Commit changes** 保存。
+   > 文件名随意；不要用网图或带别人水印的图，系统只认你真实上传的素材。
+
+---
+
+## 第 3 步：填写 `client.config.yaml`（唯一要改的文件）
+
+在仓库里点开 `client.config.yaml` → 右上角铅笔图标（Edit）→ 照着下面示例把内容换成你自己的真实信息 → **Commit changes**。
+
+**填写要点：**
+- `site.id`：小写字母/数字/连字符（如 `acme-mx`）
+- `site.project`：Cloudflare Pages 项目名，3–53 位小写字母/数字/连字符（如 `acme-site`），全球唯一
+- `site.lang`：只支持 `es-MX`（西语-墨西哥）或 `vi-VN`（越语-越南）
+- `site.domain`：暂时没有域名就留空 `""`（会先用 `xxx.pages.dev` 测试地址跑起来；以后绑好域名再改这里、重新初始化一次）
+- `facts` 四项（交期/业绩/认证/响应）**必须真实**，会直接显示在首页；没有的不要编，按实际情况写
+- `products` 至少填 2 个真实产品（示例在 `client.config.yaml` 里注释着，复制后改内容；建议填目标语言）
+
+**完整示例（可直接参考）：**
+
+```yaml
+version: 1
+site:
+  id: "acme-mx"
+  name: "ACME Soluciones Industriales"
+  brand: "ACME"
+  lang: "es-MX"
+  domain: ""
+  project: "acme-site"
+  industry: "auto"
+  sector: "bombas y filtración industrial"
+  product: "bombas industriales"
+  market: "plantas de agua en México"
+  origin: "Monterrey, México"
+  years: 12
+  email: "ventas@acme.com"
+  phone: "+52 81 1234 5678"
+  primary_color: "#127bbf"
+  accent_color: "#12b287"
+
+facts:
+  lead_time: "15–30 días"
+  capacity: "200+ proyectos"
+  certification: "ISO 9001"
+  response: "24 h"
+
+website_url: "https://www.acme.com"
+
+company:
+  name_zh: ""
+  name_en: "ACME Soluciones Industriales S.A. de C.V."
+  location: "Monterrey, Nuevo León"
+  founded: "2012"
+  employees: "50-100"
+  certifications: ["ISO 9001"]
+  strengths:
+    - "Fábrica propia con control de calidad por lote"
+    - "12 años de experiencia en proyectos industriales"
+
+ga4:
+  measurement_id: ""
+  property_id: ""
+
+products:
+  - sku: "bomba-centrifuga"
+    name: "Bomba centrífuga industrial"
+    name_en: "Industrial centrifugal pump"
+    tag: "Alta eficiencia"
+    bullets:
+      - "Caudal: hasta 200 m³/h"
+      - "Presión: hasta 16 bar"
+      - "Motor IE3 disponible"
+    image: ""
+    cta: "Solicitar cotización →"
+  - sku: "sistema-filtracion"
+    name: "Sistema de filtración industrial"
+    name_en: "Industrial filtration system"
+    tag: "A medida"
+    bullets:
+      - "Filtración 5–100 μm"
+      - "Cabezal en acero inoxidable 304"
+    image: ""
+    cta: "Solicitar cotización →"
+
+glossary: []
+```
+
+> 如果某个产品有自己的图，把文件名（如 `producto-1.jpg`）填到该产品 `image:`，前提是这个文件也已经上传到 `content/materials/`。
+
+---
+
+## 第 4 步：配置 GitHub Secrets（仓库 Settings → Secrets and variables → Actions）
+
+打开你仓库的 **Settings → Secrets and variables → Actions → New repository secret**，逐个添加：
+
+| Secret 名称 | 填什么 | 必须 |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API 令牌（见下方 A） | 必须 |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账号 ID（见下方 A） | 必须 |
+| `OPS_ADMIN_KEY` | 你自己设的一串随机字符（**≥16 位**，建议 24 位字母数字混排；后台登录和管理密钥都用它，请存好） | 必须 |
+| `DEEPSEEK_API_KEY` | DeepSeek API Key（见下方 B） | 自动写稿必须 |
+| `DINGTALK_WEBHOOK_URL` | 钉钉群机器人 Webhook 地址（见下方 C） | 选填 |
+| `GSC_SERVICE_ACCOUNT_JSON` | Google 服务账号 JSON 全文（见下方 D） | 选填 |
+| `INDEXNOW_KEY` | 16–128 位字母数字随机串（Bing 收录提交用，选填） | 选填 |
+
+### A. Cloudflare（网站部署 + 运营后台）
+1. 登录 https://dash.cloudflare.com ，右上角头像 / 左侧 **Manage Account** → 复制 **Account ID**（32 位字符）→ 填到 `CLOUDFLARE_ACCOUNT_ID`。
+2. 打开 https://dash.cloudflare.com/profile/api-tokens → **Create Token** → 拉到最下面 **Create Custom Token**：
+   - Token name：随便写（如 `site-factory`）
+   - **Permissions** 依次添加这 4 条：
+     - Account → **Cloudflare Pages** → Edit
+     - Account → **Workers Scripts** → Edit
+     - Account → **Workers KV Storage** → Edit
+     - Account → **Account Settings** → Read
+   - **Account Resources**：Include → 你的账号（All accounts 也行）
+   - Continue → Create Token → 复制令牌（只显示一次）→ 填到 `CLOUDFLARE_API_TOKEN`。
+3. 刚注册的 Cloudflare 账号如果用 API 首次创建 Workers 子域失败：打开 Cloudflare 控制台 → **Workers & Pages** → 按提示点一次开通 Workers（免费），再重跑初始化即可。
+
+### B. DeepSeek（自动写稿）
+1. 打开 https://platform.deepseek.com → 注册/登录 → 充值少量（几元即可用很久）。
+2. **API keys** → Create new API key → 复制 → 填到 `DEEPSEEK_API_KEY`。
+
+### C. 钉钉群机器人（接收提醒 / 点确认）
+1. 钉钉建一个群（只有自己也可以）→ 群设置 → 机器人 → 添加机器人 → **自定义（Webhook）**。
+2. 安全设置选 **自定义关键词**，关键词填：`Site Factory`（必须完全一致；不要选加签）。
+3. 复制 Webhook 地址 → 填到 `DINGTALK_WEBHOOK_URL`。
+
+### D. Google 搜索数据（选填，按需再接）
+> 不配也能正常建站、发布、写稿；只是周度搜索体检不会跑。
+1. 打开 https://console.cloud.google.com → 新建项目 → **APIs & Services → Library** 启用两个 API：`Google Search Console API`、`Google Analytics Data API`。
+2. **IAM & Admin → Service Accounts → Create Service Account** → 名字随意 → 创建 → 进入该服务账号 → **Keys → Add key → Create new key → JSON** → 下载 JSON 文件。
+3. 复制 JSON 文件的**全部内容** → 填到 `GSC_SERVICE_ACCOUNT_JSON`。
+4. 打开服务账号详情页，复制它的邮箱（形如 `xxx@xxx.iam.gserviceaccount.com`）：
+   - **Google Search Console**（https://search.google.com/search-console）：添加资源（网址前缀填 `https://你的域名/`）→ 设置 → 用户和权限 → 添加用户 → 粘贴服务账号邮箱 → 权限选 **Owner（所有者）**。
+   - **GA4**（https://analytics.google.com）：管理 → 媒体资源访问管理 → 添加用户 → 粘贴服务账号邮箱 → 角色选 **查看者**。
+5. 如果要用 GA4 数据：在 GA4 管理 → 数据流 → 添加/打开网站数据流，复制 **衡量 ID**（`G-XXXXXXXXXX`）填到 `client.config.yaml` 的 `ga4.measurement_id`；GA4 管理 → 媒体资源设置里复制 **媒体资源 ID**（纯数字）填到 `ga4.property_id`。
+
+---
+
+## 第 5 步：点一下「客户站一键初始化」
+
+1. 打开仓库顶部 **Actions** 标签页。
+2. 左侧点 **client setup** → 右侧 **Run workflow** → 绿色按钮 **Run workflow**。
+3. 等待约 5–8 分钟（第一次要装依赖 + 建站 + 部署 + 开通运营后台）。
+4. 成功后：
+   - 这次运行的日志最后会显示**你的网站地址**（`https://<project>.pages.dev`）和**运营后台地址**（`https://<project>-ops.<子域>.workers.dev/admin`，登录密钥就是 `OPS_ADMIN_KEY`）。
+   - 打开网站地址检查页面；打开后台地址可以看询盘、指标。
+   - 如果哪一步红了：日志里会**用中文直接写缺什么**（例如「GitHub Secret 缺少 CLOUDFLARE_API_TOKEN」或「还没找到可用的首屏主视觉图」），按提示补齐后重新点一次「client setup」即可。
+
+---
+
+## 之后会自动发生什么
+
+| 时间（北京时间） | 自动任务 | 你要做什么 |
+|---|---|---|
+| 每天 21:00 | 重新构建网站 → 部署上线 → 拨测 → 更新后台指标 → 异常推钉钉 | 无 |
+| 每周一 09:00 | 搜索周报（点击/曝光/涨跌页/Google 更新）→ AI 生成标题/描述优化 → 低风险自动上线，其余发钉钉确认页 | 看钉钉；点链接选同意/不用改 |
+| 每天 09:00–23:00 每小时 | 把你在钉钉确认页点过「同意」的修改写回并上线 | 无 |
+| 每周四 09:30 | 自动写 1 篇新文章（数字/认证必须有事实出处，校验不过自动返修）→ 上线 | 无 |
+| 每次改仓库 | 自动检查代码语法和基础测试 | 无 |
+
+**常用操作：**
+- **改公司资料/加产品**：改 `client.config.yaml` → 再点一次 Actions → **client setup** → Run workflow（已写好的文章不会丢）。
+- **绑定自己的域名**：Cloudflare → Workers & Pages → 你的 Pages 项目 → Custom domains → Set up a custom domain，按提示加 DNS 记录；生效后把 `client.config.yaml` 的 `site.domain` 改成你的域名 → 再点一次「client setup」。
+- **手动补跑一次发布**：Actions → **daily publish** → Run workflow。
+- **手动写一篇**：Actions → **content factory** → Run workflow（`topic` 保持 `auto` 即可；`website_url` 填客户官网会先更新事实库）。
+- **忘了后台地址**：打开仓库 `state/infra.json` 里的 `ops_base_url`，后面加 `/admin`。
+
+---
+
+## 重要提醒（请务必遵守）
+
+1. **不要编造**：交期、产能、认证、数字、客户名必须真实；所有内容都来自你填写的 `client.config.yaml` 和上传资料。
+2. **不要用别人的图**：只用自有工厂/产品实拍和自有 Logo。
+3. **不要把密钥写进文件**：密钥只放 GitHub 的 Secrets；不要贴在 issues、README、聊天记录里。
+4. **不要用外挂批量做外链**：本站点不做批量外链/买链接；优先把内容和收录做好。
+5. **流量预期**：新站被 Google 收录通常要几天到几周，自然流量一般 3–6 个月起量；我们不承诺排名、流量或询盘数量。
+6. 第一次用建议先用 `pages.dev` 测试地址跑通，确认没问题再绑正式域名。
+
+---
+
+## 遇到问题先看这里
+
+| 日志/现象 | 原因 | 怎么办 |
+|---|---|---|
+| 配置体检提示「GitHub Secret 缺少 XXX」 | 对应 Secret 没加或名字打错 | 按上面第 4 步补上（注意大小写完全一致） |
+| 「还没找到可用的首屏主视觉图」 | 没上传图，或图片太小/太窄（<1200×480 或 <16KB） | 往 `content/materials/` 传一张横版实拍大图再跑 |
+| 「Cloudflare Token 权限不够或无效」 | API Token 权限没勾全 | 重新建 Token，按 A 步骤勾 4 条权限 |
+| 自定义域名打不开 / 拨测未通过 | 域名还没绑定或 DNS 未生效 | 先去 Cloudflare Pages → Custom domains 绑定；或先把 `site.domain` 留空用 pages.dev |
+| 初始化步骤「执行失败」 | 看日志最后 5 行中文提示，通常是配置表还有空项 | 按提示补 `client.config.yaml` 后重跑 |
+| 周报/写稿没运行 | 没配 `GSC_SERVICE_ACCOUNT_JSON` / `DEEPSEEK_API_KEY` | 想开启就补对应 Secret，下次定时自动生效 |
+
+有需要帮忙：把这次 Actions 运行链接发给服务方即可。
