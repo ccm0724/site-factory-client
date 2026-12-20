@@ -19,6 +19,16 @@ from lib_yaml import load_yaml
 
 MIN_WORDS = 550   # 模拟版门槛（正式版 900+，按语言调整）
 
+# frontmatter status 为这些值 → 文章下架：跳过质检、不进 qa_report.passed（构建自然不渲染）。
+# 上架 = 把 status 改回 draft/published（或删除该行）。
+OFFLINE_STATUSES = ("paused", "unpublished")
+
+
+def is_offline(status):
+    return (status or "").strip().strip('"').strip("'").lower() in OFFLINE_STATUSES
+
+
+
 def main():
     state_dir = os.path.join(BASE, "state")
     log = ["[03_qa] 翻译质检链："]
@@ -30,7 +40,7 @@ def main():
     min_terms = int(qa_chain.get("min_terms", 2))
     human_spotcheck = qa_chain.get("human_spotcheck", False) is True
 
-    passed, rejected = [], []
+    passed, rejected, skipped = [], [], []
     seen_slugs = {}
     articles = []
     for site_id in os.listdir(os.path.join(BASE, "content", "drafts")):
@@ -42,10 +52,16 @@ def main():
                 continue
             p = os.path.join(ddir, fn)
             text = open(p, encoding="utf-8").read()
+            fm = _frontmatter(text)
+
+            # --- 上下架闸：下架状态的文章直接跳过，不参与质检与构建 ---
+            if is_offline(fm.get("status")):
+                skipped.append({"site": site_id, "file": fn, "status": fm.get("status")})
+                log.append(f"  ⏸ {site_id}/{fn} → 已下架（status={fm.get('status')}），不进构建")
+                continue
 
             # --- L2 结构校验 ---
             issues = []
-            fm = _frontmatter(text)
             for field in ("site", "title", "slug", "lang", "keyword"):
                 if not fm.get(field):
                     issues.append(f"frontmatter 缺 {field}")
@@ -112,6 +128,7 @@ def main():
     with open(os.path.join(state_dir, "qa_report.json"), "w", encoding="utf-8") as f:
         json.dump({"passed": [(s, fn) for s, fn in passed],
                    "rejected": [{"site": s, "file": fn, "issues": iss} for s, fn, iss in rejected],
+                   "skipped_offline": skipped,
                    "articles": articles,
                    "thresholds": {"min_words": MIN_WORDS, "min_terms": min_terms, "human_spotcheck": human_spotcheck},
                    "checked_at": dt.datetime.now().isoformat(timespec="seconds")}, f, ensure_ascii=False, indent=2)
