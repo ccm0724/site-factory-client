@@ -19,6 +19,7 @@ import os, re, sys, json, shutil, tempfile, uuid, datetime as dt
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(BASE, "pipelines"))
 from lib_yaml import load_yaml
+from lib_sites import ConfigError, plan_groups, remove_tree, site_base_path, site_url, site_dist_dir
 
 # 建站骨架：第二屏「关键事实条」标记区块（内容由 content/site-facts.yaml 渲染）
 TRUST_STRIP_RE = re.compile(
@@ -194,6 +195,71 @@ def apply_site_domain_overrides(cfg):
             site["domain"] = domain.split("://", 1)[-1].rstrip("/")
 
 
+def _prefix_base_path_in_html(text, domain, base_path):
+    """Prefix root-relative links and absolute site URLs for a subdirectory site.
+
+    The page builders always emit root-site HTML (links like "/", "/products/x/",
+    "https://domain/..."); secondary languages under /vi-vn/ are rewritten here in
+    one deterministic pass, so all generators stay mode-agnostic.
+    """
+    if not base_path or base_path == "/":
+        return text
+    segment = base_path.strip("/")
+    esc_seg = re.escape(segment)
+    esc_dom = re.escape(str(domain or ""))
+    prefix = base_path
+    if esc_dom:
+        text = re.sub(
+            rf"(https?://{esc_dom})/(?!{esc_seg}/)",
+            lambda m: m.group(1) + prefix,
+            text,
+            flags=re.I,
+        )
+    text = re.sub(
+        rf"""(\b(?:href|src|action|poster)=["'])/(?!/|{esc_seg}/)""",
+        lambda m: m.group(1) + prefix,
+        text,
+        flags=re.I,
+    )
+
+    def _fix_srcset(match):
+        value = re.sub(
+            rf"(^|,\s*)/(?!/|{esc_seg}/)",
+            lambda mm: mm.group(1) + prefix,
+            match.group(2),
+        )
+        return match.group(1) + value + match.group(3)
+
+    text = re.sub(r"""(\bsrcset=["'])([^"']*)(["'])""", _fix_srcset, text, flags=re.I)
+    text = re.sub(
+        rf"""url\(([""']?)/(?!/|{esc_seg}/)""",
+        lambda m: "url(" + m.group(1) + prefix,
+        text,
+        flags=re.I,
+    )
+    return text
+
+
+def _rewrite_site_base(dst, domain, base_path):
+    """Rewrite every built HTML file in a secondary language subtree."""
+    if not base_path or base_path == "/":
+        return 0
+    changed = 0
+    for root_dir, _dirs, files in os.walk(dst):
+        for name in files:
+            if not name.lower().endswith((".html", ".htm")):
+                continue
+            path = os.path.join(root_dir, name)
+            with open(path, encoding="utf-8") as fh:
+                html_text = fh.read()
+            updated = _prefix_base_path_in_html(html_text, domain, base_path)
+            if updated != html_text:
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(updated)
+                changed += 1
+    return changed
+
+
 def main():
     state_dir = os.path.join(BASE, "state")
     dist_root = os.path.join(BASE, "dist")
@@ -203,6 +269,28 @@ def main():
 
     cfg = load_yaml(os.path.join(BASE, "sites.config.yaml"))
     apply_site_domain_overrides(cfg)
+    try:
+        groups = plan_groups(cfg["sites"])
+    except ConfigError as exc:
+        print(f"[04_build] 站点配置有误：\n{exc}", file=sys.stderr)
+        raise SystemExit(1)
+    group_by_root = {group["id"]: group for group in groups}
+    # Multi-language single-domain groups build inside a staging dir first, then
+    # swap atomically into dist/<root_id>/ after every language succeeded.
+    staging_dirs = {}
+    for group in groups:
+        if len(group["sites"]) > 1:
+            os.makedirs(dist_root, exist_ok=True)
+            staging_dirs[group["id"]] = os.path.join(
+                dist_root, f".{group['id']}.staging-{uuid.uuid4().hex[:8]}"
+            )
+    ordered_sites = []
+    for group in groups:
+        root = group["root"]
+        ordered_sites.append(root)
+        ordered_sites.extend(s for s in group["sites"] if s["id"] != root["id"])
+    mode_note = "-- 国别/独立域名模式" if all(len(g["sites"]) == 1 for g in groups) else "-- 含单域名语言子目录组"
+    log.append(f"  {mode_note}：{len(groups)} 个发布组 / {len(ordered_sites)} 个语言站点")
     ops_lead_url = _ops_lead_url()
     tools_cfg = load_yaml(os.path.join(BASE, "content", "tools.yaml"))
     profile = load_yaml(os.path.join(BASE, "content", "profile.yaml"))
@@ -219,10 +307,16 @@ def main():
     failures.extend(tool_failures)
 
     built = []
-    for site in cfg["sites"]:
+    for site in ordered_sites:
         sid = site["id"]
+        group = group_by_root.get(site.get("group_root") or sid) or {"id": sid, "sites": [site]}
+        base_path = site_base_path(site)
+        if len(group["sites"]) > 1:
+            output_root = staging_dirs[group["id"]]
+        else:
+            output_root = os.path.join(dist_root, group["id"])
+        dst = os.path.join(output_root, base_path.strip("/")) if base_path != "/" else output_root
         src = os.path.normpath(os.path.join(BASE, "sites", sid))
-        dst = os.path.join(dist_root, sid)
 
         # 1. 先复制到同级临时目录，校验可构建后再整体切换，避免半成品站点。
         if not os.path.isdir(src):
@@ -411,10 +505,54 @@ def main():
         if seo_applied:
             log.append(f"  ✓ {sid}: SEO 覆盖生效 {seo_applied} 页（content/seo-overrides.yaml）")
 
+        # 4.10 单域名语言子目录：把该语言的根相对链接/绝对 URL 统一加上 base_path
+        if base_path != "/":
+            rewritten = _rewrite_site_base(dst, site["domain"], base_path)
+            log.append(f"  ✓ {sid}: 语言子目录 {base_path} 链接前缀已改写 {rewritten} 页")
+
         routes[sid] = site_routes
 
-    # 5. 站点级 hreflang 页对清单（供 05 使用）
-    report = {"built": built, "routes": routes, "failures": failures}
+    # 5. 多语言单域名组：全部语言构建成功后原子切换到 dist/<root_id>/
+    for group in groups:
+        if len(group["sites"]) <= 1:
+            continue
+        staging = staging_dirs[group["id"]]
+        group_failed = bool(tool_failures) or any(
+            any(str(item).startswith(s["id"] + ":") for item in failures)
+            for s in group["sites"]
+        )
+        if group_failed:
+            remove_tree(staging)
+            continue
+        final = os.path.join(dist_root, group["id"])
+        old = f"{final}.old-{uuid.uuid4().hex[:8]}"
+        moved_old = False
+        try:
+            if os.path.exists(final):
+                os.rename(final, old)
+                moved_old = True
+            os.rename(staging, final)
+        finally:
+            if os.path.exists(old):
+                remove_tree(old)
+            if os.path.isdir(staging):
+                remove_tree(staging)
+        log.append(f"  ✓ 发布组 {group['id']}: {len(group['sites'])} 个语言子目录合并到 dist/{group['id']}/")
+
+    report = {
+        "built": built,
+        "routes": routes,
+        "failures": failures,
+        "groups": {
+            group["id"]: {
+                "domain": group["domain"],
+                "project": group["project"],
+                "root": group["root"]["id"],
+                "sites": [{"id": s["id"], "base_path": site_base_path(s)} for s in group["sites"]],
+            }
+            for group in groups
+        },
+    }
     json.dump(report, open(os.path.join(state_dir, "build_report.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     with open(os.path.join(state_dir, "pipeline.log"), "a", encoding="utf-8") as f:
         f.write("\n".join(log) + "\n")
@@ -601,9 +739,9 @@ def _replace_tree(src, dst):
         raise
     finally:
         if os.path.exists(tmp):
-            shutil.rmtree(tmp)
+            remove_tree(tmp)
     if os.path.exists(old):
-        shutil.rmtree(old)
+        remove_tree(old)
 
 def _template_head_assets(head_html):
     """Extract stylesheet and icon assets from the source template head."""

@@ -10,6 +10,8 @@ import sys
 
 BASE = Path(__file__).resolve().parent.parent
 STATE = BASE / "state"
+sys.path.insert(0, str(BASE / "pipelines"))
+from lib_sites import site_dist_dir  # noqa: E402
 
 
 def read_json(name):
@@ -30,15 +32,40 @@ def file_fingerprint(path):
     }
 
 
-def geo_files(site_id):
-    dist = BASE / "dist" / site_id
+def geo_files(site_id, site=None):
+    """SEO/GEO artifacts: per-language llms files, group-root sitemap/robots."""
+    site = site or {"id": site_id, "base_path": "/", "group_root": site_id}
+    dist = site_dist_dir(site, BASE)
+    group_root = site.get("group_root") or site_id
+    group_dir = BASE / "dist" / group_root
     output = []
     for name in ("sitemap.xml", "robots.txt", "llms.txt", "llms-full.txt"):
-        path = dist / name
+        base = group_dir if name in ("sitemap.xml", "robots.txt") else dist
+        path = base / name
         if not path.is_file():
             continue
         output.append({"name": name, **file_fingerprint(path)})
     return output
+
+
+def site_config_map():
+    """Best-effort map of site id -> annotated site config (for dist paths)."""
+    try:
+        from lib_yaml import load_yaml
+        from lib_sites import plan_groups
+        cfg = load_yaml(str(BASE / "sites.config.yaml"))
+        sites = cfg.get("sites") or []
+        try:
+            plan_groups(sites)
+        except Exception:
+            pass
+        return {
+            site.get("id"): site
+            for site in sites
+            if isinstance(site, dict) and site.get("id")
+        }
+    except Exception:
+        return {}
 
 
 def route_counts(routes):
@@ -146,8 +173,13 @@ def main():
 
     visibility_sites = {item.get("site"): item for item in visibility.get("sites", [])}
     monitor_sites = {item.get("site"): item for item in monitor.get("sites", [])}
-    indexnow_sites = {item.get("site"): item for item in indexnow.get("submissions", [])}
+    indexnow_sites = {}
+    for item in indexnow.get("submissions", []):
+        indexnow_sites.setdefault(item.get("site"), item)
+        for member in item.get("sites", []) or []:
+            indexnow_sites.setdefault(member, item)
     google_sites = {item.get("site"): item for item in google_metrics.get("sites", [])}
+    configs = site_config_map()
 
     history_path = STATE / "metrics_history.jsonl"
     history = []
@@ -165,7 +197,10 @@ def main():
         site = visibility_sites[site_id]
         routes = list(build.get("routes", {}).get(site_id, {}))
         previous_geo = (previous or {}).get("geo") or {}
-        files, changed_files, geo_status = compare_geo(geo_files(site_id), previous_geo.get("files"))
+        site_cfg = configs.get(site_id)
+        files, changed_files, geo_status = compare_geo(
+            geo_files(site_id, site_cfg), previous_geo.get("files")
+        )
         monitor_site = monitor_sites.get(site_id) or {}
         indexnow_site = indexnow_sites.get(site_id) or {}
         google_site = google_sites.get(site_id) or {}

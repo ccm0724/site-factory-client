@@ -21,6 +21,15 @@ BASE = Path(__file__).resolve().parent.parent
 STATE = BASE / "state"
 PASS_SCORE = 90
 
+sys.path.insert(0, str(BASE / "pipelines"))
+from lib_sites import (  # noqa: E402
+    ConfigError,
+    plan_groups,
+    public_path,
+    site_dist_dir,
+    site_url,
+)
+
 
 def apply_site_domain_overrides(cfg):
     """Match generated/deployment domains when testing on temporary hosts."""
@@ -89,14 +98,21 @@ def main():
     from lib_yaml import load_yaml
     cfg = load_yaml(str(BASE / "sites.config.yaml"))
     apply_site_domain_overrides(cfg)
+    try:
+        plan_groups(cfg.get("sites") or [])
+    except ConfigError as exc:
+        raise SystemExit(f"visibility audit blocked: invalid site config: {exc}")
     build = json.loads((STATE / "build_report.json").read_text(encoding="utf-8"))
     if build.get("failures"):
         raise SystemExit("visibility audit blocked: build failed")
 
+    routes_by_site = build.get("routes", {})
     sites = []
     titles = {}
     for site in cfg["sites"]:
-        result, page_results = audit_site(site, build.get("routes", {}).get(site["id"], {}))
+        result, page_results = audit_site(
+            site, routes_by_site.get(site["id"], {}), cfg["sites"], routes_by_site
+        )
         sites.append(result)
         for page in page_results:
             titles.setdefault(page["normalized_title"], []).append(page["route"])
@@ -145,9 +161,17 @@ def main():
         raise SystemExit(1)
 
 
-def audit_site(site, routes):
-    dist = BASE / "dist" / site["id"]
+def audit_site(site, routes, all_sites=None, routes_by_site=None):
+    dist = site_dist_dir(site, BASE)
+    group_root = site.get("group_root") or site["id"]
+    group_dir = BASE / "dist" / group_root
     domain = site["domain"]
+    all_sites = all_sites or [site]
+    routes_by_site = routes_by_site or {site["id"]: routes}
+    peers = [
+        item for item in all_sites
+        if (item.get("group_root") or item["id"]) == group_root
+    ]
     result = {
         "site": site["id"],
         "domain": domain,
@@ -167,7 +191,7 @@ def audit_site(site, routes):
         parser.feed(html)
         title = " ".join(" ".join(parser.title).split()) or page_title_from_html(html)
         description = next((x.get("content", "") for x in parser.meta if x.get("name", "").lower() == "description"), "")
-        expected_canonical = f"https://{domain}{route}"
+        expected_canonical = site_url(site, route)
         page = {
             "site": site["id"],
             "route": route,
@@ -195,9 +219,13 @@ def audit_site(site, routes):
         add_check(result, f"social:{route}", f"Open Graph and Twitter metadata: {route}", "PASS" if page["social"]["complete"] else "WARN", 4, "Social")
         add_check(result, f"image-alt:{route}", f"Images have alt text: {route}", "PASS" if page["images_missing_alt"] == 0 else "WARN", 4, "Accessibility", evidence=f"{page['images_missing_alt']}/{page['images']} missing")
         add_check(result, f"internal-links:{route}", f"Internal links present: {route}", "PASS" if page["internal_links"] >= 1 else "WARN", 3, "Authority")
-        add_check(result, f"local-refs:{route}", f"Local references resolve: {route}", "PASS" if local_refs_resolve(dist, route, parser.links, parser.images) else "FAIL", 12, "Integrity")
+        add_check(result, f"local-refs:{route}", f"Local references resolve: {route}", "PASS" if local_refs_resolve(group_dir, public_path(site, route), parser.links, parser.images) else "FAIL", 12, "Integrity")
         if route == "/" or route.startswith(("/products/", "/tools/")):
-            expected_langs = {site["lang"].replace("_", "-")}
+            expected_langs = {
+                item["lang"].replace("_", "-")
+                for item in peers
+                if route in (routes_by_site.get(item["id"]) or {})
+            } or {site["lang"].replace("_", "-")}
             actual_langs = {lang for lang, _ in parser.hreflang}
             add_check(
                 result,
@@ -207,8 +235,14 @@ def audit_site(site, routes):
                 10,
                 "International SEO",
             )
-    audit_sitemap(result, dist, domain, routes)
-    audit_geo_assets(result, dist, domain)
+    expected_urls = set()
+    for item in peers:
+        for peer_route in (routes_by_site.get(item["id"]) or {}):
+            if peer_route in ("/404.html", "/404"):
+                continue
+            expected_urls.add(site_url(item, peer_route))
+    audit_sitemap(result, group_dir, domain, expected_urls)
+    audit_geo_assets(result, dist, domain, group_dir)
     return result, page_results
 
 
@@ -272,7 +306,7 @@ def local_refs_resolve(dist, route, links, images):
     return True
 
 
-def audit_sitemap(result, dist, domain, routes):
+def audit_sitemap(result, dist, domain, expected_urls):
     path = dist / "sitemap.xml"
     if not path.is_file():
         add_check(result, "sitemap", "XML sitemap exists", "FAIL", 15, "SEO")
@@ -284,7 +318,7 @@ def audit_sitemap(result, dist, domain, routes):
         return
     ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
     urls = [node.text or "" for node in root.findall(f"{ns}url/{ns}loc")]
-    expected = {f"https://{domain}{route}" for route in routes if route not in ("/404.html", "/404")}
+    expected = set(expected_urls)
     state = "PASS" if set(urls) == expected and len(urls) == len(expected) else "FAIL"
     add_check(result, "sitemap", "Sitemap matches route manifest", state, 12, "SEO", evidence=f"{len(urls)}/{len(expected)}")
     robots = dist / "robots.txt"
@@ -292,14 +326,15 @@ def audit_sitemap(result, dist, domain, routes):
     add_check(result, "robots", "robots.txt declares sitemap", robot_state, 8, "SEO")
 
 
-def audit_geo_assets(result, dist, domain):
+def audit_geo_assets(result, dist, domain, group_dir=None):
+    group_dir = group_dir or dist
     llms = dist / "llms.txt"
     full = dist / "llms-full.txt"
     llms_state = "PASS" if llms.is_file() and llms.stat().st_size > 200 else "FAIL"
     add_check(result, "llms-txt", "llms.txt GEO index", llms_state, 8, "GEO")
     full_state = "PASS" if full.is_file() and full.stat().st_size > 1500 else "WARN"
     add_check(result, "llms-full", "llms-full.txt context bundle", full_state, 6, "GEO")
-    robots = dist / "robots.txt"
+    robots = group_dir / "robots.txt"
     required_robots = ("GPTBot", "OAI-SearchBot", "ClaudeBot", "PerplexityBot", "Google-Extended")
     state = "PASS" if robots.is_file() and all(x in robots.read_text(encoding="utf-8") for x in required_robots) else "WARN"
     add_check(result, "ai-crawlers", "AI crawler policy is explicit", state, 5, "GEO")

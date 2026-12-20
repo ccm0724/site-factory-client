@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { validateConfig, checkEnv } from "../scripts/client_setup.mjs";
+import { validateConfig, checkEnv, pickSubdirectorySites } from "../scripts/client_setup.mjs";
 import { computeContext } from "../scripts/ci_prepare.mjs";
 
 function validConfig() {
@@ -208,4 +208,44 @@ test("computeContext: 未初始化时 setup_ready=0，初始化后输出站点/�
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
+});
+
+test("validateConfig: site.languages 校验（支持语言/重复/与主语言相同）", () => {
+  const cfg = validConfig();
+  cfg.site.languages = ["vi-VN"];
+  const ok = validateConfig(cfg, { root: process.cwd(), images: [] });
+  assert.equal(ok.errors.some((m) => m.includes("site.languages")), false, ok.errors.join("；"));
+  assert.deepEqual(ok.clean.site.languages, [{ lang: "vi-VN" }]);
+  assert.equal(ok.clean.site.language_review, false);
+
+  const bad = validateConfig(
+    { ...cfg, site: { ...cfg.site, languages: ["fr-FR", "vi-VN", { lang: "vi-VN", base_path: "/bad path/" }, "es-MX"] } },
+    { root: process.cwd(), images: [] },
+  );
+  const joined = bad.errors.join("；");
+  assert.match(joined, /fr-FR/);
+  assert.match(joined, /重复配置/);
+  assert.match(joined, /与默认语言/);
+  assert.match(joined, /base_path|子目录|格式不对/);
+});
+
+test("pickSubdirectorySites: 只保留同域名同项目的语言子目录站点，避免重跑初始化时丢失多语言配置", () => {
+  const primary = {
+    id: "acme-mx",
+    domain: "www.acme.com",
+    base_path: "/",
+    deploy: { provider: "cloudflare-pages", project: "acme-site" },
+  };
+  const kept = pickSubdirectorySites([
+    { id: "acme-mx", domain: "www.acme.com", base_path: "/", deploy: { project: "acme-site" } },
+    { id: "acme-vn", lang: "vi-VN", domain: "https://WWW.ACME.com/", base_path: "/vi-vn/", deploy: { project: "acme-site" } },
+    { id: "acme-es", domain: "www.acme.com", base_path: "/es/", deploy: { project: "other-project" } },
+    { id: "other-vn", domain: "www.other.com", base_path: "/vi-vn/", deploy: { project: "acme-site" } },
+    { id: "acme-no-base", domain: "www.acme.com", deploy: { project: "acme-site" } },
+    { id: "bad id", domain: "www.acme.com", base_path: "/x/", deploy: { project: "acme-site" } },
+    null,
+  ], primary);
+  assert.deepEqual(kept.map((x) => x.id), ["acme-vn"]);
+  assert.deepEqual(pickSubdirectorySites(null, primary), []);
+  assert.deepEqual(pickSubdirectorySites([{ id: "a", domain: "www.acme.com", base_path: "/a/", deploy: { project: "acme-site" } }], { ...primary, domain: "" }), []);
 });

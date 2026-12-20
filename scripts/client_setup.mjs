@@ -17,6 +17,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { normalizeLanguageEntries } from "./add_language.mjs";
+import { resolveGeminiConfig } from "./lib/gemini.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -120,6 +122,13 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
   const lang = text(site.lang);
   if (!lang) add(`site.lang 还没填：选 es-MX（西语-墨西哥）或 vi-VN（越语-越南）`);
   else if (!SUPPORTED_LANGS.includes(lang)) add(`site.lang 目前只支持 ${SUPPORTED_LANGS.join(" 或 ")}，收到 "${lang}"`);
+
+  // 可选：site.languages —— 单域名多语言子目录（Gemini 自动生成文案）
+  const languageCheck = normalizeLanguageEntries(site.languages);
+  for (const message of languageCheck.errors) add(message);
+  for (const entry of languageCheck.entries) {
+    if (lang && entry.lang === lang) add(`site.languages 里的 ${entry.lang} 与默认语言 site.lang 相同，不需要再配置`);
+  }
 
   const project = text(site.project);
   if (!project) add("site.project 还没填：Cloudflare Pages 项目名（小写字母/数字/连字符，例如 acme-site，需全球唯一）");
@@ -226,6 +235,8 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
       phone: text(site.phone),
       primary: /^#[0-9a-fA-F]{6}$/.test(text(site.primary_color)) ? text(site.primary_color) : "#127bbf",
       accent: /^#[0-9a-fA-F]{6}$/.test(text(site.accent_color)) ? text(site.accent_color) : "#12b287",
+      languages: languageCheck.entries,
+      language_review: site.language_review === true,
     },
     facts: {
       lead_time: text(facts.lead_time),
@@ -370,7 +381,7 @@ async function buildProfile(clean) {
       experience_years: site.years,
       plants_reference: clean.facts.capacity,
       export_markets: [site.market],
-      languages_supported: [site.lang],
+      languages_supported: [site.lang, ...(site.languages || []).map((item) => item.lang)],
     },
     ops_notes: [],
     data_sources: [
@@ -428,8 +439,33 @@ export function buildTerminology(clean, terms) {
   };
 }
 
-function runNode(root, script, args = [], { allowFail = false } = {}) {
-  const result = spawnSync(process.execPath, [path.join(root, "scripts", script), ...args], {
+/** Keep manually added single-domain language sub-sites when regenerating sites.config.yaml. */
+export function pickSubdirectorySites(existingSites, primarySite) {
+  const normDomain = (value) => text(value).toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const primaryDomain = normDomain(primarySite?.domain);
+  const project = text(primarySite?.deploy?.project);
+  if (!primaryDomain || !project || !Array.isArray(existingSites)) return [];
+  return existingSites.filter((item) => {
+    if (!item || typeof item !== "object") return false;
+    const id = text(item.id);
+    if (!id || id === text(primarySite.id) || !SITE_ID_RE.test(id)) return false;
+    if (normDomain(item.domain) !== primaryDomain) return false;
+    if (text(item.deploy?.project) !== project) return false;
+    const basePath = text(item.base_path);
+    return Boolean(basePath) && basePath !== "/";
+  });
+}
+
+async function preserveSubdirectorySites(root, primarySite) {
+  try {
+    const doc = parseYaml(await fs.readFile(path.join(root, "sites.config.yaml"), "utf8")) || {};
+    return pickSubdirectorySites(doc.sites, primarySite);
+  } catch {
+    return [];
+  }
+}
+
+function runNode(root, script, args = [], { allowFail = false } = {}) {  const result = spawnSync(process.execPath, [path.join(root, "scripts", script), ...args], {
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, PYTHONIOENCODING: "utf-8" },
@@ -621,9 +657,30 @@ export async function runClientSetup(options = {}) {
   await fs.writeFile(path.join(contentDir, "drafts", ".gitkeep"), "", "utf8");
 
   // ------------------------------------------------------------------
-  // 3) sites.config.yaml (single site, deploy + ga4 + active)
+  // 3) sites.config.yaml (primary site + preserved single-domain language sub-sites)
   // ------------------------------------------------------------------
   const minTerms = Math.min(5, Math.max(1, terms.length - 1));
+  const primarySite = {
+    id: clean.site.id,
+    name: clean.site.name,
+    lang: clean.site.lang,
+    domain: clean.site.domain,
+    template: "template-auto",
+    timezone: defaults.timezone,
+    publish_window: "09:00-11:00",
+    topic_clusters: [clean.site.product, clean.site.sector].filter(Boolean),
+    active: true,
+    deploy: { provider: "cloudflare-pages", project: clean.site.project, region: "auto" },
+    ...(clean.ga4.measurement_id || clean.ga4.property_id
+      ? {
+          ga4: {
+            ...(clean.ga4.measurement_id ? { measurementId: clean.ga4.measurement_id } : {}),
+            ...(clean.ga4.property_id ? { propertyId: clean.ga4.property_id } : {}),
+          },
+        }
+      : {}),
+    ...(clean.google.site_verification ? { google: { site_verification: clean.google.site_verification } } : {}),
+  };
   const sitesConfig = {
     version: 1,
     defaults: {
@@ -631,33 +688,22 @@ export async function runClientSetup(options = {}) {
       qa_chain: { term_glossary: true, min_terms: minTerms, structure_check: true, human_spotcheck: false },
       seo_assets: { sitemap: true, hreflang_pairs: true, llms_txt: true, robots: true },
     },
-    sites: [
-      {
-        id: clean.site.id,
-        name: clean.site.name,
-        lang: clean.site.lang,
-        domain: clean.site.domain,
-        template: "template-auto",
-        timezone: defaults.timezone,
-        publish_window: "09:00-11:00",
-        topic_clusters: [clean.site.product, clean.site.sector].filter(Boolean),
-        active: true,
-        deploy: { provider: "cloudflare-pages", project: clean.site.project, region: "auto" },
-        ...(clean.ga4.measurement_id || clean.ga4.property_id
-          ? {
-              ga4: {
-                ...(clean.ga4.measurement_id ? { measurementId: clean.ga4.measurement_id } : {}),
-                ...(clean.ga4.property_id ? { propertyId: clean.ga4.property_id } : {}),
-              },
-            }
-          : {}),
-        ...(clean.google.site_verification ? { google: { site_verification: clean.google.site_verification } } : {}),
-      },
-    ],
+    sites: [primarySite],
   };
+  // Manual single-domain multi-language additions (same domain + same Pages project)
+  // survive re-running setup; they are deployed together with the primary root site.
+  const preserved = await preserveSubdirectorySites(root, primarySite);
+  if (preserved.length) {
+    sitesConfig.sites.push(...preserved);
+    report.warnings.push(
+      `已保留同域多语言子目录站点：${preserved.map((s) => `${s.id}（${s.base_path}）`).join("、")}；它们随主站点一起部署，需要各自的语言内容与 sites/<id>/ 模板`
+    );
+  }
   await fs.writeFile(
     path.join(root, "sites.config.yaml"),
-    "# 站点配置 — 由 client_setup.mjs 根据 client.config.yaml 生成\n" + stringifyYaml(sitesConfig),
+    "# 站点配置 — 由 client_setup.mjs 根据 client.config.yaml 生成\n"
+      + "# 单域名多语言：同 domain + 同 deploy.project 的其它语言站点写在这里（一个 base_path: /，其余如 /vi-vn/）\n"
+      + stringifyYaml(sitesConfig),
     "utf8",
   );
   report.files.push("sites.config.yaml");
@@ -724,6 +770,42 @@ export async function runClientSetup(options = {}) {
     return report;
   }
   report.files.push(`content/facts/${clean.site.id}.yaml`);
+
+  // ------------------------------------------------------------------
+  // 5) 配置了 site.languages：调用 Gemini 自动补语言（子站配置/文案/模板/事实库）
+  //    主站点不受影响：缺 Key 或生成失败只提醒，不阻塞初始化。
+  // ------------------------------------------------------------------
+  if (clean.site.languages.length) {
+    const wanted = clean.site.languages.map((item) => item.lang).join("、");
+    const gemini = await resolveGeminiConfig(process.env);
+    if (!gemini.ok) {
+      report.warnings.push(
+        `site.languages 配置了 ${wanted}，但没有设置 XINGHE_API_KEY（星核广场 Key）：本次跳过自动生成；`
+          + `在 GitHub Secrets 配好后运行 node scripts/add_language.mjs 即可补齐`,
+      );
+    } else {
+      report.steps.push(`为 ${wanted} 调用 Gemini 生成本地化语言包/子站/事实库`);
+      const addRun = runNode(root, "add_language.mjs", ["--json"], { allowFail: true });
+      let addReport = null;
+      try {
+        const parsed = JSON.parse((addRun.stdout || "").trim());
+        if (parsed && typeof parsed === "object" && Array.isArray(parsed.languages)) addReport = parsed;
+      } catch { /* keep null */ }
+      const failed = (addReport?.languages || []).filter((item) => !item.ok);
+      if (addRun.status !== 0 || !addReport?.ok) {
+        const detail = failed.length
+          ? failed.map((item) => `${item.lang || "?"}: ${(item.errors || []).join("；")}`).join(" | ")
+          : ((addRun.stderr || addRun.stdout || "").trim().slice(-300) || "没有输出");
+        report.warnings.push(
+          `自动加语言（${wanted}）没有完成，主站点不受影响：${detail}；之后运行 node scripts/add_language.mjs 重试即可`,
+        );
+      } else {
+        for (const item of addReport.languages) {
+          report.steps.push(`语言 ${item.lang} 已就绪：子站 ${item.site_id}（${item.base_path}）`);
+        }
+      }
+    }
+  }
 
   const setupState = {
     version: 1,

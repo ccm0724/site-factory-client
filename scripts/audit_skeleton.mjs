@@ -146,7 +146,9 @@ function listSites(root, dirName) {
   const dir = path.join(root, dirName);
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(dir, entry.name, "index.html")))
+    .filter((entry) => entry.isDirectory()
+      && !entry.name.startsWith(".")
+      && fs.existsSync(path.join(dir, entry.name, "index.html")))
     .map((entry) => entry.name)
     .sort();
 }

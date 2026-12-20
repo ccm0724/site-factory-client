@@ -31,6 +31,12 @@ def main():
     live = "--live" in sys.argv
     cfg = load_config()
     apply_site_domain_overrides(cfg)
+    sys.path.insert(0, str(BASE / "pipelines"))
+    from lib_sites import ConfigError, plan_groups
+    try:
+        plan_groups(cfg["sites"])
+    except ConfigError as exc:
+        raise SystemExit(f"monitor blocked: invalid site config: {exc}")
     if live:
         wanted = {s.strip() for s in os.environ.get("MONITOR_SITES", "").split(",") if s.strip()}
         if wanted:
@@ -78,13 +84,17 @@ def main():
 
 
 def check_site(site, routes, live):
+    sys.path.insert(0, str(BASE / "pipelines"))
+    from lib_sites import site_dist_dir, site_url
     sid = site["id"]
-    dist = BASE / "dist" / sid
+    dist = site_dist_dir(site, BASE)
+    group_root = site.get("group_root") or sid
+    group_dir = BASE / "dist" / group_root
     route_results = []
     for route in sorted(routes):
         expected = route == "/404.html"
         if live:
-            url = f"https://{site['domain']}{route}"
+            url = site_url(site, route)
             response = probe(url)
             status = response["status"]
             ok = (status == 404) if expected else (status == 200)
@@ -103,8 +113,8 @@ def check_site(site, routes, live):
         route_results.append({"route": route, "ok": ok, "status": status, "ms": ms, "error": error})
 
     assets = {
-        "sitemap.xml": check_sitemap(dist, site),
-        "robots.txt": check_text_asset(dist, "robots.txt"),
+        "sitemap.xml": check_sitemap(group_dir, site),
+        "robots.txt": check_text_asset(group_dir, "robots.txt"),
         "llms.txt": check_text_asset(dist, "llms.txt"),
         "404.html": (dist / "404.html").is_file(),
     }

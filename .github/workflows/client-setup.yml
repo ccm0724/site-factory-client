@@ -51,6 +51,9 @@ jobs:
         run: node scripts/client_infra.mjs
 
       - name: 生成站点、产品目录、术语与事实库
+        env:
+          XINGHE_API_KEY: ${{ secrets.XINGHE_API_KEY }}
+          XINGHE_MODEL: ${{ vars.XINGHE_MODEL }}
         run: node scripts/client_setup.mjs
 
       - name: 准备运行环境变量

@@ -30,7 +30,13 @@ def main():
     log = ["[06_publish] deploy state machine:"]
     sys.path.insert(0, str(BASE / "pipelines"))
     from lib_yaml import load_yaml
+    from lib_sites import ConfigError, plan_groups, site_base_path, site_url
     cfg = load_yaml(str(BASE / "sites.config.yaml"))
+    try:
+        plan_groups(cfg.get("sites") or [])
+    except ConfigError as exc:
+        raise SystemExit(f"publish blocked: invalid site config: {exc}")
+    sites_by_id = {site["id"]: site for site in cfg["sites"]}
     schedule = json.loads((STATE / "schedule.json").read_text(encoding="utf-8"))
     qa = json.loads((STATE / "qa_report.json").read_text(encoding="utf-8"))
     build = json.loads((STATE / "build_report.json").read_text(encoding="utf-8"))
@@ -55,12 +61,16 @@ def main():
                 raise SystemExit(f"publish blocked: {sid}{route} absent from build manifest")
             old = find_previous(previous, sid, item["topic_id"])
             deploy = _site_deploy(cfg, sid)
+            site_cfg = sites_by_id.get(sid) or {}
             record = {
                 "site": sid,
                 "topic_id": item["topic_id"],
                 "file": filename,
                 "slug": fm.get("slug", ""),
                 "route": route,
+                "public_url": site_url(site_cfg, route) if (route and site_cfg) else None,
+                "group_root": site_cfg.get("group_root") or sid,
+                "base_path": site_base_path(site_cfg) if site_cfg else "/",
                 "title": item.get("title_native", fm.get("title", "")),
                 "scheduled_at": item.get("run_at"),
                 "window": item.get("window"),

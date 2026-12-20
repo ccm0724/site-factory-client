@@ -24,23 +24,40 @@ def main():
         if item.get("route") and item.get("status") == "PUBLISHED":
             by_site.setdefault(item["site"], []).append(item)
 
-    for site_dir in sorted((BASE / "dist").iterdir()):
-        if not site_dir.is_dir() or site_dir.name.startswith("."):
+    cfg = load_config()
+    sys.path.insert(0, str(BASE / "pipelines"))
+    from lib_sites import ConfigError, plan_groups, site_url
+    try:
+        groups = plan_groups(cfg.get("sites") or [])
+    except ConfigError as exc:
+        raise SystemExit(f"IndexNow blocked: invalid site config: {exc}")
+    sites_by_id = {site["id"]: site for site in cfg["sites"]}
+
+    for group in groups:
+        gid = group["id"]
+        group_dir = BASE / "dist" / gid
+        if not group_dir.is_dir():
             continue
-        sid = site_dir.name
-        config = site_config(sid)
-        if not config:
-            continue
-        domain = config["domain"]
-        key_env = "INDEXNOW_KEY_" + sid.upper().replace("-", "_")
-        # Per-site key (multi-site mode) wins; single-site client repos use INDEXNOW_KEY.
+        domain = group["domain"]
+        key_env = "INDEXNOW_KEY_" + gid.upper().replace("-", "_")
+        # Per-group key (multi-site / multi-language mode) wins;
+        # single-site client repos use INDEXNOW_KEY.
         key = (os.environ.get(key_env) or os.environ.get("INDEXNOW_KEY") or "").strip()
-        items = by_site.get(sid, [])
-        urls = [f"https://{domain}{item['route']}" for item in items]
+        items = []
+        for site in group["sites"]:
+            for item in by_site.get(site["id"], []):
+                items.append((site, item))
+        urls = []
+        for site, item in items:
+            url = item.get("public_url") or site_url(site, item["route"])
+            if url not in urls:
+                urls.append(url)
+        member_ids = [site["id"] for site in group["sites"]]
 
         if not key:
             submission = {
-                "site": sid,
+                "site": gid,
+                "sites": member_ids,
                 "engine": "indexnow",
                 "key_configured": False,
                 "urls": urls,
@@ -48,17 +65,20 @@ def main():
             }
         elif not urls:
             submission = {
-                "site": sid,
+                "site": gid,
+                "sites": member_ids,
                 "engine": "indexnow",
                 "key_configured": True,
                 "urls": [],
                 "status": "SKIPPED_NO_NEW_URLS",
             }
         else:
-            key_file = site_dir / f"{key}.txt"
+            # IndexNow requires the key file at the host root, i.e. the group dir.
+            key_file = group_dir / f"{key}.txt"
             if not key_file.is_file() or key_file.read_text(encoding="utf-8").strip() != key:
                 submission = {
-                    "site": sid,
+                    "site": gid,
+                    "sites": member_ids,
                     "engine": "indexnow",
                     "key_configured": True,
                     "urls": urls,
@@ -67,7 +87,8 @@ def main():
                 }
             elif not live:
                 submission = {
-                    "site": sid,
+                    "site": gid,
+                    "sites": member_ids,
                     "engine": "indexnow",
                     "key_configured": True,
                     "urls": urls,
@@ -76,10 +97,11 @@ def main():
                     "status": "DRY-RUN",
                 }
             else:
-                submission = submit(sid, domain, key, urls)
+                submission = submit(gid, domain, key, urls)
+                submission["sites"] = member_ids
 
         report["submissions"].append(submission)
-        log.append(f"  {sid}: {len(urls)} URL(s) → {submission['status']}")
+        log.append(f"  {gid}: {len(urls)} URL(s) → {submission['status']}")
 
     (STATE / "indexnow_report.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -89,6 +111,12 @@ def main():
     blocking = [x for x in report["submissions"] if x["status"].startswith("BLOCKED_")]
     if live and blocking:
         raise SystemExit(1)
+
+
+def load_config():
+    sys.path.insert(0, str(BASE / "pipelines"))
+    from lib_yaml import load_yaml
+    return load_yaml(str(BASE / "sites.config.yaml"))
 
 
 def submit(sid, domain, key, urls):

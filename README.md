@@ -221,6 +221,8 @@ glossary: []
 7. **账号安全**：GitHub、Google、Cloudflare 建议都开两步验证；运营后台的管理密钥只自己保存，别发到群里；钉钉里的确认链接带 token，只自己点。怀疑后台密钥泄露：到仓库 Settings → Secrets 换一个新的 `OPS_ADMIN_KEY`，再重跑一次 `client setup`。
 8. **仓库保持私有**：不要把仓库改成公开，也不要把陌生人加为 Collaborator。知道站点名字或网址并不能改你的站——修改权限只来自你本人登录账号后的授权。
 
+- **同一个域名下再开其它语言（进阶，可选）**：这是「单域名 + 语言子目录」模式，现在可以全自动完成。做法：在 `client.config.yaml` 的 `site` 段加 `languages: [vi-VN]`（想指定子目录就写 `{ lang: vi-VN, base_path: /vi-vn/ }`），并在 GitHub Secrets 里加 `XINGHE_API_KEY`（星核广场 Key）；重新跑「客户站一键初始化」，AI 会自动把术语、产品文案、站点文案翻译并本地化成该语言（先过规则校验），登记子语言站点、生成子站模板与事实库。以后想再加语言，改一下 `languages` 重跑初始化，或直接在仓库里跑 `node scripts/add_language.mjs --lang th-TH`。想在上线前人工过目时，把 `site.language_review` 设为 `true`——先只生成语言包草案（`content/languages/<语言>.json`）供你确认，确认后改回 `false` 再跑一次即可。生成的语言包有缓存，重跑不会重复扣费。AI 生成失败不影响主站点。另外，每天 AI 写完的文章会先过一道**免费事实核对**（正文里的数字/认证必须能在你的资料里找到，编造会直接拦下），然后按风险送 AI 审校：新站点前几篇「门面」文章和每周第一篇会由另一家模型（Gemini）挑错并自动修复，审校发现问题修不好时会保留原稿并记录提醒你人工看一眼。想全量审就设 `site` 或环境变量 `REVIEW_MODE=full`，想关掉设 `off`（默认智能档）。
+
 ---
 
 ## 遇到问题先看这里

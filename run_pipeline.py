@@ -3,7 +3,7 @@
 """
 run_pipeline.py — 一键跑通全流程（模拟上线主入口）
 
-顺序：01 选题 → 02 初稿 → 03 质检 → 04 构建 → 05 SEO → 06 发布调度 → 07 收录(dry) → 08 拨测日报
+顺序：01 选题 → 02 初稿 → 03 质检 → 03b 分级审校（免费事实闸+按风险送审）→ 04 构建 → 05 SEO → 06 发布调度 → 07 收录(dry) → 08 拨测日报
 用法：python run_pipeline.py [--skip-monitor]
 """
 import os, sys, subprocess, datetime as dt
@@ -16,7 +16,7 @@ for stream_name in ("stdout", "stderr"):
     if stream is not None and hasattr(stream, "reconfigure") and (stream.encoding or "").lower() not in ("utf-8", "utf8"):
         stream.reconfigure(encoding="utf-8", errors="replace")
 
-STEPS = ["00_profile.py", "00_keyword_research.py", "01_topic.py", "02_draft.py", "03_qa.py", "04_build.py", "05_seo.py", "06_publish.py", "07_indexnow.py", "09_visibility_audit.py"]
+STEPS = ["00_profile.py", "00_keyword_research.py", "01_topic.py", "02_draft.py", "03_qa.py", "03b_review.py", "04_build.py", "05_seo.py", "06_publish.py", "07_indexnow.py", "09_visibility_audit.py"]
 
 def main():
     args = sys.argv[1:]

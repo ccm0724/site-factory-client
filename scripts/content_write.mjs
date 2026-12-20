@@ -25,6 +25,7 @@ import { fileURLToPath } from "node:url";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { parseArgs } from "./lib/site_factory_core.mjs";
 import { validateArticle } from "./lib/content_evidence.mjs";
+import { resolveGeminiConfig, geminiAsk, extractJson } from "./lib/gemini.mjs";
 import { buildFacts, loadFacts, factsPath } from "./content_facts.mjs";
 import { parseAlertTargets, sendToTarget } from "./notify.mjs";
 
@@ -377,6 +378,137 @@ async function notifyPublished({ site, title, keyword, url, evidenceCount, facts
   return { delivered };
 }
 
+// ---------------------------------------------------------------------------
+// 分级审校层（星核广场 Gemini）：免费事实闸（validateArticle）之后按风险送审。
+//   tiered（默认）：新站点前 N 篇门面文章 + 每站点每周第一篇抽审
+//   full：全量审；off：关闭。审校结论 fix → 自动修一轮 → 免费闸复核，不过则保留原稿并记录。
+//   密钥走 XINGHE_API_KEY / XINGHE_KEY_FILE（对齐 scripts/lib/gemini.mjs），缺 Key 只跳过不阻塞。
+// ---------------------------------------------------------------------------
+
+/** ISO 周编号（如 2026-W51），用于周抽审水位。 */
+export function isoWeekKey(date = new Date()) {
+  const t = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const start = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((t - start) / 86400000 + 1) / 7);
+  return `${t.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+/** 纯函数：决定本篇是否送审。publishedCount = 该站已发布文章数；weeklyDone = 本周该站是否已抽审过。 */
+export function resolveReviewSelection({ env = {}, publishedCount = 0, weeklyDone = false, weekKey = "" } = {}) {
+  const mode = String(env.REVIEW_MODE || "tiered").trim().toLowerCase();
+  if (mode === "off") return { selected: false, reasons: [], mode };
+  if (mode === "full") return { selected: true, reasons: ["REVIEW_MODE=full 全量审"], mode };
+  const parsed = Number.parseInt(env.REVIEW_KEY_ARTICLES, 10);
+  const keyArticles = Number.isFinite(parsed) && parsed > 0 ? parsed : 3;
+  const reasons = [];
+  if (publishedCount < keyArticles) reasons.push(`新站点门面文章（已发布 ${publishedCount} 篇）`);
+  if (!weeklyDone && weekKey) reasons.push(`本周抽审（${weekKey}）`);
+  return { selected: reasons.length > 0, reasons, mode };
+}
+
+function publishedCountOf(reviewState, site) {
+  return (Array.isArray(reviewState?.articles) ? reviewState.articles : [])
+    .filter((a) => a?.site === site && a?.status === "published").length;
+}
+
+async function readReviewState(reviewPath) {
+  try {
+    const doc = JSON.parse(await fs.readFile(reviewPath, "utf8"));
+    return {
+      version: 1,
+      articles: Array.isArray(doc?.articles) ? doc.articles : [],
+      weekly: doc?.weekly && typeof doc.weekly === "object" ? doc.weekly : null,
+    };
+  } catch {
+    return { version: 1, articles: [], weekly: null };
+  }
+}
+
+function stripFences(text) {
+  return String(text || "").trim().replace(/^```(?:markdown)?\s*/i, "").replace(/\s*```$/i, "").trim();
+}
+
+/** 对一篇通过免费闸的稿子执行分级审校；返回 reviewInfo 并可能原地修改 candidate.body / reviewState.weekly。 */
+async function maybeReviewArticle({
+  site, lang, candidate, facts, glossaryTerms, keyword, brand, titleBudget, minGlossary,
+  reviewState, env, log,
+}) {
+  const weekKey = isoWeekKey();
+  const selection = resolveReviewSelection({
+    env,
+    publishedCount: publishedCountOf(reviewState, site),
+    weeklyDone: reviewState?.weekly?.week === weekKey && (reviewState.weekly.sites || []).includes(site),
+    weekKey,
+  });
+  const info = { selected: selection.selected, reasons: selection.reasons, mode: selection.mode, weekKey };
+  if (!selection.selected) return info;
+
+  const config = await resolveGeminiConfig(env);
+  if (!config.ok) {
+    info.skipped = "XINGHE_API_KEY 未配置，审校跳过（不影响发布）";
+    if (log) log(`审校跳过：${info.skipped}`);
+    return info;
+  }
+  info.model = String(env.REVIEW_MODEL || "gem-3.5-flash").trim();
+  const reviewConfig = { ...config, model: info.model };
+  const langName = String(lang).startsWith("vi") ? "越南语" : "西班牙语";
+  const factText = (facts || []).map((f) => String(f?.text || "")).join("\n");
+  const system = `你是资深的 B2B 工业内容审校，精通${langName}与工业设备行业。审校文章时只关注：1) 术语误用或明显的直译腔；2) 不自然/别扭的表达；3) 与事实库矛盾的说法；4) 明显的语法错误。不要重写全文，不要吹毛求疵（个人风格偏好不算问题）。输出严格 JSON（不要解释）：{"verdict":"pass"或"fix","issues":[{"severity":"major"或"minor","type":"term|fact|unnatural|grammar","quote":"原文摘句","suggestion":"修改建议"}],"summary":"一句话总结"}。没有需要修改的就 verdict=pass。`;
+  const user = `【事实库】\n${factText || "（无）"}\n\n【文章（${langName}）】\n${candidate.body}`;
+  try {
+    if (log) log(`送审星核 Gemini（${info.model}）：${selection.reasons.join("；")}`);
+    const verdict = extractJson((await geminiAsk({ config: reviewConfig, messages: [{ role: "system", content: system }, { role: "user", content: user }], maxTokens: 4096 })).content);
+    info.verdict = verdict?.verdict === "fix" ? "fix" : "pass";
+    info.summary = String(verdict?.summary || "").slice(0, 200);
+    if (info.verdict !== "fix" || !Array.isArray(verdict.issues) || !verdict.issues.length) {
+      if (log) log(`审校通过${info.summary ? `：${info.summary}` : ""}`);
+      return info;
+    }
+    info.issues = verdict.issues.slice(0, 10).map((i) => ({ severity: i?.severity || "minor", type: i?.type || "", quote: String(i?.quote || "").slice(0, 120) }));
+    // 修复道：便宜的 DeepSeek 模型只修列出的问题，再用免费闸复核
+    const fixModel = String(env.REVIEW_FIX_MODEL || "deepseek-v4.1-flash").trim();
+    const fixConfig = { ...config, model: fixModel };
+    const issueLines = verdict.issues.map((i, n) => `${n + 1}. [${i?.severity || "minor"}/${i?.type || ""}] 原句：${i?.quote || ""} → 建议：${i?.suggestion || ""}`).join("\n");
+    const fixedRaw = await geminiAsk({
+      config: fixConfig,
+      messages: [
+        { role: "system", content: `你是${langName}的 B2B 工业内容编辑。只修复审校列出的问题，其余内容一字不动；数字与认证只能沿用原稿或事实库，不得新造；保持 markdown 结构与篇幅。只输出修复后的完整正文（markdown），不要解释、不要代码围栏。` },
+        { role: "user", content: `【事实库】\n${factText || "（无）"}\n\n【文章】\n${candidate.body}\n\n【问题清单】\n${issueLines}` },
+      ],
+      maxTokens: 8192,
+      temperature: 0.2,
+    });
+    const fixedBody = normalizeBody(stripFences(fixedRaw.content));
+    const recheck = validateArticle({
+      title: candidate.title, description: candidate.description, body: fixedBody,
+      facts, keyword, lang, brand, glossaryTerms, minGlossary, maxTitleLen: titleBudget,
+    });
+    if (recheck.ok) {
+      candidate.body = fixedBody;
+      info.fixed = true;
+      info.fix_model = fixModel;
+      if (log) log(`审校提出 ${verdict.issues.length} 个问题，自动修复并复核通过，已替换正文`);
+    } else {
+      info.fix_failed = recheck.issues.map((i) => i.code);
+      if (log) log(`自动修复未过免费闸（${info.fix_failed.join(", ")}），保留原稿供人工留意`);
+    }
+    return info;
+  } catch (error) {
+    info.error = String(error?.message || error).slice(0, 200);
+    if (log) log(`审校调用失败（保留原稿）：${info.error}`);
+    return info;
+  } finally {
+    // 周抽审水位：本周该站的抽审名额在本次成功执行审校后消耗掉
+    const isWeekly = selection.reasons.some((r) => r.startsWith("本周抽审"));
+    if (isWeekly && !info.error) {
+      const sites = new Set([...(reviewState?.weekly?.week === weekKey ? reviewState.weekly.sites || [] : []), site]);
+      reviewState.weekly = { week: weekKey, sites: [...sites] };
+    }
+  }
+}
+
 export async function writeArticle({
   root = DEFAULT_ROOT,
   site,
@@ -505,6 +637,17 @@ export async function writeArticle({
     };
   }
 
+  // 3.5) 分级审校层（星核广场 Gemini）：免费事实闸已通过；按风险决定是否加一道跨模型审校。
+  //      候选稿（不带 --publish）不送审——不进构建的稿子不花这笔钱。
+  const reviewPath = path.join(root, "state", "content_review.json");
+  const review = await readReviewState(reviewPath);
+  const reviewInfo = publish
+    ? await maybeReviewArticle({
+        site, lang, candidate, facts, glossaryTerms, keyword: t.keyword, brand, titleBudget, minGlossary,
+        reviewState: review, env: process.env, log: say,
+      })
+    : { selected: false, reasons: [], mode: String(process.env.REVIEW_MODE || "tiered").trim().toLowerCase(), skipped: "候选稿不送审（--publish 时才审校）" };
+
   // 4) Persist
   const date = todayIso();
   const frontmatter = buildFrontmatter({ site, topicId: t.id, lang, title: candidate.title, slug: t.slug, keyword: t.keyword, intent: t.intent, date, evidence: candidate.used_fact_ids, description: candidate.description });
@@ -525,15 +668,7 @@ export async function writeArticle({
     poolInfo = { updated: true, appended: !existsInPool };
   }
 
-  // 5) Review state
-  const reviewPath = path.join(root, "state", "content_review.json");
-  let review = { version: 1, articles: [] };
-  try {
-    review = JSON.parse(await fs.readFile(reviewPath, "utf8"));
-    if (!Array.isArray(review.articles)) review.articles = [];
-  } catch {
-    review = { version: 1, articles: [] };
-  }
+  // 5) Review state（review 已在 3.5 读出；weekly 抽审水位可能已被审校层更新）
   const record = {
     site,
     slug: t.slug,
@@ -550,6 +685,7 @@ export async function writeArticle({
     faq_questions: validation.stats.faq_questions,
     used_fact_ids: candidate.used_fact_ids,
     facts_total: facts.length,
+    review: reviewInfo,
     issues: [],
     generated_at: new Date().toISOString(),
     published_path: publish ? path.relative(root, targetPath) : null,
@@ -589,6 +725,7 @@ export async function writeArticle({
     stats: validation.stats,
     used_fact_ids: candidate.used_fact_ids,
     facts_total: facts.length,
+    review: reviewInfo,
     delivery,
   };
 }
