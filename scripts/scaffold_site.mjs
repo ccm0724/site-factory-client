@@ -5,7 +5,7 @@
  *   node scripts/scaffold_site.mjs --list-industries [--json]   # 列出行业骨架、适用行业、默认 layout
  *   node scripts/scaffold_site.mjs \
  *     --site acme-mx --name "Acme Industrial" --domain www.acme.example --lang es-MX \
- *     --industry industrial-equipment|logistics-manufacturing|auto --sector "<industry text>" \
+ *     --industry industrial-equipment|logistics-manufacturing|oem-odm-manufacturing|auto --sector "<industry text>" \
  *     --brand "ACME" \
  *     --product "bombas industriales" --market "plantas de agua en México" \
  *     --origin "Monterrey, México" --years 12 \

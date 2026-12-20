@@ -119,6 +119,22 @@ test("validateConfig: 格式不对时给出可照着改的提示", () => {
   assert.match(all, /缺 bullets/);
 });
 
+test("validateConfig: site.industry 支持内置骨架名（含 oem-odm-manufacturing），非法值列出可选项", () => {
+  const withIndustry = (industry) => {
+    const cfg = validConfig();
+    cfg.site.industry = industry;
+    return validateConfig(cfg, { root: "/tmp/client", images: ["hero.jpg"] });
+  };
+  for (const id of ["auto", "industrial-equipment", "logistics-manufacturing", "oem-odm-manufacturing"]) {
+    assert.deepEqual(withIndustry(id).errors, [], `${id} 应通过校验`);
+  }
+  const bad = withIndustry("space-elevator").errors.find((e) => e.includes("site.industry"));
+  assert.ok(bad, "非法行业应报错");
+  for (const id of ["auto", "industrial-equipment", "logistics-manufacturing", "oem-odm-manufacturing"]) {
+    assert.ok(bad.includes(id), `错误提示应列出可选值 ${id}`);
+  }
+});
+
 test("validateConfig: 自定义域名原样保留，图片有上传时不再报缺图", () => {
   const cfg = validConfig();
   cfg.site.domain = "https://www.ACME-industrial.com/";

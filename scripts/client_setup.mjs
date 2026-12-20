@@ -13,6 +13,7 @@
  *   - 每一步可重复执行（幂等）：改完配置再点一次即可重新生成。
  */
 import fs from "node:fs/promises";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -35,6 +36,24 @@ const LABELS = {
   es: { cta: "Solicitar cotización →", timezone: "America/Mexico_City" },
   vi: { cta: "Yêu cầu báo giá →", timezone: "Asia/Ho_Chi_Minh" },
 };
+
+/** 内置行业骨架 id 从 content/industry-skeletons/*.yaml 动态读取（新增骨架无需再改校验代码）。 */
+const FALLBACK_INDUSTRIES = ["industrial-equipment", "logistics-manufacturing"];
+export function listIndustryOptions(root = DEFAULT_ROOT) {
+  for (const base of [root, DEFAULT_ROOT]) {
+    if (!base) continue;
+    try {
+      const ids = readdirSync(path.join(base, "content", "industry-skeletons"))
+        .filter((name) => /\.ya?ml$/i.test(name))
+        .map((name) => name.replace(/\.ya?ml$/i, ""))
+        .sort();
+      if (ids.length) return ids;
+    } catch {
+      // try next candidate (e.g. tests pass a temp root without content/)
+    }
+  }
+  return FALLBACK_INDUSTRIES;
+}
 
 function parseCli(argv) {
   const args = { root: DEFAULT_ROOT, checkOnly: false, skipEnv: false, json: false, force: false };
@@ -153,8 +172,9 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
   if (!email) warnings.push("site.email 留空：网站联系区不会显示邮箱（建议填上）");
 
   const industry = text(site.industry) || "auto";
-  if (!["auto", "industrial-equipment", "logistics-manufacturing"].includes(industry)) {
-    add(`site.industry 只能填 auto / industrial-equipment / logistics-manufacturing，收到 "${industry}"`);
+  const industryOptions = listIndustryOptions(root);
+  if (!["auto", ...industryOptions].includes(industry)) {
+    add(`site.industry 只能填 auto / ${industryOptions.join(" / ")}，收到 "${industry}"`);
   }
   if (industry === "auto" && !text(site.sector) && !product && !market) {
     add("site.industry 是 auto 时，请填 site.sector（行业描述，例如 bombas y filtración industrial）帮助自动匹配行业骨架");
@@ -483,10 +503,10 @@ function runNode(root, script, args = [], { allowFail = false } = {}) {  const r
   return result;
 }
 
-function friendlyScaffoldError(message) {
+function friendlyScaffoldError(message, industryOptions = FALLBACK_INDUSTRIES) {
   const raw = String(message || "");
   if (raw.includes("无法根据描述自动判断行业")) {
-    return "行业自动匹配失败：请把 client.config.yaml 里的 site.sector 写得更具体（例如 bombas y filtración industrial / packaging machine），或把 site.industry 改成 industrial-equipment / logistics-manufacturing";
+    return `行业自动匹配失败：请把 client.config.yaml 里的 site.sector 写得更具体（例如 bombas y filtración industrial / packaging machine），或把 site.industry 改成具体骨架名（${industryOptions.join(" / ")}）`;
   }
   if (raw.includes("首屏主视觉")) return `主视觉图片不合格：${raw}`;
   return `建站失败：${raw}`;
@@ -754,7 +774,7 @@ export async function runClientSetup(options = {}) {
       if (parsed?.error) message = parsed.error;
     } catch { /* keep raw */ }
     report.ok = false;
-    report.errors.push(friendlyScaffoldError(message));
+    report.errors.push(friendlyScaffoldError(message, listIndustryOptions(root)));
     return report;
   }
   report.files.push(`sites/${clean.site.id}/index.html`, "content/site-facts.yaml");
