@@ -132,238 +132,643 @@ async function adminPage(env) {
   <meta name="robots" content="noindex,nofollow">
   <title>Site Factory Ops</title>
   <style>
-    body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#f5f7fa;color:#182839}
-    main{max-width:1100px;margin:0 auto;padding:32px 24px 48px}
-    h1{font-size:26px;margin:0 0 20px}
-    header{display:flex;gap:10px;margin-bottom:20px}
-    input{min-height:38px;padding:0 10px;border:1px solid #c9d5df;border-radius:8px;flex:1}
-    button{border:0;background:#127bbf;color:#fff;border-radius:8px;padding:0 18px;cursor:pointer}
-    table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #d8e2ea;border-radius:8px;overflow:hidden}
-    th,td{padding:12px;border-bottom:1px solid #e5edf2;text-align:left;vertical-align:top}
-    th{font-size:13px;color:#5d7386}
-    td{font-size:14px;line-height:1.5}
-    .status{font-size:14px;color:#465f72;margin:0 0 16px}
-    .tabs{display:flex;gap:10px;margin-bottom:20px}
-    .tab{padding:8px 16px;border-radius:8px;background:#e6eef5;color:#456;text-decoration:none;font-weight:700;font-size:14px}
-    .tab.active{background:#127bbf;color:#fff}
-    .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:22px}
-    .card{background:#fff;border:1px solid #d8e2ea;border-radius:10px;padding:16px}
-    .card span{display:block;font-size:13px;color:#5d7386;margin-bottom:8px}
-    .card b{font-size:22px;line-height:1.1}
-    .card small{color:#5d7386}
-    .pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#e6eef5;color:#456;font-size:12px}
-    .good{background:#d9f2e5;color:#197149}
-    .warn{background:#fff1d4;color:#8b6300}
-    .bad{background:#f7dede;color:#a02828}
-    .panel{margin-bottom:22px}
-    .panel h2{font-size:19px;margin:0 0 10px}
-    .sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
-    .source{background:#fff;border:1px solid #d8e2ea;border-radius:8px;padding:14px}
-    .source b{display:block;margin-bottom:6px}
-    .source small{display:block;color:#5d7386;margin-top:6px}
-    section{display:none}
-    section.active{display:block}
+    :root{
+      --bg:#f3f6fa; --surface:#ffffff; --surface2:#f7fafc; --line:#dde6ee;
+      --ink:#172332; --ink2:#4a6076; --ink3:#7b8fa1;
+      --brand:#0e63b4; --brand2:#1594c7;
+      --good-bg:#e5f6ee; --good:#0d7a4f; --warn-bg:#fff3d6; --warn:#8a6400;
+      --bad-bg:#fde8e6; --bad:#b42318; --shadow:0 8px 26px rgba(16,33,51,.07);
+      --side-bg:#0c1c2c; --side-ink:#c9dcea; --radius:13px;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:#0d1620; --surface:#152232; --surface2:#1a2938; --line:#28394b;
+        --ink:#e6eef6; --ink2:#a9bdd0; --ink3:#718899;
+        --good-bg:#10331f; --good:#5ed9a2; --warn-bg:#33290e; --warn:#f0c05a;
+        --bad-bg:#3a1712; --bad:#ff9a8e; --shadow:0 8px 26px rgba(0,0,0,.35);
+        --side-bg:#0a1420; --side-ink:#b6c9da;
+      }
+    }
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+    button,input,select{font:inherit;color:inherit}
+    button{cursor:pointer}
+    .shell{display:grid;grid-template-columns:225px minmax(0,1fr);min-height:100vh}
+    .side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:20px 14px;background:var(--side-bg);color:var(--side-ink)}
+    .brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px;border-bottom:1px solid rgba(255,255,255,.09)}
+    .brand-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;font-weight:800;color:#06263b;background:linear-gradient(135deg,#7ee0ff,#28b4d8)}
+    .brand strong{display:block;font-size:15px;color:#fff}
+    .brand small{display:block;margin-top:2px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#8fb2c9}
+    .nav{display:flex;flex:1;flex-direction:column;gap:4px;margin-top:16px;overflow-y:auto}
+    .nav-label{padding:12px 10px 5px;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#6e93ab}
+    .nav button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:40px;padding:9px 12px;border:0;border-radius:10px;background:transparent;color:var(--side-ink);font-size:13.5px;text-align:left;transition:background .15s,color .15s}
+    .nav button:hover{background:rgba(255,255,255,.08);color:#fff}
+    .nav button.active{background:#eaf8ff;color:#0b2437;font-weight:700;box-shadow:0 4px 14px rgba(5,23,38,.2)}
+    .nav button .badge{min-width:20px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.16);font-size:11px;font-weight:700;text-align:center}
+    .nav button.active .badge{background:#0e63b4;color:#fff}
+    .side-foot{padding-top:12px;border-top:1px solid rgba(255,255,255,.09);font-size:12px}
+    .side-foot div{display:flex;justify-content:space-between;padding:4px 8px}
+    .side-foot span{color:#8fb2c9}
+    .side-foot b{color:#fff;font-weight:650}
+    .content{min-width:0;padding:24px 30px 52px}
+    .topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:-24px -30px 18px;padding:18px 30px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+    .eyebrow{margin:0 0 2px;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+    h1{margin:0;font-size:23px;letter-spacing:-.02em}
+    .top-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+    select{min-height:36px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+    .switch{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:12.5px;color:var(--ink2);cursor:pointer;user-select:none}
+    .switch input{accent-color:var(--brand)}
+    .keybox{position:relative}
+    .keybox summary{list-style:none;display:inline-flex;align-items:center;min-height:36px;padding:7px 13px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:12.5px;font-weight:650;color:var(--ink2)}
+    .keybox summary::-webkit-details-marker{display:none}
+    .keybox[open] summary{border-color:var(--brand);color:var(--brand)}
+    .keybox-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:20;display:grid;gap:8px;width:min(320px,84vw);padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}
+    .keybox-pop p{margin:0;font-size:12px;color:var(--ink3);line-height:1.6}
+    .keybox-pop .row{display:flex;gap:8px}
+    input[type=password],input[type=search]{min-height:37px;padding:7px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);flex:1}
+    .btn{border:0;border-radius:9px;padding:8px 15px;background:linear-gradient(135deg,#0d5da8,#1594c7);color:#fff;font-size:13px;font-weight:700}
+    .btn.ghost{border:1px solid var(--line);background:var(--surface);color:var(--ink2);font-weight:650}
+    .btn:disabled{opacity:.6;cursor:wait}
+    .status{display:none;margin-bottom:14px;padding:10px 14px;border-radius:10px;background:var(--good-bg);color:var(--good);font-size:13px}
+    .status.show{display:block}
+    .status.error{background:var(--bad-bg);color:var(--bad)}
+    .view{display:none}
+    .view.active{display:block;animation:rise .2s ease-out}
+    @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:13px;margin-bottom:16px}
+    .kpi{padding:16px 17px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}
+    .kpi span{display:block;font-size:12px;font-weight:650;color:var(--ink3)}
+    .kpi b{display:block;margin-top:9px;font-size:25px;line-height:1.05;letter-spacing:-.03em}
+    .kpi small{display:flex;align-items:center;gap:5px;margin-top:7px;font-size:11.5px;color:var(--ink3)}
+    .kpi .up{color:var(--good);font-weight:700}
+    .kpi .down{color:var(--bad);font-weight:700}
+    .panel{margin-bottom:16px;padding:19px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow)}
+    .panel h2{margin:0 0 13px;font-size:16.5px;letter-spacing:-.02em}
+    .panel h2 small{margin-left:8px;font-size:12px;font-weight:500;color:var(--ink3)}
+    .pill{display:inline-block;padding:2px 9px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);color:var(--ink2);font-size:11.5px;font-weight:650}
+    .pill.good{background:var(--good-bg);border-color:transparent;color:var(--good)}
+    .pill.warn{background:var(--warn-bg);border-color:transparent;color:var(--warn)}
+    .pill.bad{background:var(--bad-bg);border-color:transparent;color:var(--bad)}
+    .site-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+    .site-card{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+    .site-head{display:flex;align-items:center;gap:11px;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface2)}
+    .score-badge{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;color:#fff;font-weight:800;font-size:17px;background:var(--good)}
+    .score-badge.warn{background:#c27803}
+    .score-badge.bad{background:var(--bad)}
+    .site-name{flex:1;min-width:0}
+    .site-name b{display:block;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .site-name small{color:var(--ink3);font-size:11.5px}
+    .site-body{display:grid;gap:0;padding:6px 16px 10px}
+    .metric-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px}
+    .metric-row:last-child{border-bottom:0}
+    .metric-row span{color:var(--ink3);flex:0 0 auto}
+    .metric-row b{font-weight:600;text-align:right;color:var(--ink)}
+    .site-card details{border-top:1px solid var(--line);background:var(--surface2)}
+    .site-card summary{padding:9px 16px;font-size:12.5px;font-weight:650;color:var(--brand);cursor:pointer;list-style:none}
+    .site-card summary::-webkit-details-marker{display:none}
+    .site-card summary::before{content:'▸ ';font-size:11px}
+    .site-card details[open] summary::before{content:'▾ '}
+    .mini-queries{max-height:210px;overflow:auto;margin:0;padding:4px 16px 12px;list-style:none;font-size:12.5px}
+    .mini-queries li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}
+    .mini-queries li:last-child{border-bottom:0}
+    .mini-queries span{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .mini-queries b{flex:0 0 auto;color:var(--ink3);font-weight:600}
+    .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:13px}
+    .toolbar input[type=search]{max-width:240px}
+    .toolbar .sort{display:flex;align-items:center;gap:6px;margin-left:auto}
+    .sort-btn{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:6px 11px;font-size:12px;font-weight:650;color:var(--ink2)}
+    .sort-btn.active{border-color:var(--brand);color:var(--brand);background:var(--brand-bg,#eaf3fb)}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th{padding:9px 10px;border-bottom:2px solid var(--line);color:var(--ink3);font-size:11px;text-align:left;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+    td{padding:10px;border-bottom:1px solid var(--line);color:var(--ink2);vertical-align:top;line-height:1.55}
+    tr:last-child td{border-bottom:0}
+    .table-wrap{overflow-x:auto}
+    .trend-wrap{padding:6px 2px 2px}
+    .trend-svg{width:100%;height:190px;display:block}
+    .trend-meta{display:flex;justify-content:space-between;margin-top:8px;font-size:12px;color:var(--ink3)}
+    .todo-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;padding:13px 16px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:11px;background:var(--warn-bg);color:var(--warn);font-size:13.5px;font-weight:600}
+    .todo-banner.bad{border-left-color:var(--bad);background:var(--bad-bg);color:var(--bad)}
+    .todo-banner.ok{border-left-color:var(--good);background:var(--good-bg);color:var(--good)}
+    .lead-card{display:grid;gap:9px;padding:15px 17px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);margin-bottom:12px}
+    .lead-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;color:#fff;font-weight:800;background:linear-gradient(135deg,#0d5da8,#1594c7);flex:0 0 auto}
+    .lead-who b{display:block;font-size:14px}
+    .lead-who small{color:var(--ink3);font-size:12px}
+    .lead-actions{margin-left:auto;display:flex;gap:7px}
+    .lead-msg{margin:0;padding:11px 13px;border-radius:10px;background:var(--surface2);color:var(--ink2);font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+    .ob-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:13px}
+    .ob-card{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:15px 17px;box-shadow:var(--shadow)}
+    .ob-card.alert{border-color:transparent;background:var(--warn-bg)}
+    .ob-card.blocked{border-color:transparent;background:var(--bad-bg)}
+    .ob-card h3{margin:0 0 8px;font-size:14.5px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .ob-card p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.65}
+    .src-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+    .src-card{border:1px solid var(--line);border-radius:11px;background:var(--surface);padding:14px}
+    .src-card b{display:block;margin-bottom:7px;font-size:13.5px}
+    .src-card small{display:block;margin-top:7px;color:var(--ink3);font-size:12px}
+    .empty{padding:30px;border:1px dashed var(--line);border-radius:12px;color:var(--ink3);text-align:center;font-size:13px}
+    @media (max-width:880px){
+      .shell{display:block}
+      .side{position:static;height:auto;padding:13px}
+      .nav{flex-direction:row;flex-wrap:wrap;gap:6px;margin-top:11px}
+      .nav-label,.side-foot{display:none}
+      .nav button{width:auto;flex:0 0 auto;min-height:36px;padding:7px 11px}
+      .nav button .badge{display:none}
+      .content{padding:16px 14px 40px}
+      .topbar{margin:-16px -14px 14px;padding:13px 14px 11px}
+      .site-grid,.ob-grid{grid-template-columns:1fr}
+    }
   </style>
 </head>
 <body>
-<main>
-  <h1>Site Factory 后台</h1>
-  <nav class="tabs" aria-label="后台模块">
-    <a class="tab active" href="#metrics" data-view="metrics">数据看板</a>
-    <a class="tab" href="#leads" data-view="leads">询盘收件箱</a>
-  </nav>
-
-  <section id="metrics" class="active">
-    <div class="cards" id="metric-cards"></div>
-    <div class="panel">
-      <h2>站点数据</h2>
-      <table><thead><tr><th>站点</th><th>SEO / GEO 分数</th><th>线上状态</th><th>Google 排名</th><th>收录量</th><th>访问量</th><th>GEO 文件</th><th>IndexNow</th></tr></thead><tbody id="metrics-rows"></tbody></table>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <span class="brand-mark">SF</span>
+      <span><strong>Site Factory</strong><small>Ops Console</small></span>
     </div>
-    <div class="panel">
-      <h2>Google 数据明细</h2>
-      <table><thead><tr><th>站点</th><th>GSC 点击 / 展现 / CTR / 均排</th><th>GA4 访问 / 用户 / 浏览</th><th>数据源</th></tr></thead><tbody id="google-rows"></tbody></table>
+    <nav class="nav" id="nav" aria-label="后台模块">
+      <div class="nav-label">数据</div>
+      <button data-view="overview">运营总览</button>
+      <button data-view="sites">站点表现</button>
+      <button data-view="queries">搜索词</button>
+      <button data-view="trend">趋势</button>
+      <div class="nav-label">流程</div>
+      <button data-view="onboarding">上线流程</button>
+      <button data-view="sources">数据源</button>
+      <div class="nav-label">业务</div>
+      <button data-view="leads">询盘收件箱 <span class="badge" id="leads-badge">0</span></button>
+    </nav>
+    <div class="side-foot">
+      <div><span>数据日期</span><b id="foot-date">--</b></div>
+      <div><span>密钥</span><b id="foot-key">未配置</b></div>
     </div>
-    <div class="panel">
-      <h2>上线流程 / 待确认事项</h2>
-      <table><thead><tr><th>站点</th><th>状态</th><th>阶段</th><th>说明</th></tr></thead><tbody id="onboarding-rows"></tbody></table>
-    </div>
-    <div class="panel">
-      <h2>Google 热门搜索词</h2>
-      <table><thead><tr><th>站点</th><th>搜索词</th><th>平均排名</th><th>展示</th><th>点击</th></tr></thead><tbody id="query-rows"></tbody></table>
-    </div>
-    <div class="panel">
-      <h2>GEO 文件变化</h2>
-      <table><thead><tr><th>日期</th><th>站点</th><th>文件</th><th>状态</th></tr></thead><tbody id="geo-rows"></tbody></table>
-    </div>
-    <div class="panel">
-      <h2>历史趋势</h2>
-      <table><thead><tr><th>日期</th><th>SEO / GEO 均分</th><th>线上站点</th><th>GEO 变化</th></tr></thead><tbody id="history-rows"></tbody></table>
-    </div>
-    <div class="panel">
-      <h2>数据源状态</h2>
-      <div class="sources" id="source-cards"></div>
-    </div>
-  </section>
-
-  <section id="leads">
-  <header>
-    <input id="adminKey" type="password" placeholder="管理员密钥">
-    <button id="load">加载数据</button>
-  </header>
-  <p id="status" class="status">${enabled ? "输入管理员密钥后加载数据。" : "未配置 OPS_ADMIN_KEY。"}</p>
-  <table><thead><tr><th>时间</th><th>站点</th><th>姓名</th><th>邮箱</th><th>留言</th></tr></thead><tbody id="rows"></tbody></table>
-  </section>
-</main>
+  </aside>
+  <div class="content">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Managed operations</p>
+        <h1 id="view-title">运营总览</h1>
+      </div>
+      <div class="top-actions">
+        <select id="site-filter" aria-label="站点筛选"><option value="">全部站点</option></select>
+        <label class="switch"><input type="checkbox" id="auto-refresh" checked><span>自动刷新</span></label>
+        <details class="keybox" id="keybox">
+          <summary>密钥</summary>
+          <div class="keybox-pop">
+            <p>密钥只保存在当前浏览器，通过 X-Admin-Key 请求头发送，不写入 URL 或日志。</p>
+            <div class="row">
+              <input id="adminKey" type="password" placeholder="管理员密钥" autocomplete="off">
+              <button class="btn" id="load">加载</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </header>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <main>
+      <section class="view" id="view-overview">
+        <div class="kpi-grid" id="overview-kpis"></div>
+        <div id="overview-todo"></div>
+        <div class="panel"><h2>站点速览 <small>点击站点名看完整表现</small></h2><div class="site-grid" id="overview-sites"></div></div>
+      </section>
+      <section class="view" id="view-sites">
+        <div class="panel"><h2>站点表现明细</h2><div class="site-grid" id="sites-cards"></div></div>
+      </section>
+      <section class="view" id="view-queries">
+        <div class="panel">
+          <h2>Google 热门搜索词</h2>
+          <div class="toolbar">
+            <input type="search" id="query-search" placeholder="搜索关键词…">
+            <div class="sort">
+              <span style="font-size:12px;color:var(--ink3)">排序</span>
+              <button class="sort-btn" data-sort="impressions">展示</button>
+              <button class="sort-btn" data-sort="clicks">点击</button>
+              <button class="sort-btn" data-sort="position">排名</button>
+            </div>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>站点</th><th>搜索词</th><th>平均排名</th><th>展示</th><th>点击</th></tr></thead><tbody id="query-rows"></tbody></table></div>
+        </div>
+      </section>
+      <section class="view" id="view-trend">
+        <div class="panel">
+          <h2>SEO / GEO 均分趋势</h2>
+          <div class="toolbar">
+            <select id="trend-range" aria-label="时间范围">
+              <option value="7">最近 7 天</option>
+              <option value="14" selected>最近 14 天</option>
+              <option value="30">最近 30 天</option>
+            </select>
+          </div>
+          <div class="trend-wrap" id="trend-chart"></div>
+          <div class="trend-meta" id="trend-meta"></div>
+        </div>
+        <div class="panel">
+          <h2>历史明细</h2>
+          <div class="table-wrap"><table><thead><tr><th>日期</th><th>SEO / GEO 均分</th><th>线上站点</th><th>GEO 变化</th></tr></thead><tbody id="history-rows"></tbody></table></div>
+        </div>
+      </section>
+      <section class="view" id="view-onboarding">
+        <div id="onboarding-alerts"></div>
+        <div class="panel"><h2>各站点上线状态</h2><div class="ob-grid" id="onboarding-cards"></div></div>
+      </section>
+      <section class="view" id="view-sources">
+        <div class="panel"><h2>数据源接入状态</h2><div class="src-grid" id="source-cards"></div></div>
+      </section>
+      <section class="view" id="view-leads">
+        <div class="toolbar">
+          <input type="search" id="lead-search" placeholder="搜索姓名 / 邮箱 / 留言…">
+          <span style="font-size:12.5px;color:var(--ink3)" id="leads-count-label"></span>
+        </div>
+        <div id="leads-cards"></div>
+      </section>
+    </main>
+  </div>
+</div>
 <script>
-const escapeHtml = value => String(value ?? '').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
-const pill = (text, type) => '<span class="pill ' + (type || '') + '">' + escapeHtml(text) + '</span>';
-const waiting = () => pill('待接入', 'warn');
-const number = value => value === null || value === undefined ? '--' : String(value);
-const rounded = value => value === null || value === undefined ? null : Math.round(Number(value) * 10) / 10;
-const rankingCell = site => rounded(site.google?.average_position) !== null
-  ? rounded(site.google.average_position)
-  : waiting();
-const indexingCell = site => site.indexing?.indexed_urls !== null && site.indexing?.indexed_urls !== undefined
-  ? number(site.indexing.indexed_urls) + ' / ' + number(site.indexing.submitted_urls)
-  : waiting();
-const trafficCell = site => {
-  if (site.traffic?.status === 'CONNECTED') return number(site.traffic.sessions) + ' 访问 / ' + number(site.traffic.users) + ' 用户';
-  if (site.traffic?.status === 'SEARCH_CONSOLE_CLICKS') return number(site.traffic.google_clicks) + ' Google 点击';
-  return waiting();
-};
+'use strict';
+var escapeHtml = function (value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var pill = function (text, type) { return '<span class="pill ' + (type || '') + '">' + escapeHtml(text) + '</span>'; };
+var waiting = function () { return pill('待接入', 'warn'); };
+var number = function (value) { return value === null || value === undefined || value === '' ? '--' : String(value); };
+var rounded = function (value) { return value === null || value === undefined ? null : Math.round(Number(value) * 10) / 10; };
+var pct = function (value) { return (value === null || value === undefined) ? '--' : (Math.round(Number(value) * 1000) / 10) + '%'; };
 
-function renderGoogleRows(sites) {
-  const rows = (sites || []).map(site => {
-    const g = site.google || {};
-    const t = site.traffic || {};
-    const ctr = g.ctr === null || g.ctr === undefined ? '--' : (Math.round(Number(g.ctr) * 1000) / 10) + '%';
-    const gsc = g.status === 'CONNECTED'
-      ? number(g.clicks) + ' 点击 / ' + number(g.impressions) + ' 展现 / ' + ctr + ' / 均排 ' + number(rounded(g.average_position))
-      : (g.status || 'NOT_CONNECTED');
-    const ga4 = t.status === 'CONNECTED'
-      ? number(t.sessions) + ' 访问 / ' + number(t.users) + ' 用户 / ' + number(t.pageviews) + ' 浏览'
-      : (t.status || 'NOT_CONFIGURED');
-    const src = [t.source, g.property ? 'GSC: ' + g.property : ''].filter(Boolean).join(' · ');
-    return '<tr><td>' + escapeHtml(site.site) + '</td><td>' + escapeHtml(gsc) + '</td><td>' + escapeHtml(ga4) + '</td><td>' + escapeHtml(src) + '</td></tr>';
-  });
-  return rows.length ? rows.join('') : '<tr><td colspan="4">等待 Google 数据推送</td></tr>';
+var state = { metrics: null, leads: null, leadsError: '', siteFilter: '', querySort: { key: 'impressions', dir: -1 }, querySearch: '', leadSearch: '', view: 'overview' };
+var VIEWS = { overview: '运营总览', sites: '站点表现', queries: '搜索词', trend: '趋势', onboarding: '上线流程', sources: '数据源', leads: '询盘收件箱' };
+var LEGACY_VIEWS = { metrics: 'overview' };
+
+function $(id) { return document.getElementById(id); }
+function setStatus(message, isError) {
+  var node = $('status');
+  if (!message) { node.className = 'status'; node.textContent = ''; return; }
+  node.className = 'status show' + (isError ? ' error' : '');
+  node.textContent = message;
+}
+function currentView() {
+  var raw = (location.hash || '').replace('#', '');
+  return VIEWS[raw] ? raw : (LEGACY_VIEWS[raw] || 'overview');
+}
+function setActiveView(view) {
+  if (!VIEWS[view]) view = 'overview';
+  state.view = view;
+  var sections = document.querySelectorAll('.view');
+  for (var i = 0; i < sections.length; i++) sections[i].classList.toggle('active', sections[i].id === 'view-' + view);
+  var buttons = document.querySelectorAll('#nav button');
+  for (var j = 0; j < buttons.length; j++) buttons[j].classList.toggle('active', buttons[j].dataset.view === view);
+  $('view-title').textContent = VIEWS[view];
+  if (location.hash !== '#' + view) history.replaceState(null, '', '#' + view);
+}
+function siteList() {
+  var sites = (state.metrics && state.metrics.latest && state.metrics.latest.sites) || [];
+  return sites;
+}
+function filteredSites() {
+  return siteList().filter(function (site) { return !state.siteFilter || site.site === state.siteFilter; });
+}
+function fillSiteFilter() {
+  var select = $('site-filter');
+  var current = state.siteFilter;
+  var options = '<option value="">全部站点</option>';
+  siteList().forEach(function (site) { options += '<option value="' + escapeHtml(site.site) + '">' + escapeHtml(site.site) + '</option>'; });
+  select.innerHTML = options;
+  select.value = current;
 }
 
-function renderOnboardingRows(onboarding) {
-  const data = onboarding || {};
-  const rows = [];
-  for (const site of data.sites || []) {
-    const next = site.next ? site.next.id + ' · ' + site.next.status : '全部完成';
-    const detail = site.next && site.next.detail ? site.next.detail : (site.live_url || site.domain || '');
-    rows.push('<tr><td>' + escapeHtml(site.site) + '</td><td>' + pill(site.ready ? '已就绪' : '进行中', site.ready ? 'good' : 'warn') + '</td><td>' + escapeHtml(next) + '</td><td>' + escapeHtml(detail) + '</td></tr>');
+function kpiCard(label, value, note, trend) {
+  var trendHtml = '';
+  if (trend) {
+    var cls = trend > 0 ? 'up' : (trend < 0 ? 'down' : '');
+    var arrow = trend > 0 ? '▲' : (trend < 0 ? '▼' : '—');
+    trendHtml = '<span class="' + cls + '">' + arrow + ' ' + Math.abs(trend) + '</span>';
   }
-  for (const item of data.pending_confirmations || []) {
-    rows.push('<tr><td>' + escapeHtml(item.site) + '</td><td>' + pill('待确认', 'warn') + '</td><td>' + escapeHtml(item.stage) + '</td><td>' + escapeHtml((item.detail || '') + (item.confirm_id ? ' · 确认项: ' + item.confirm_id : '')) + '</td></tr>');
-  }
-  for (const item of data.blocked || []) {
-    rows.push('<tr><td>' + escapeHtml(item.site) + '</td><td>' + pill('阻塞', 'bad') + '</td><td>' + escapeHtml(item.stage) + '</td><td>' + escapeHtml(item.detail || '') + '</td></tr>');
-  }
-  return rows.length ? rows.join('') : '<tr><td colspan="4">暂无上线流程记录</td></tr>';
+  return '<article class="kpi"><span>' + escapeHtml(label) + '</span><b>' + escapeHtml(value) + '</b><small>' + trendHtml + (note ? escapeHtml(note) : '') + '</small></article>';
+}
+function scoreBadgeClass(score) {
+  var n = Number(score);
+  if (isNaN(n)) return 'warn';
+  return n >= 90 ? '' : (n >= 75 ? 'warn' : 'bad');
+}
+function googleSummary(site) {
+  var g = site.google || {};
+  if (g.status !== 'CONNECTED') return pill(g.status || '未接入', 'warn');
+  return number(g.clicks) + ' 点击 / ' + number(g.impressions) + ' 展现 / ' + pct(g.ctr) + ' / 均排 ' + number(rounded(g.average_position));
+}
+function trafficSummary(site) {
+  var t = site.traffic || {};
+  if (t.status === 'CONNECTED') return number(t.sessions) + ' 访问 / ' + number(t.users) + ' 用户 / ' + number(t.pageviews) + ' 浏览';
+  if (t.status === 'SEARCH_CONSOLE_CLICKS') return number(t.google_clicks) + ' Google 点击';
+  return pill(t.status || '未配置', 'warn');
+}
+function indexingSummary(site) {
+  var idx = site.indexing;
+  if (!idx || (idx.indexed_urls === null || idx.indexed_urls === undefined)) return waiting();
+  return number(idx.indexed_urls) + ' / ' + number(idx.submitted_urls) + ' 已提交';
+}
+function geoSummary(site) {
+  var geo = site.geo || {};
+  var changed = (geo.changed_files || []).length;
+  if (changed) return pill(changed + ' 个文件变化', 'warn');
+  if (geo.status === 'baseline') return pill('基线', 'good');
+  return pill('无变化', 'good');
+}
+function siteCard(site, compact) {
+  var online = site.monitor && site.monitor.ok === true;
+  var topQueries = ((site.google || {}).top_queries || []).slice(0, 6);
+  var queriesHtml = topQueries.length
+    ? '<details><summary>该站热门搜索词（' + topQueries.length + '）</summary><ul class="mini-queries">' + topQueries.map(function (item) {
+        return '<li><span>' + escapeHtml(item.query) + '</span><b>排 ' + number(rounded(item.position)) + ' · 展 ' + number(item.impressions) + ' · 点 ' + number(item.clicks) + '</b></li>';
+      }).join('') + '</ul></details>'
+    : '';
+  var body = [
+    ['Google 数据', googleSummary(site)],
+    ['收录量', indexingSummary(site)],
+    ['访问量', trafficSummary(site)],
+    ['GEO 文件', geoSummary(site)],
+    ['IndexNow', escapeHtml((site.indexnow || {}).status || '--')]
+  ];
+  return '<article class="site-card">' +
+    '<div class="site-head">' +
+      '<span class="score-badge ' + scoreBadgeClass(site.seo_score) + '">' + escapeHtml(site.seo_score ?? '--') + '</span>' +
+      '<span class="site-name"><b>' + escapeHtml(site.site) + '</b><small>' + escapeHtml('评分 ' + number(site.seo_score) + ' / ' + number(site.seo_grade) + ' · ' + (online ? 'HTTP 拨测正常' : '拨测异常')) + '</small></span>' +
+      pill(online ? '在线' : '异常', online ? 'good' : 'bad') +
+    '</div>' +
+    '<div class="site-body">' + body.map(function (row) {
+      return '<div class="metric-row"><span>' + row[0] + '</span><b>' + row[1] + '</b></div>';
+    }).join('') + '</div>' +
+    (compact ? '' : queriesHtml) +
+    '</article>';
 }
 
-function renderMetrics(data) {
-  const latest = data.latest;
-  const history = data.history || [];
+function renderOverview() {
+  var latest = state.metrics && state.metrics.latest;
+  var history = (state.metrics && state.metrics.history) || [];
   if (!latest) {
-    document.getElementById('metric-cards').innerHTML = '<article class="card"><span>状态</span><b>暂无快照</b></article>';
-    document.getElementById('metrics-rows').innerHTML = '<tr><td colspan="8">等待每日任务推送数据</td></tr>';
-    document.getElementById('google-rows').innerHTML = '<tr><td colspan="4">等待 Google 数据推送</td></tr>';
-    document.getElementById('onboarding-rows').innerHTML = '<tr><td colspan="4">暂无上线流程记录</td></tr>';
-    document.getElementById('geo-rows').innerHTML = '<tr><td colspan="4">暂无 GEO 文件记录</td></tr>';
-    document.getElementById('history-rows').innerHTML = '<tr><td colspan="4">暂无历史趋势</td></tr>';
-    document.getElementById('source-cards').innerHTML = '';
+    $('overview-kpis').innerHTML = kpiCard('状态', '暂无快照', '等待每日任务推送数据');
+    $('overview-todo').innerHTML = '';
+    $('overview-sites').innerHTML = '<div class="empty">等待数据推送，稍后自动刷新。</div>';
     return;
   }
-  const network = latest.network || {};
-  const sources = latest.data_sources || {};
-  const cards = [
-    ['SEO / GEO 均分', network.seo_score_average ?? '--', '今日自动审计'],
-    ['线上站点', (network.live_sites ?? '--') + ' / ' + (network.total_sites ?? '--'), 'HTTP 拨测'],
-    ['Google 排名', sources.google_ranking?.connected ? '已接入' : '待授权', sources.google_ranking?.source || 'Search Console'],
-    ['收录量', sources.indexed_pages?.connected ? '已接入' : '待授权', sources.indexed_pages?.source || 'Search Console'],
-    ['访问量', sources.traffic?.connected ? '已接入' : '待授权', sources.traffic?.source || 'Analytics'],
-    ['GEO 文件', (network.geo_changed_files || []).length + ' 个变化', 'sitemap / robots / llms'],
+  var network = latest.network || {};
+  var sources = latest.data_sources || {};
+  var prev = history.length >= 2 ? history[history.length - 2].network : null;
+  var scoreTrend = prev && typeof network.seo_score_average === 'number' ? Math.round((network.seo_score_average - prev.seo_score_average) * 10) / 10 : 0;
+  var leads = (state.leads && state.leads.leads) || [];
+  var kpis = [
+    kpiCard('SEO / GEO 均分', number(network.seo_score_average), '今日自动审计', scoreTrend),
+    kpiCard('线上站点', (network.live_sites ?? '--') + ' / ' + (network.total_sites ?? '--'), 'HTTP 拨测'),
+    kpiCard('Google 排名', sources.google_ranking && sources.google_ranking.connected ? '已接入' : '待授权', sources.google_ranking && sources.google_ranking.source || 'Search Console'),
+    kpiCard('收录量', sources.indexed_pages && sources.indexed_pages.connected ? '已接入' : '待授权', sources.indexed_pages && sources.indexed_pages.source || 'Search Console'),
+    kpiCard('访问量', sources.traffic && sources.traffic.connected ? '已接入' : '待授权', sources.traffic && sources.traffic.source || 'Analytics'),
+    kpiCard('询盘累计', String(leads.length), '收件箱总数')
   ];
-  document.getElementById('metric-cards').innerHTML = cards.map(([label, value, note]) => '<article class="card"><span>' + escapeHtml(label) + '</span><b>' + escapeHtml(value) + '</b><small>' + escapeHtml(note || '') + '</small></article>').join('');
-  document.getElementById('metrics-rows').innerHTML = latest.sites.map(site => {
-    const online = site.monitor?.ok === true;
-    const geo = site.geo?.changed_files?.length ? site.geo.changed_files.length + ' 个变化' : (site.geo?.status === 'baseline' ? '基线' : '无变化');
-    return '<tr><td>' + escapeHtml(site.site) + '</td><td>' + escapeHtml((site.seo_score ?? '--') + ' / ' + (site.seo_grade || '--')) + '</td><td>' + pill(online ? '在线' : '异常', online ? 'good' : 'bad') + '</td><td>' + rankingCell(site) + '</td><td>' + indexingCell(site) + '</td><td>' + trafficCell(site) + '</td><td>' + escapeHtml(geo) + '</td><td>' + escapeHtml(site.indexnow?.status || '--') + '</td></tr>';
-  }).join('');
-  document.getElementById('google-rows').innerHTML = renderGoogleRows(latest.sites);
-  document.getElementById('onboarding-rows').innerHTML = renderOnboardingRows(latest.onboarding);
-  const topQueries = latest.sites
-    .flatMap(site => (site.google?.top_queries || []).map(item => ({ ...item, site: site.site })))
-    .sort((left, right) => (right.impressions || 0) - (left.impressions || 0))
-    .slice(0, 10);
-  document.getElementById('query-rows').innerHTML = topQueries.length
-    ? topQueries.map(item => '<tr><td>' + escapeHtml(item.site) + '</td><td>' + escapeHtml(item.query) + '</td><td>' + escapeHtml(number(rounded(item.position))) + '</td><td>' + escapeHtml(number(item.impressions)) + '</td><td>' + escapeHtml(number(item.clicks)) + '</td></tr>').join('')
+  $('overview-kpis').innerHTML = kpis.join('');
+
+  var pending = (latest.onboarding && latest.onboarding.pending_confirmations) || [];
+  var blocked = (latest.onboarding && latest.onboarding.blocked) || [];
+  var todo = $('overview-todo');
+  if (blocked.length) {
+    todo.innerHTML = '<div class="todo-banner bad">⛔ ' + blocked.length + ' 个阻塞项需要处理：' + escapeHtml(blocked.map(function (item) { return item.site + '（' + item.stage + '）'; }).join('、')) + '</div>';
+  } else if (pending.length) {
+    todo.innerHTML = '<div class="todo-banner">⏳ ' + pending.length + ' 项待确认：' + escapeHtml(pending.map(function (item) { return item.site + '（' + item.stage + '）'; }).join('、')) + '</div>';
+  } else {
+    todo.innerHTML = '<div class="todo-banner ok">✓ 无待确认或阻塞事项，上线流程全部就绪。</div>';
+  }
+
+  $('overview-sites').innerHTML = filteredSites().length
+    ? filteredSites().map(function (site) { return siteCard(site, true); }).join('')
+    : '<div class="empty">当前筛选没有站点。</div>';
+}
+
+function renderSites() {
+  var sites = filteredSites();
+  $('sites-cards').innerHTML = sites.length
+    ? sites.map(function (site) { return siteCard(site, false); }).join('')
+    : '<div class="empty">当前筛选没有站点。</div>';
+}
+
+function renderQueries() {
+  var rows = filteredSites().flatMap(function (site) {
+    return ((site.google || {}).top_queries || []).map(function (item) {
+      return { site: site.site, query: item.query, position: rounded(item.position), impressions: Number(item.impressions || 0), clicks: Number(item.clicks || 0) };
+    });
+  });
+  var keyword = state.querySearch.trim().toLowerCase();
+  if (keyword) rows = rows.filter(function (row) { return row.query.toLowerCase().indexOf(keyword) >= 0; });
+  var key = state.querySort.key;
+  rows.sort(function (a, b) {
+    if (key === 'position') return (a.position === null ? 999 : a.position) - (b.position === null ? 999 : b.position);
+    return (b[key] - a[key]) * (state.querySort.dir === -1 ? 1 : -1) * -1;
+  });
+  document.querySelectorAll('.sort-btn').forEach(function (button) {
+    button.classList.toggle('active', button.dataset.sort === key);
+  });
+  $('query-rows').innerHTML = rows.length
+    ? rows.map(function (row) {
+        return '<tr><td>' + pill(row.site) + '</td><td>' + escapeHtml(row.query) + '</td><td>' + number(row.position) + '</td><td>' + number(row.impressions) + '</td><td>' + number(row.clicks) + '</td></tr>';
+      }).join('')
     : '<tr><td colspan="5">等待 Google API 返回搜索词</td></tr>';
-  const geoChanges = latest.sites.flatMap(site => (site.geo?.files || []).filter(file => file.changed).map(file => ({site: site.site, file})));
-  document.getElementById('geo-rows').innerHTML = geoChanges.length ? geoChanges.map(item => '<tr><td>' + escapeHtml(latest.date) + '</td><td>' + escapeHtml(item.site) + '</td><td>' + escapeHtml(item.file.name) + '</td><td>' + pill('变化', 'warn') + '</td></tr>').join('') : '<tr><td>' + escapeHtml(latest.date) + '</td><td>全部站点</td><td>GEO 文件</td><td>' + pill('无变化', 'good') + '</td></tr>';
-  document.getElementById('history-rows').innerHTML = history.slice(-10).reverse().map(item => '<tr><td>' + escapeHtml(item.date) + '</td><td>' + escapeHtml(item.network?.seo_score_average ?? '--') + '</td><td>' + escapeHtml((item.network?.live_sites ?? '--') + ' / ' + (item.network?.total_sites ?? '--')) + '</td><td>' + escapeHtml((item.network?.geo_changed_files || []).length + ' 个') + '</td></tr>').join('');
-  const sourceRows = [
-    ['SEO / GEO 分数', sources.seo_score?.connected, sources.seo_score?.source || ''],
-    ['GEO 文件变化', sources.geo_files?.connected, sources.geo_files?.source || ''],
-    ['Google 排名', sources.google_ranking?.connected, sources.google_ranking?.source || 'Search Console'],
-    ['收录量', sources.indexed_pages?.connected, sources.indexed_pages?.source || 'Search Console'],
-    ['访问量', sources.traffic?.connected, sources.traffic?.source || 'Analytics'],
+}
+
+function sparkline(values, width, height) {
+  if (!values.length) return '';
+  var min = Math.min.apply(null, values);
+  var max = Math.max.apply(null, values);
+  if (min === max) { min -= 1; max += 1; }
+  var pad = 8;
+  var step = (width - pad * 2) / Math.max(values.length - 1, 1);
+  var points = values.map(function (value, index) {
+    var x = pad + index * step;
+    var y = height - pad - ((value - min) / (max - min)) * (height - pad * 2);
+    return Math.round(x * 10) / 10 + ',' + Math.round(y * 10) / 10;
+  });
+  var line = points.join(' ');
+  var area = pad + ',' + (height - pad) + ' ' + line + ' ' + (width - pad) + ',' + (height - pad);
+  var last = points[points.length - 1].split(',');
+  return '<svg class="trend-svg" viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" role="img" aria-label="均分趋势">' +
+    '<polygon points="' + area + '" fill="rgba(21,148,199,.14)" />' +
+    '<polyline points="' + line + '" fill="none" stroke="#1594c7" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />' +
+    '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="3.5" fill="#1594c7" />' +
+    '</svg>';
+}
+
+function renderTrend() {
+  var history = (state.metrics && state.metrics.history) || [];
+  var range = Number($('trend-range').value) || 14;
+  var slice = history.slice(-range);
+  if (!slice.length) {
+    $('trend-chart').innerHTML = '<div class="empty">暂无历史数据，趋势会在每日流水线运行后出现。</div>';
+    $('trend-meta').innerHTML = '';
+  } else {
+    var values = slice.map(function (item) { return item.network ? item.network.seo_score_average : null; }).filter(function (value) { return value !== null && value !== undefined; });
+    $('trend-chart').innerHTML = sparkline(values, 680, 190);
+    var first = slice[0], last = slice[slice.length - 1];
+    var delta = values.length >= 2 ? Math.round((values[values.length - 1] - values[0]) * 10) / 10 : 0;
+    $('trend-meta').innerHTML = '<span>' + escapeHtml(first.date) + '</span><span>区间变化 ' + (delta > 0 ? '+' : '') + delta + ' 分</span><span>' + escapeHtml(last.date) + '</span>';
+  }
+  $('history-rows').innerHTML = slice.length
+    ? slice.slice().reverse().map(function (item) {
+        var net = item.network || {};
+        return '<tr><td>' + escapeHtml(item.date) + '</td><td>' + escapeHtml(number(net.seo_score_average)) + '</td><td>' + escapeHtml((net.live_sites ?? '--') + ' / ' + (net.total_sites ?? '--')) + '</td><td>' + escapeHtml((net.geo_changed_files || []).length + ' 个') + '</td></tr>';
+      }).join('')
+    : '<tr><td colspan="4">暂无历史趋势</td></tr>';
+}
+
+function renderOnboarding() {
+  var latest = state.metrics && state.metrics.latest;
+  var data = (latest && latest.onboarding) || {};
+  var pending = data.pending_confirmations || [];
+  var blocked = data.blocked || [];
+  var alerts = [];
+  blocked.forEach(function (item) {
+    alerts.push('<div class="ob-card blocked"><h3>' + escapeHtml(item.site) + ' ' + pill('阻塞', 'bad') + '</h3><p>' + escapeHtml(item.stage + '：' + (item.detail || '')) + '</p></div>');
+  });
+  pending.forEach(function (item) {
+    alerts.push('<div class="ob-card alert"><h3>' + escapeHtml(item.site) + ' ' + pill('待确认', 'warn') + '</h3><p>' + escapeHtml(item.stage + '：' + (item.detail || '') + (item.confirm_id ? ' · 确认项 ' + item.confirm_id : '')) + '</p></div>');
+  });
+  $('onboarding-alerts').innerHTML = alerts.length ? '<div class="ob-grid" style="margin-bottom:14px">' + alerts.join('') + '</div>' : '';
+  var cards = (data.sites || []).filter(function (site) { return !state.siteFilter || site.site === state.siteFilter; });
+  $('onboarding-cards').innerHTML = cards.length
+    ? cards.map(function (site) {
+        var next = site.next ? site.next.id + ' · ' + site.next.status : '全部完成';
+        var detail = site.next && site.next.detail ? site.next.detail : (site.live_url || site.domain || '');
+        return '<div class="ob-card"><h3>' + escapeHtml(site.site) + ' ' + pill(site.ready ? '已就绪' : '进行中', site.ready ? 'good' : 'warn') + '</h3><p>下一阶段：' + escapeHtml(next) + '<br>' + escapeHtml(detail) + '</p></div>';
+      }).join('')
+    : '<div class="empty">暂无上线流程记录。</div>';
+}
+
+function renderSources() {
+  var latest = state.metrics && state.metrics.latest;
+  var sources = (latest && latest.data_sources) || {};
+  var rows = [
+    ['SEO / GEO 分数', sources.seo_score],
+    ['GEO 文件变化', sources.geo_files],
+    ['Google 排名', sources.google_ranking],
+    ['收录量', sources.indexed_pages],
+    ['访问量', sources.traffic]
   ];
-  document.getElementById('source-cards').innerHTML = sourceRows.map(([name, connected, source]) => '<article class="source"><b>' + escapeHtml(name) + '</b>' + pill(connected ? '已接入' : '待授权', connected ? 'good' : 'warn') + '<small>' + escapeHtml(source) + '</small></article>').join('');
+  $('source-cards').innerHTML = rows.map(function (row) {
+    var src = row[1] || {};
+    return '<article class="src-card"><b>' + escapeHtml(row[0]) + '</b>' + pill(src.connected ? '已接入' : '待授权', src.connected ? 'good' : 'warn') + '<small>' + escapeHtml(src.source || '') + '</small></article>';
+  }).join('');
+}
+
+function renderLeads() {
+  var leads = (state.leads && state.leads.leads) || [];
+  $('leads-badge').textContent = String(leads.length);
+  var keyword = state.leadSearch.trim().toLowerCase();
+  var filtered = leads.filter(function (lead) {
+    if (state.siteFilter && lead.site !== state.siteFilter) return false;
+    if (!keyword) return true;
+    return [lead.name, lead.email, lead.message].some(function (field) { return String(field || '').toLowerCase().indexOf(keyword) >= 0; });
+  });
+  $('leads-count-label').textContent = '共 ' + filtered.length + ' 条' + (keyword || state.siteFilter ? '（总 ' + leads.length + ' 条）' : '');
+  $('leads-cards').innerHTML = filtered.length
+    ? filtered.map(function (lead) {
+        var initial = String(lead.name || lead.email || '?').trim().charAt(0).toUpperCase() || '?';
+        return '<article class="lead-card">' +
+          '<div class="lead-top">' +
+            '<span class="avatar">' + escapeHtml(initial) + '</span>' +
+            '<span class="lead-who"><b>' + escapeHtml(lead.name || '未知联系人') + '</b><small>' + escapeHtml(lead.at || '') + ' · ' + escapeHtml(lead.site || '') + '</small></span>' +
+            '<span class="lead-actions">' + pill(lead.email || '') +
+              '<button class="btn ghost" data-copy="' + escapeHtml(lead.email || '') + '">复制邮箱</button>' +
+              '<a class="btn" href="mailto:' + escapeHtml(lead.email || '') + '">回复</a>' +
+            '</span>' +
+          '</div>' +
+          '<p class="lead-msg">' + escapeHtml(lead.message || '（无留言内容）') + '</p>' +
+        '</article>';
+      }).join('')
+    : '<div class="empty">没有匹配的询盘。客户提交表单后会实时出现在这里。</div>';
+}
+
+function renderAll() {
+  fillSiteFilter();
+  renderOverview();
+  renderSites();
+  renderQueries();
+  renderTrend();
+  renderOnboarding();
+  renderSources();
+  renderLeads();
+  var latest = state.metrics && state.metrics.latest;
+  $('foot-date').textContent = latest ? latest.date : '--';
 }
 
 async function loadAll() {
-  const key = sessionStorage.getItem('siteFactoryOpsKey') || document.getElementById('adminKey').value;
-  const status = document.getElementById('status');
-  const rows = document.getElementById('rows');
-  if (!key) {
-    status.textContent = '请输入管理员密钥。';
-    return;
-  }
+  var key = sessionStorage.getItem('siteFactoryOpsKey') || $('adminKey').value;
+  if (!key) { setStatus('请先在右上角“密钥”里输入管理员密钥。', true); return; }
   sessionStorage.setItem('siteFactoryOpsKey', key);
-  rows.textContent = '';
-  status.textContent = '加载数据中...';
+  $('foot-key').textContent = '已配置';
+  var button = $('load');
+  button.disabled = true;
+  setStatus('加载数据中…');
   try {
-    const [metricsResponse, leadsResponse] = await Promise.all([
-      fetch('/api/metrics', { headers: { 'X-Admin-Key': key } }),
-      fetch('/api/leads', { headers: { 'X-Admin-Key': key } }),
-    ]);
-    const metrics = await metricsResponse.json();
-    const leads = await leadsResponse.json();
-    if (!metricsResponse.ok || !leadsResponse.ok) throw new Error(metrics.error || leads.error || '加载失败');
-    renderMetrics(metrics);
-    rows.innerHTML = (leads.leads || []).map(lead => {
-      const cells = [lead.at, lead.site, lead.name, lead.email, lead.message];
-      return '<tr>' + cells.map(value => '<td>' + String(value || '').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])) + '</td>').join('') + '</tr>';
-    }).join('');
-    status.textContent = '数据已更新。';
+    var headers = { 'X-Admin-Key': key };
+    var metricsResponse = await fetch('/api/metrics', { headers: headers });
+    var metrics = await metricsResponse.json();
+    if (!metricsResponse.ok) throw new Error(metrics.error || '加载失败');
+    var leadsResponse = await fetch('/api/leads', { headers: headers });
+    var leads = await leadsResponse.json();
+    if (!leadsResponse.ok) { state.leads = null; state.leadsError = leads.error || '询盘加载失败'; }
+    else { state.leads = leads; state.leadsError = ''; }
+    state.metrics = metrics;
+    renderAll();
+    setStatus(state.leadsError ? '数据已更新，但询盘读取失败：' + state.leadsError : '数据已更新 · ' + new Date().toLocaleTimeString('zh-CN'));
+    if (!enabled && !key) setStatus('未配置 OPS_ADMIN_KEY。', true);
   } catch (error) {
-    status.textContent = error.message;
+    setStatus(error.message || '加载失败', true);
   }
+  button.disabled = false;
 }
 
-document.getElementById('load').addEventListener('click', loadAll);
-document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', event => {
-  event.preventDefault();
-  const view = tab.dataset.view;
-  document.querySelectorAll('.tab').forEach(item => item.classList.toggle('active', item === tab));
-  document.querySelectorAll('section').forEach(section => section.classList.toggle('active', section.id === view));
-  location.hash = view;
-}));
+document.querySelectorAll('#nav button').forEach(function (button) {
+  button.addEventListener('click', function () { setActiveView(button.dataset.view); });
+});
+window.addEventListener('hashchange', function () { setActiveView(currentView()); });
+$('site-filter').addEventListener('change', function (event) {
+  state.siteFilter = event.target.value;
+  renderAll();
+});
+$('query-search').addEventListener('input', function (event) { state.querySearch = event.target.value; renderQueries(); });
+$('lead-search').addEventListener('input', function (event) { state.leadSearch = event.target.value; renderLeads(); });
+$('trend-range').addEventListener('change', renderTrend);
+document.querySelectorAll('.sort-btn').forEach(function (button) {
+  button.addEventListener('click', function () {
+    var key = button.dataset.sort;
+    if (state.querySort.key === key) state.querySort.dir *= -1;
+    else state.querySort = { key: key, dir: -1 };
+    renderQueries();
+  });
+});
+$('leads-cards').addEventListener('click', function (event) {
+  var button = event.target.closest('button[data-copy]');
+  if (!button) return;
+  var value = button.dataset.copy;
+  var done = function () { setStatus('已复制：' + value); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(done);
+  else {
+    var input = document.createElement('textarea');
+    input.value = value;
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand('copy');
+    document.body.removeChild(input);
+    done();
+  }
+});
+$('load').addEventListener('click', loadAll);
+$('keybox').addEventListener('toggle', function () {
+  if (this.open) $('adminKey').value = sessionStorage.getItem('siteFactoryOpsKey') || '';
+});
+setInterval(function () {
+  if ($('auto-refresh').checked && (state.metrics || sessionStorage.getItem('siteFactoryOpsKey'))) loadAll();
+}, 60000);
 
-const initialView = location.hash === '#leads' ? 'leads' : 'metrics';
-document.querySelectorAll('.tab').forEach(item => item.classList.toggle('active', item.dataset.view === initialView));
-document.querySelectorAll('section').forEach(section => section.classList.toggle('active', section.id === initialView));
-const savedKey = sessionStorage.getItem('siteFactoryOpsKey');
-if (savedKey) {
-  document.getElementById('adminKey').value = savedKey;
-  loadAll();
-}
+setActiveView(currentView());
+var savedKey = sessionStorage.getItem('siteFactoryOpsKey');
+if (savedKey) { $('adminKey').value = savedKey; $('foot-key').textContent = '已配置'; loadAll(); }
+else setStatus(enabled ? '输入右上角“密钥”里的管理员密钥后加载数据。' : '未配置 OPS_ADMIN_KEY。', !enabled ? true : false);
 </script>
 </body>
 </html>`;
