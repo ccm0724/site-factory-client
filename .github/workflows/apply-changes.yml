@@ -9,6 +9,7 @@ on:
     paths:
       - client.config.yaml
       - content/materials/**
+      - content/drafts/**
 
 permissions:
   contents: read

@@ -194,6 +194,26 @@ export async function setupInfra({ root = DEFAULT_ROOT, env = process.env } = {}
   if (!secretRes.ok) throw new Error(explainCfError("写入 Worker 管理密钥", secretRes));
   logLine("已写入 Worker 管理密钥");
 
+  // 5b) 后台「产品/文章上下架」凭据（老客户仓没有这两个 Secret 时安静跳过，后台对应功能自动隐藏）
+  const ghToken = String(process.env.OPS_GH_TOKEN || "").trim();
+  const ghRepo = String(process.env.OPS_GH_REPO || "").trim();
+  if (ghToken && ghRepo) {
+    for (const [name, textValue] of [
+      ["OPS_GH_TOKEN", ghToken],
+      ["OPS_GH_REPO", ghRepo],
+    ]) {
+      const put = await cfFetch(token, "PUT", `/accounts/${accountId}/workers/scripts/${workerName}/secrets`, {
+        name,
+        text: textValue,
+        type: "secret_text",
+      });
+      if (!put.ok) throw new Error(explainCfError(`写入 Worker 密钥 ${name}`, put));
+    }
+    logLine("已写入 Worker GitHub 凭据（后台可上下架产品/文章）");
+  } else {
+    logLine("未配置 OPS_GH_TOKEN/OPS_GH_REPO：跳过（后台上下架功能不启用）");
+  }
+
   const opsBase = `https://${workerName}.${subdomain}.workers.dev`;
   const pagesUrl = `https://${project}.pages.dev`;
   const infra = {

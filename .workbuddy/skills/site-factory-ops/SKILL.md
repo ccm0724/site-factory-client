@@ -85,6 +85,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
   - 产品在 `products:` 列表：**加产品** = 复制一项改 `sku / name / tag / bullets / image / cta`；**下架产品** = 删掉那一项（或注释掉）；至少保留 2 个产品。
   - 改公司资料/事实：`site:`、`facts:`、`company:`。
 - 改法 A（推荐给客户，纯网页）：GitHub 打开 `client.config.yaml` → 铅笔图标编辑 → 改完 **Commit changes** 提交到 `main` → `apply changes` 自动触发 `client setup` → 约 5–8 分钟网站更新（已写好的文章不丢）。
+- 改法 C（最省事，运营后台点按钮）：打开运营后台（`<ops_base_url>/admin`，密钥是开通结果页发的那把）→ 左侧「产品管理」/「文章管理」→ 点「下架/上架」→ 确认后自动提交到仓库并触发重建，约 5–8 分钟生效。下架的文章列表里状态会显示「已下架」。
 - 改法 B（WorkBuddy 代改）：先按「安全红线 0」确认当前登录的是客户本人 GitHub 账号、打开的是客户自己的仓库（地址念给客户核对）→ 通过 GitHub 网页编辑（接管浏览器）或 GitHub API（客户自己的登录/token）修改 `client.config.yaml` 并提交到 `main`。提交前自查 YAML 缩进、`sku` 唯一且只含小写字母/数字/连字符、`bullets` 至少 1 条、products ≥2。
 - 上传/替换图片：往 `content/materials/` 上传（GitHub 网页 Add file → Upload files 或开通页传图），Commit 后同样会自动重跑。
 - 看结果：仓库 Actions 里 `apply changes` → `client setup` 跑完即可；报错日志会用中文写缺什么（配置项、图片规格、Secret）。

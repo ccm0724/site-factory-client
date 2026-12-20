@@ -165,6 +165,20 @@ test("checkEnv: 全部配好时零错误；带合法 GSC JSON 不报警", () => 
   assert.deepEqual(good.warnings, []);
 });
 
+test("validateConfig: 产品 status 透传（hidden=下架），非法值报错并回落 active", () => {
+  const cfg = validConfig();
+  cfg.products[0].status = "hidden";
+  cfg.products[1].status = "paused";
+  const result = validateConfig(cfg, { root: null });
+  assert.deepEqual(result.errors.filter((e) => e.includes("status")), [
+    'products 第 2 项（Sistema de filtración industrial）status 只能是 active / hidden / discontinued（hidden=下架）',
+  ]);
+  assert.equal(result.clean.products[0].status, "hidden");
+  assert.equal(result.clean.products[1].status, "active");
+  const ok = validateConfig(validConfig(), { root: null });
+  assert.equal(ok.clean.products[0].status, "active");
+});
+
 test("computeContext: 未初始化时 setup_ready=0，初始化后输出站点/后台/GA4/IndexNow key 文件", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "sf-client-ctx-"));
   try {

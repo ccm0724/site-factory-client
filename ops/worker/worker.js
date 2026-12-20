@@ -55,6 +55,10 @@ export default {
       return handleReviews(request, env, url);
     }
 
+    if (url.pathname === "/api/admin/products" || url.pathname === "/api/admin/articles") {
+      return handleRepoAdmin(request, env, url);
+    }
+
     if (url.pathname === "/admin") {
       return adminPage(env);
     }
@@ -120,6 +124,287 @@ async function listLeads(env) {
     }
   }
   return json({ count: records.length, leads: records });
+}
+
+// ---------------------------------------------------------------------------
+// 后台「产品/文章上下架」：通过 GitHub Contents API 直接改客户仓库（纯网页操作）
+// 仅在 Worker 配置了 OPS_GH_TOKEN + OPS_GH_REPO 时启用；只允许写这一个仓库。
+// ---------------------------------------------------------------------------
+
+const PRODUCT_STATUSES = new Set(["active", "hidden", "discontinued"]);
+const SKU_LIKE_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ARTICLE_OFFLINE_STATUSES = new Set(["paused", "unpublished"]);
+const ARTICLE_PATH_RE = /^content\/drafts\/[a-z0-9][a-z0-9-]{0,39}\/[\w][\w.-]{0,119}\.md$/;
+const CONFIG_PATH = "client.config.yaml";
+const ARTICLES_DIR = "content/drafts/";
+const ARTICLE_LIST_LIMIT = 80;
+
+function ghRepoConfig(env) {
+  const token = String(env.OPS_GH_TOKEN || "").trim();
+  const repo = String(env.OPS_GH_REPO || "").trim();
+  if (!token || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return null;
+  const branch = String(env.OPS_GH_BRANCH || "main").trim() || "main";
+  return { token, repo, branch };
+}
+
+async function ghApi(env, repo, apiPath, init) {
+  const response = await fetch(`https://api.github.com${apiPath}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${repo.token}`,
+      Accept: init && init.raw ? "application/vnd.github.raw" : "application/vnd.github+json",
+      "User-Agent": "site-factory-ops",
+      "X-GitHub-Api-Version": "2022-11-28",
+      ...(init && init.headers ? init.headers : {}),
+    },
+  });
+  return response;
+}
+
+async function ghGetFile(repo, filePath) {
+  const url = `/repos/${repo.repo}/contents/${filePath.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(repo.branch)}`;
+  const response = await ghApi(repo, repo.repo, url, { raw: true });
+  if (!response.ok) return { ok: false, status: response.status, error: `GitHub 读取 ${filePath} 失败（${response.status}）` };
+  return { ok: true, text: await response.text() };
+}
+
+async function ghPutFile(repo, filePath, text, sha, message) {
+  const url = `/repos/${repo.repo}/contents/${filePath.split("/").map(encodeURIComponent).join("/")}`;
+  const response = await ghApi(repo, repo.repo, url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message,
+      content: u8ToBase64(new TextEncoder().encode(text)),
+      sha,
+      branch: repo.branch,
+    }),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    return { ok: false, status: response.status, error: `GitHub 写入 ${filePath} 失败（${response.status}）${detail.slice(0, 200)}` };
+  }
+  const data = await response.json().catch(() => ({}));
+  return { ok: true, commitUrl: data?.commit?.html_url || "" };
+}
+
+async function ghGetFileSha(repo, filePath) {
+  const url = `/repos/${repo.repo}/contents/${filePath.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(repo.branch)}`;
+  const response = await ghApi(repo, repo.repo, url, {});
+  if (!response.ok) return null;
+  const data = await response.json().catch(() => null);
+  return data?.sha || null;
+}
+
+function u8ToBase64(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function yamlUnquote(value) {
+  const raw = String(value || "").trim();
+  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
+    return raw.slice(1, -1);
+  }
+  return raw;
+}
+
+// 解析 client.config.yaml 的 products 列表（行级解析，兼容带引号/不带引号）
+function parseClientProducts(yamlText) {
+  const lines = String(yamlText || "").split(/\r?\n/);
+  const products = [];
+  let current = null;
+  let itemIndent = -1;
+  for (const line of lines) {
+    const itemMatch = /^(\s*)-\s*sku:\s*(.*?)\s*$/.exec(line);
+    if (itemMatch) {
+      if (current) products.push(current);
+      itemIndent = itemMatch[1].length;
+      current = { sku: yamlUnquote(itemMatch[2]), name: "", status: "active", image: "" };
+      continue;
+    }
+    if (!current) continue;
+    const indent = line.length - line.trimStart().length;
+    if (line.trim() && indent <= itemIndent) {
+      products.push(current);
+      current = null;
+      itemIndent = -1;
+      continue;
+    }
+    const fieldMatch = /^\s*(name|status|image):\s*(.*?)\s*$/.exec(line);
+    if (fieldMatch && !line.trimStart().startsWith("-")) {
+      const value = yamlUnquote(fieldMatch[2]);
+      if (fieldMatch[1] === "name") current.name = value;
+      else if (fieldMatch[1] === "status") current.status = value || "active";
+      else if (fieldMatch[1] === "image") current.image = value;
+    }
+  }
+  if (current) products.push(current);
+  return products;
+}
+
+// 把某 sku 的 status 改为给定值；找不到返回 null，无需修改返回原文
+function setProductStatusInYaml(yamlText, sku, status) {
+  if (!PRODUCT_STATUSES.has(status)) return null;
+  const lines = String(yamlText || "").split(/\r?\n/);
+  let startIndex = -1;
+  let endIndex = -1;
+  let itemIndent = -1;
+  let statusLine = -1;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const itemMatch = /^(\s*)-\s*sku:\s*(.*?)\s*$/.exec(line);
+    if (itemMatch) {
+      if (yamlUnquote(itemMatch[2]) === sku) {
+        startIndex = i;
+        itemIndent = itemMatch[1].length;
+        statusLine = -1;
+      } else if (startIndex >= 0) {
+        endIndex = i;
+        break;
+      }
+      continue;
+    }
+    if (startIndex >= 0 && line.trim() && line.length - line.trimStart().length <= itemIndent) {
+      endIndex = i;
+      break;
+    }
+    if (startIndex >= 0 && /^\s*status:\s*/.test(line)) statusLine = i;
+  }
+  if (startIndex < 0) return null;
+  if (endIndex < 0) endIndex = lines.length;
+  const indent = " ".repeat(itemIndent + 2);
+  if (statusLine >= 0) {
+    lines[statusLine] = `${indent}status: ${status}`;
+  } else {
+    lines.splice(startIndex + 1, 0, `${indent}status: ${status}`);
+  }
+  return lines.join("\n");
+}
+
+// 解析文章 frontmatter 元信息
+function parseArticleMeta(filePath, text) {
+  const parts = filePath.split("/");
+  const site = parts[2] || "";
+  const file = parts.slice(3).join("/");
+  let title = "";
+  let status = "draft";
+  const fmMatch = /^---\r?\n([\s\S]*?)\r?\n---/.exec(String(text || ""));
+  if (fmMatch) {
+    const titleMatch = /^title:\s*(.*?)\s*$/m.exec(fmMatch[1]);
+    if (titleMatch) title = yamlUnquote(titleMatch[1]);
+    const statusMatch = /^status:\s*(.*?)\s*$/m.exec(fmMatch[1]);
+    if (statusMatch && statusMatch[1]) status = yamlUnquote(statusMatch[1]);
+  }
+  return { site, file, title, status };
+}
+
+// 修改文章 frontmatter 的 status：offline(paused/unpublished) 写入/替换；draft 则移除 status 行
+function setArticleStatusInMarkdown(text, status) {
+  const valid = status === "draft" || ARTICLE_OFFLINE_STATUSES.has(status);
+  if (!valid) return null;
+  const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+  if (lines[0] !== "---") return null;
+  let close = -1;
+  for (let i = 1; i < lines.length; i += 1) {
+    if (lines[i] === "---") {
+      close = i;
+      break;
+    }
+  }
+  if (close < 1) return null;
+  let frontmatter = lines.slice(1, close);
+  if (status === "draft") {
+    frontmatter = frontmatter.filter((line) => !/^status:\s*/.test(line));
+  } else {
+    const index = frontmatter.findIndex((line) => /^status:\s*/.test(line));
+    if (index >= 0) frontmatter[index] = `status: ${status}`;
+    else frontmatter.push(`status: ${status}`);
+  }
+  return ["---", ...frontmatter, "---", ...lines.slice(close + 1)].join("\n");
+}
+
+async function handleRepoAdmin(request, env, url) {
+  if (!authorized(request, env)) return json({ error: "admin key required" }, 401);
+  const repo = ghRepoConfig(env);
+  const pathname = url.pathname;
+  const isProducts = pathname === "/api/admin/products";
+
+  if (request.method === "GET") {
+    if (!repo) {
+      return json({ enabled: false, products: [], articles: [], note: "未配置 GitHub 凭据（OPS_GH_TOKEN/OPS_GH_REPO），上下架功能不启用" });
+    }
+    if (isProducts) {
+      const file = await ghGetFile(repo, CONFIG_PATH);
+      if (!file.ok) return json({ enabled: true, error: file.error, products: [] }, file.status === 404 ? 404 : 502);
+      return json({ enabled: true, repo: repo.repo, branch: repo.branch, products: parseClientProducts(file.text) });
+    }
+    const treeResponse = await ghApi(repo, repo.repo, `/repos/${repo.repo}/git/trees/${encodeURIComponent(repo.branch)}?recursive=1`, {});
+    if (!treeResponse.ok) return json({ enabled: true, error: `GitHub 读取文件列表失败（${treeResponse.status}）`, articles: [] }, 502);
+    const treeData = await treeResponse.json().catch(() => ({}));
+    const paths = (treeData.tree || [])
+      .filter((item) => item.type === "blob" && item.path.startsWith(ARTICLES_DIR) && item.path.endsWith(".md"))
+      .slice(0, ARTICLE_LIST_LIMIT)
+      .map((item) => item.path);
+    const articles = [];
+    for (const filePath of paths) {
+      const file = await ghGetFile(repo, filePath);
+      if (!file.ok) continue;
+      articles.push(parseArticleMeta(filePath, file.text));
+    }
+    articles.sort((a, b) => (a.site + a.file).localeCompare(b.site + b.file));
+    return json({ enabled: true, repo: repo.repo, branch: repo.branch, count: articles.length, articles });
+  }
+
+  if (request.method === "POST") {
+    if (!repo) return json({ error: "未配置 GitHub 凭据（OPS_GH_TOKEN/OPS_GH_REPO），上下架功能不启用" }, 501);
+    let data;
+    try {
+      data = await request.json();
+    } catch {
+      return json({ error: "bad request" }, 400);
+    }
+    const status = String(data?.status || "").trim();
+    if (isProducts) {
+      const sku = String(data?.sku || "").trim();
+      if (!SKU_LIKE_RE.test(sku)) return json({ error: "invalid sku" }, 422);
+      if (!PRODUCT_STATUSES.has(status)) return json({ error: "status 只能是 active / hidden / discontinued" }, 422);
+      const sha = await ghGetFileSha(repo, CONFIG_PATH);
+      if (!sha) return json({ error: "GitHub 读取配置失败或 client.config.yaml 不存在" }, 502);
+      const file = await ghGetFile(repo, CONFIG_PATH);
+      if (!file.ok) return json({ error: file.error }, 502);
+      const next = setProductStatusInYaml(file.text, sku, status);
+      if (next === null) return json({ error: `client.config.yaml 里没有 sku=${sku} 的产品或 status 非法` }, 422);
+      if (next === file.text) return json({ ok: true, changed: false, note: "状态未变化" });
+      const label = status === "active" ? "上架" : "下架";
+      const put = await ghPutFile(repo, CONFIG_PATH, next, sha, `ops 后台: ${label}产品 ${sku}`);
+      if (!put.ok) return json({ error: put.error }, 502);
+      return json({ ok: true, changed: true, sku, status, commitUrl: put.commitUrl, note: "已提交到 GitHub，自动重建约 5–8 分钟生效" });
+    }
+    const site = String(data?.site || "").trim();
+    const file = String(data?.file || "").trim();
+    if (!SITE_RE.test(site) || !/\.md$/.test(file) || !ARTICLE_PATH_RE.test(`content/drafts/${site}/${file}`)) {
+      return json({ error: "invalid article path" }, 422);
+    }
+    if (status !== "draft" && !ARTICLE_OFFLINE_STATUSES.has(status)) {
+      return json({ error: "status 只能是 draft（上架）/ paused（下架）" }, 422);
+    }
+    const filePath = `content/drafts/${site}/${file}`;
+    const sha = await ghGetFileSha(repo, filePath);
+    if (!sha) return json({ error: "文章不存在或 GitHub 读取失败" }, 404);
+    const raw = await ghGetFile(repo, filePath);
+    if (!raw.ok) return json({ error: raw.error }, 502);
+    const next = setArticleStatusInMarkdown(raw.text, status);
+    if (next === null) return json({ error: "文章缺少合法的 frontmatter，无法修改状态" }, 422);
+    if (next === raw.text) return json({ ok: true, changed: false, note: "状态未变化" });
+    const label = status === "draft" ? "上架" : "下架";
+    const put = await ghPutFile(repo, filePath, next, sha, `ops 后台: ${label}文章 ${file}`);
+    if (!put.ok) return json({ error: put.error }, 502);
+    return json({ ok: true, changed: true, site, file, status, commitUrl: put.commitUrl, note: "已提交到 GitHub，自动重建约 5–8 分钟生效" });
+  }
+
+  return json({ error: "method not allowed" }, 405);
 }
 
 async function adminPage(env) {
@@ -279,6 +564,14 @@ async function adminPage(env) {
       .topbar{margin:-16px -14px 14px;padding:13px 14px 11px}
       .site-grid,.ob-grid{grid-template-columns:1fr}
     }
+    .mgmt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+    .mgmt-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:7px}
+    .mgmt-main{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .mgmt-main b{font-size:14.5px;line-height:1.35;overflow-wrap:anywhere}
+    .mgmt-card small{color:var(--ink3);overflow-wrap:anywhere}
+    .mgmt-actions{display:flex;justify-content:flex-end;margin-top:2px}
+    #articles-cards,#products-cards+.empty{margin-top:8px}
+    #articles-cards .empty,#products-cards .empty{grid-column:1/-1}
   </style>
 </head>
 <body>
@@ -298,6 +591,8 @@ async function adminPage(env) {
       <button data-view="onboarding">上线流程</button>
       <button data-view="sources">数据源</button>
       <div class="nav-label">业务</div>
+      <button data-view="products">产品管理</button>
+      <button data-view="articles">文章管理</button>
       <button data-view="leads">询盘收件箱 <span class="badge" id="leads-badge">0</span></button>
     </nav>
     <div class="side-foot">
@@ -383,6 +678,19 @@ async function adminPage(env) {
         </div>
         <div id="leads-cards"></div>
       </section>
+      <section class="view" id="view-products">
+        <div class="toolbar">
+          <span style="font-size:12.5px;color:var(--ink3)" id="products-note"></span>
+        </div>
+        <div class="mgmt-grid" id="products-cards"></div>
+      </section>
+      <section class="view" id="view-articles">
+        <div class="toolbar">
+          <input type="search" id="article-search" placeholder="搜索标题 / 文件名…">
+          <span style="font-size:12.5px;color:var(--ink3)" id="articles-count-label"></span>
+        </div>
+        <div id="articles-cards"></div>
+      </section>
     </main>
   </div>
 </div>
@@ -395,8 +703,8 @@ var number = function (value) { return value === null || value === undefined || 
 var rounded = function (value) { return value === null || value === undefined ? null : Math.round(Number(value) * 10) / 10; };
 var pct = function (value) { return (value === null || value === undefined) ? '--' : (Math.round(Number(value) * 1000) / 10) + '%'; };
 
-var state = { metrics: null, leads: null, leadsError: '', siteFilter: '', querySort: { key: 'impressions', dir: -1 }, querySearch: '', leadSearch: '', view: 'overview' };
-var VIEWS = { overview: '运营总览', sites: '站点表现', queries: '搜索词', trend: '趋势', onboarding: '上线流程', sources: '数据源', leads: '询盘收件箱' };
+var state = { metrics: null, leads: null, leadsError: '', siteFilter: '', querySort: { key: 'impressions', dir: -1 }, querySearch: '', leadSearch: '', articleSearch: '', products: null, articles: null, repoInfo: '', view: 'overview' };
+var VIEWS = { overview: '运营总览', sites: '站点表现', queries: '搜索词', trend: '趋势', onboarding: '上线流程', sources: '数据源', products: '产品管理', articles: '文章管理', leads: '询盘收件箱' };
 var LEGACY_VIEWS = { metrics: 'overview' };
 
 function $(id) { return document.getElementById(id); }
@@ -691,8 +999,91 @@ function renderAll() {
   renderOnboarding();
   renderSources();
   renderLeads();
+  renderProducts();
+  renderArticles();
   var latest = state.metrics && state.metrics.latest;
   $('foot-date').textContent = latest ? latest.date : '--';
+}
+
+function productStatusPill(status) {
+  if (status === 'active') return pill('在售', 'good');
+  if (status === 'hidden') return pill('已下架', 'warn');
+  if (status === 'discontinued') return pill('停产', 'bad');
+  return pill(status || '未知', 'warn');
+}
+function articleStatusPill(status) {
+  if (!status || status === 'draft' || status === 'published') return pill('已上架', 'good');
+  return pill('已下架', 'warn');
+}
+
+function renderProducts() {
+  var note = $('products-note');
+  var wrap = $('products-cards');
+  if (!state.products) { note.textContent = ''; wrap.innerHTML = '<div class="empty">加载中…</div>'; return; }
+  if (state.products.enabled === false) {
+    note.textContent = '';
+    wrap.innerHTML = '<div class="empty">未启用：这个后台没有配置 GitHub 凭据（OPS_GH_TOKEN / OPS_GH_REPO），产品上下架不可用。</div>';
+    return;
+  }
+  if (state.products.error) { note.textContent = ''; wrap.innerHTML = '<div class="empty">读取失败：' + escapeHtml(state.products.error) + '</div>'; return; }
+  var products = state.products.products || [];
+  note.textContent = (state.repoInfo ? '仓库 ' + state.repoInfo + ' · ' : '') + '共 ' + products.length + ' 个产品 · 下架后约 5–8 分钟自动从网站消失';
+  wrap.innerHTML = products.length ? products.map(function (p) {
+    var online = p.status === 'active';
+    return '<article class="mgmt-card">' +
+      '<div class="mgmt-main"><b>' + escapeHtml(p.name || p.sku) + '</b>' + productStatusPill(p.status) + '</div>' +
+      '<small>' + escapeHtml(p.sku) + (p.image ? ' · ' + escapeHtml(p.image) : '') + '</small>' +
+      '<div class="mgmt-actions">' +
+        (online
+          ? '<button class="btn ghost" data-kind="product" data-sku="' + escapeHtml(p.sku) + '" data-target="hidden">下架</button>'
+          : '<button class="btn" data-kind="product" data-sku="' + escapeHtml(p.sku) + '" data-target="active">上架</button>') +
+      '</div>' +
+    '</article>';
+  }).join('') : '<div class="empty">还没有产品。</div>';
+}
+
+function renderArticles() {
+  var label = $('articles-count-label');
+  var wrap = $('articles-cards');
+  if (!state.articles) { label.textContent = ''; wrap.innerHTML = '<div class="empty">加载中…</div>'; return; }
+  if (state.articles.enabled === false) {
+    label.textContent = '';
+    wrap.innerHTML = '<div class="empty">未启用：这个后台没有配置 GitHub 凭据（OPS_GH_TOKEN / OPS_GH_REPO），文章上下架不可用。</div>';
+    return;
+  }
+  if (state.articles.error) { label.textContent = ''; wrap.innerHTML = '<div class="empty">读取失败：' + escapeHtml(state.articles.error) + '</div>'; return; }
+  var keyword = state.articleSearch.trim().toLowerCase();
+  var all = state.articles.articles || [];
+  var filtered = all.filter(function (a) {
+    if (state.siteFilter && a.site !== state.siteFilter) return false;
+    if (!keyword) return true;
+    return [a.title, a.file, a.site].some(function (field) { return String(field || '').toLowerCase().indexOf(keyword) >= 0; });
+  });
+  label.textContent = '共 ' + filtered.length + ' 篇' + (keyword || state.siteFilter ? '（总 ' + all.length + ' 篇）' : '');
+  wrap.innerHTML = filtered.length ? filtered.map(function (a) {
+    var online = !a.status || a.status === 'draft' || a.status === 'published';
+    return '<article class="mgmt-card">' +
+      '<div class="mgmt-main"><b>' + escapeHtml(a.title || a.file) + '</b>' + articleStatusPill(a.status) + '</div>' +
+      '<small>' + escapeHtml(a.site) + ' / ' + escapeHtml(a.file) + '</small>' +
+      '<div class="mgmt-actions">' +
+        (online
+          ? '<button class="btn ghost" data-kind="article" data-site="' + escapeHtml(a.site) + '" data-file="' + escapeHtml(a.file) + '" data-target="paused">下架</button>'
+          : '<button class="btn" data-kind="article" data-site="' + escapeHtml(a.site) + '" data-file="' + escapeHtml(a.file) + '" data-target="draft">上架</button>') +
+      '</div>' +
+    '</article>';
+  }).join('') : '<div class="empty">没有匹配的文章。</div>';
+}
+
+async function repoToggle(payload) {
+  var key = sessionStorage.getItem('siteFactoryOpsKey') || '';
+  var response = await fetch(payload.endpoint, {
+    method: 'POST',
+    headers: { 'X-Admin-Key': key, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload.body),
+  });
+  var data = await response.json().catch(function () { return {}; });
+  if (!response.ok) throw new Error(data.error || '操作失败');
+  return data;
 }
 
 async function loadAll() {
@@ -712,6 +1103,18 @@ async function loadAll() {
     var leads = await leadsResponse.json();
     if (!leadsResponse.ok) { state.leads = null; state.leadsError = leads.error || '询盘加载失败'; }
     else { state.leads = leads; state.leadsError = ''; }
+    try {
+      var productsResponse = await fetch('/api/admin/products', { headers: headers });
+      var products = await productsResponse.json();
+      state.products = productsResponse.ok ? products : { enabled: false };
+      var articlesResponse = await fetch('/api/admin/articles', { headers: headers });
+      var articles = await articlesResponse.json();
+      state.articles = articlesResponse.ok ? articles : { enabled: false };
+      state.repoInfo = (state.products && state.products.repo) || '';
+    } catch (error) {
+      state.products = { enabled: false };
+      state.articles = { enabled: false };
+    }
     state.metrics = metrics;
     renderAll();
     setStatus(state.leadsError ? '数据已更新，但询盘读取失败：' + state.leadsError : '数据已更新 · ' + new Date().toLocaleTimeString('zh-CN'));
@@ -732,7 +1135,46 @@ $('site-filter').addEventListener('change', function (event) {
 });
 $('query-search').addEventListener('input', function (event) { state.querySearch = event.target.value; renderQueries(); });
 $('lead-search').addEventListener('input', function (event) { state.leadSearch = event.target.value; renderLeads(); });
+$('article-search').addEventListener('input', function (event) { state.articleSearch = event.target.value; renderArticles(); });
 $('trend-range').addEventListener('change', renderTrend);
+
+async function handleRepoToggle(event) {
+  var button = event.target.closest('button[data-kind]');
+  if (!button) return;
+  var kind = button.dataset.kind;
+  var target = button.dataset.target;
+  var label = kind === 'product'
+    ? (target === 'active' ? '上架产品 ' + button.dataset.sku : '下架产品 ' + button.dataset.sku)
+    : (target === 'draft' ? '上架文章 ' + button.dataset.file : '下架文章 ' + button.dataset.file);
+  if (!window.confirm('确定' + label + '？提交后网站会自动重建，约 5–8 分钟生效。')) return;
+  button.disabled = true;
+  setStatus('提交中…');
+  try {
+    var result = await repoToggle({
+      endpoint: kind === 'product' ? '/api/admin/products' : '/api/admin/articles',
+      body: kind === 'product'
+        ? { sku: button.dataset.sku, status: target }
+        : { site: button.dataset.site, file: button.dataset.file, status: target },
+    });
+    if (result.changed === false) setStatus('状态没有变化。');
+    else {
+      setStatus(result.note + (result.commitUrl ? ' · ' + result.commitUrl : ''));
+      var key = sessionStorage.getItem('siteFactoryOpsKey') || '';
+      var headers = { 'X-Admin-Key': key };
+      var productsResponse = await fetch('/api/admin/products', { headers: headers });
+      state.products = productsResponse.ok ? await productsResponse.json() : { enabled: false };
+      var articlesResponse = await fetch('/api/admin/articles', { headers: headers });
+      state.articles = articlesResponse.ok ? await articlesResponse.json() : { enabled: false };
+      renderProducts();
+      renderArticles();
+    }
+  } catch (error) {
+    setStatus(error.message || '操作失败', true);
+  }
+  button.disabled = false;
+}
+$('products-cards').addEventListener('click', handleRepoToggle);
+$('articles-cards').addEventListener('click', handleRepoToggle);
 document.querySelectorAll('.sort-btn').forEach(function (button) {
   button.addEventListener('click', function () {
     var key = button.dataset.sort;
@@ -1288,3 +1730,6 @@ async function saveMetrics(request, env) {
   ]);
   return json({ ok: true, date: data.date, history_count: trimmedHistory.length });
 }
+
+// 供测试导入的纯函数（worker 运行时不用）
+export { parseClientProducts, setProductStatusInYaml, parseArticleMeta, setArticleStatusInMarkdown };

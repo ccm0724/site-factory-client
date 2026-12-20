@@ -27,6 +27,7 @@ const SUPPORTED_LANGS = ["es-MX", "vi-VN"];
 const SITE_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PROJECT_RE = /^[a-z0-9][a-z0-9-]{1,52}$/;
 const SKU_RE = /^[a-z0-9][a-z0-9-]*$/;
+const PRODUCT_STATUSES = new Set(["active", "hidden", "discontinued"]);
 const DOMAIN_RE = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -196,6 +197,9 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
     if (!text(p.name)) add(`products 第 ${n} 项缺 name（产品名，用 ${lang || "当地语言"} 写）`);
     const bullets = asList(p.bullets);
     if (bullets.length < 1) add(`products 第 ${n} 项（${text(p.name) || sku || "未命名"}）缺 bullets：至少写 1 条真实规格/卖点`);
+    if (text(p.status) && !PRODUCT_STATUSES.has(text(p.status))) {
+      add(`products 第 ${n} 项（${text(p.name) || sku || "未命名"}）status 只能是 active / hidden / discontinued（hidden=下架）`);
+    }
   });
 
   const imagesFromDisk = Array.isArray(images) ? images : [];
@@ -269,6 +273,7 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
       bullets: asList(p.bullets),
       image: text(p.image),
       cta: text(p.cta),
+      status: PRODUCT_STATUSES.has(text(p.status)) ? text(p.status) : "active",
     })),
     glossary: glossary
       .filter((g) => g && typeof g === "object" && text(g.anchor))
@@ -630,7 +635,7 @@ export async function runClientSetup(options = {}) {
       const img = pickProductImage(p) || hero.file;
       return {
         sku: p.sku,
-        status: "active",
+        status: p.status === "hidden" || p.status === "discontinued" ? p.status : "active",
         sites: ["*"],
         image: `img/${img}`,
         i18n: {
