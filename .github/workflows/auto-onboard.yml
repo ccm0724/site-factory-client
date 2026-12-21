@@ -1,0 +1,129 @@
+name: auto onboard
+
+# 「官网 + 业务介绍 PPTX/资料」自动拆解开通：
+#   资料放 content/materials/ → 自动拆解官网与资料 → 把结果填进 client.config.yaml 的空项
+#   → 配置齐全就自动触发「client setup」建站；缺什么就在 state/onboard_missing.md（以及本次运行 Summary）列出清单
+#   → 按清单补齐（补传资料或直接改 client.config.yaml）后提交到 main，会自动重新拆解并继续建站。
+# 触发：Actions → auto onboard → Run workflow（可填官网/语言）；启用后，提交配置或补传资料也会自动重跑。
+on:
+  workflow_dispatch:
+    inputs:
+      website_url:
+        description: "客户官网（如 https://www.acme.com；可留空，用 client.config.yaml 里的 website_url）"
+        required: false
+        default: ""
+      lang:
+        description: "目标语言：es-MX 或 vi-VN（可留空，用 client.config.yaml 里的 site.lang）"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - "client.config.yaml"
+      - "content/materials/**"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: auto-onboard
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      RADAR_LLM_BASE: https://api.deepseek.com
+      RADAR_LLM_MODEL: deepseek-chat
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 判断是否需要自动拆解
+        id: guard
+        run: |
+          if [ -f state/setup_complete.json ]; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "已初始化完成：后续改动由 apply changes 自动重建，本次跳过"
+          elif [ -f state/auto_onboard.json ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+            echo "启用自动拆解：读取官网 + content/materials/ 资料"
+          else
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "未启用自动拆解（或由开通页流程处理），本次跳过。要启用：Actions → auto onboard → Run workflow"
+          fi
+
+      - name: 安装依赖
+        if: steps.guard.outputs.skip != '1'
+        run: npm ci --no-audit --no-fund
+
+      - name: 自动拆解资料并填配置（缺什么列清单）
+        id: plan
+        if: steps.guard.outputs.skip != '1'
+        env:
+          INPUT_URL: ${{ inputs.website_url }}
+          INPUT_LANG: ${{ inputs.lang }}
+        run: |
+          mkdir -p state
+          node -e "const fs=require('fs');const p='state/auto_onboard.json';if(!fs.existsSync(p))fs.writeFileSync(p, JSON.stringify({version:1,enabled_at:new Date().toISOString()},null,2)+'\n');"
+          ARGS=(--apply --json)
+          if [ -n "$INPUT_URL" ]; then ARGS+=(--url "$INPUT_URL"); fi
+          if [ -n "$INPUT_LANG" ]; then ARGS+=(--lang "$INPUT_LANG"); fi
+          set +e
+          node scripts/onboard_intake.mjs "${ARGS[@]}" > state/auto_onboard_run.log 2>&1
+          CODE=$?
+          set -e
+          tail -n 30 state/auto_onboard_run.log || true
+          if [ "$CODE" != "0" ]; then
+            echo "::error::自动拆解脚本异常退出（代码 $CODE），请看上方日志"
+            exit "$CODE"
+          fi
+          READY=$(node -e "const p=require('./state/onboard_plan.json');console.log(p.ready?'1':'0')")
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          if [ -f state/onboard_missing.md ]; then
+            {
+              echo "# 自动拆解结果"
+              echo ""
+              cat state/onboard_missing.md
+              echo ""
+              echo "---"
+              echo "完整机器结果见仓库 \`state/onboard_plan.json\`；可直接改 \`client.config.yaml\`（已有值不会被覆盖）。"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 提交配置草稿与缺项清单
+        if: steps.guard.outputs.skip != '1'
+        run: |
+          git config user.name "site-factory-bot"
+          git config user.email "site-factory-bot@users.noreply.github.com"
+          git add client.config.yaml
+          if [ -d content/materials ]; then git add content/materials; fi
+          git add -f state/auto_onboard.json state/onboard_plan.json state/onboard_missing.md 2>/dev/null || true
+          if git diff --cached --quiet; then echo "没有需要提交的变更"; exit 0; fi
+          git commit -m "chore: auto onboard intake plan [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main >/dev/null 2>&1 || true
+            if git push; then break; fi
+            sleep 5
+          done
+
+      - name: 配置已齐全 → 自动触发 client setup 建站
+        if: steps.guard.outputs.skip != '1' && steps.plan.outputs.ready == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run client-setup.yml --repo "$GITHUB_REPOSITORY"
+          {
+            echo ""
+            echo "## 下一步：自动建站已开始"
+            echo "- 配置已齐全，已自动触发「client setup」：约 5–8 分钟后网站上线并部署。"
+            echo "- 在 Actions → client setup 可看进度；完成后日志/结果页会给出网站地址与运营后台地址。"
+          } >> "$GITHUB_STEP_SUMMARY"

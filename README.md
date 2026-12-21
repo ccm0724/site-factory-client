@@ -188,6 +188,20 @@ glossary: []
 
 ---
 
+## 方式 B：只有官网 + 业务介绍 PPTX？（自动拆解 → 缺什么补什么 → 自动建站）
+
+不想手工填完整配置时用这个方式：
+
+1. **传资料**：把资料放进 `content/materials/`（GitHub 网页 Add file → Upload files）：业务介绍 PPTX、公司/产品文档（`txt / md / docx / xlsx / pptx`）和实拍图。PPTX 里的大图会自动抽出来当主视觉/产品图候选；PDF 与旧版 `doc/xls/ppt` 抽不了文字，请另存为新格式或补一份文字版。
+2. **只填两项**（改 `client.config.yaml` 提交，或触发时在输入框里给）：`website_url`（客户官网）和 `site.lang`（`es-MX` 或 `vi-VN`）。其余留空即可，已经填过的内容不会被覆盖。
+3. **点一下**：仓库 Actions → **auto onboard** → Run workflow（`website_url` / `lang` 可留空，留空就用配置里的）→ 等约 1–2 分钟。
+4. **看结果**：
+   - **配置齐全** → 自动触发 `client setup`，再等 5–8 分钟网站上线（和方式 A 一样）。
+   - **还有缺项** → 运行 Summary 和仓库根目录的 `state/onboard_missing.md` 会列出缺什么（原文里找不到的信息系统不会编造）。按清单把资料补到 `content/materials/`，或在 `client.config.yaml` 对应位置填好后提交到 `main`，会自动重新拆解；齐了就自动建站。
+5. **说明**：官网/文档里的数字、认证、交期、产能、响应时间必须有原文出处才会被采用（AI 拆解每条都要原文逐字证据，数字必须在原文出现）；完整拆解记录在 `state/onboard_plan.json`（每条带来源）。
+
+---
+
 ## 之后会自动发生什么
 
 | 时间（北京时间） | 自动任务 | 你要做什么 |

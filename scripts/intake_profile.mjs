@@ -528,6 +528,36 @@ export function extractDocumentText(filename, buffer) {
   return { supported: false, text: "", note: "未知文档格式" };
 }
 
+/**
+ * Extract embedded raster images from docx/pptx (OOXML media) so product photos /
+ * hero banners inside a customer's PPTX become candidate assets. Pure stdlib.
+ */
+export const DOC_IMAGE_LIMIT = 24;
+export function extractDocumentImages(filename, buffer) {
+  const ext = path.extname(String(filename || "")).toLowerCase();
+  const prefix = ext === ".pptx" ? "ppt/media/" : ext === ".docx" ? "word/media/" : "";
+  if (!prefix) return [];
+  let entries;
+  try {
+    entries = extractZipEntries(buffer);
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const [name, data] of entries) {
+    if (!name.startsWith(prefix)) continue;
+    const imageExt = path.posix.extname(name).toLowerCase();
+    if (![".jpg", ".jpeg", ".png", ".webp"].includes(imageExt)) continue;
+    if (data.length < 8 * 1024 || data.length > MAX_ASSET_BYTES) continue;
+    const info = imageInfo(data);
+    if (!info || !info.width || !info.height) continue;
+    if (info.width < 320 || info.height < 200) continue;
+    out.push({ name: path.posix.basename(name), buffer: data, info });
+    if (out.length >= DOC_IMAGE_LIMIT) break;
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------ */
 /* Candidate extraction (always evidence-backed, never auto-applied)   */
 /* ------------------------------------------------------------------ */
@@ -551,6 +581,7 @@ const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const LEAD_TIME_RE = /(?:lead[\s-]*time|delivery[\s-]*time|plazo\s+de\s+entrega|tiempo\s+de\s+entrega|thời\s+gian\s+giao\s+hàng|giao\s+hàng\s+trong)[^.\n]{0,70}/gi;
 const MOQ_RE = /(?:MOQ|minimum\s+order(?:\s+quantity)?|pedido\s+m[ií]nimo|số\s+lượng\s+tối\s+thiểu)[^.\n]{0,60}/gi;
 const FOUNDED_RE = /(?:\bsince\b|\bdesde\b|established|est\.?|thành\s+lập|founded|成立)[^.\n]{0,24}\b(19|20)\d{2}\b/gi;
+const YEARS_RE = /(\d{1,3})\s*\+?\s*(?:años?|years?|năm)\s*(?:de\s+|of\s+|kinh\s+)?(?:experiencia|experience|kinh\s+nghiệm)/gi;
 
 /**
  * Extract candidate facts from crawled pages / uploaded docs.
@@ -572,6 +603,7 @@ export function extractProfileCandidates({ pages = [], docs = [] } = {}) {
     for (const snippet of findSentences(text, LEAD_TIME_RE)) add("export_facts.lead_time_hint", snippet, evidence, "low");
     for (const snippet of findSentences(text, MOQ_RE)) add("export_facts.moq_hint", snippet, evidence, "low");
     for (const snippet of findSentences(text, FOUNDED_RE)) add("company.founded_hint", snippet, evidence, "low");
+    for (const match of String(text || "").matchAll(YEARS_RE)) add("company.years_hint", match[1], evidence, "medium");
   };
   for (const page of pages) {
     if (page.siteName) add("company.name_hint", page.siteName, page.url, "medium");
@@ -911,9 +943,27 @@ export async function collectIntake({
       const buffer = await fs.readFile(abs);
       try {
         const extracted = extractDocumentText(rel, buffer);
+        let docImages = 0;
+        if (extracted.supported && (ext === ".pptx" || ext === ".docx")) {
+          const stem = path.posix.basename(rel, ext);
+          for (const [imgIndex, image] of extractDocumentImages(rel, buffer).entries()) {
+            await storeAsset({
+              buffer: image.buffer,
+              info: image.info,
+              desiredBase: `doc-${stem}-${imgIndex + 1}`,
+              origin: "upload",
+              source: ext.slice(1),
+              sourceFile: displayPath,
+              filename: image.name,
+              alt: "",
+            });
+            docImages += 1;
+          }
+        }
         filesInventory.push({
           path: displayPath, kind: "document", format: ext.slice(1), bytes: stat.size,
           characters: extracted.text.length, supported: extracted.supported,
+          ...(docImages ? { images: docImages } : {}),
           ...(extracted.note ? { note: extracted.note } : {}),
         });
         if (!extracted.supported && extracted.note) warnings.push(`${displayPath}：${extracted.note}`);
@@ -1085,7 +1135,11 @@ export async function collectIntake({
 
   const reportPath = path.join(stateDir, "intake_report.json");
   await fs.writeFile(reportPath, JSON.stringify(report, null, 2) + "\n", "utf8");
-  return { report, reportPath, manifestPath, assets, profile };
+  const texts = {
+    pages: pagesForReport.map((page) => ({ source: page.url, text: page.text || "" })),
+    docs: docsForCandidates.map((doc) => ({ source: doc.path, text: doc.text || "" })),
+  };
+  return { report, reportPath, manifestPath, assets, profile, texts };
 }
 
 /* ------------------------------------------------------------------ */

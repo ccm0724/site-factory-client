@@ -1,6 +1,6 @@
 ---
 name: site-factory-ops
-description: Site Factory 自动化建站客户全流程助手（开通陪跑 / 接管浏览器建 Cloudflare Token / Google 一键授权 / 钉钉机器人手建指引 / 绑定正式域名 / 上下架产品与改资料 / 常见报错排查）。当客户说“我要开通 Site Factory 建站”“Cloudflare 的 Token 不会建，帮我弄”“帮我绑定自己的域名”“把某个产品下架/加一个产品”“网站没更新/初始化报错了”时使用。
+description: Site Factory 自动化建站客户全流程助手（开通陪跑 / 官网+PPTX 自动拆解开通 / 接管浏览器建 Cloudflare Token / Google 一键授权 / 钉钉机器人手建指引 / 绑定正式域名 / 上下架产品与改资料 / 常见报错排查）。当客户说“我要开通 Site Factory 建站”“我只有官网和公司介绍 PPTX，帮我自动建站”“Cloudflare 的 Token 不会建，帮我弄”“帮我绑定自己的域名”“把某个产品下架/加一个产品”“网站没更新/初始化报错了”时使用。
 ---
 
 # Site Factory 建站助手（WorkBuddy 技能）
@@ -17,7 +17,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 - 客户仓库：`https://github.com/<客户的 GitHub 用户名>/<仓库名>`（开通时自动创建的私有仓）
 - 开通结果页会给：网站地址（`https://<project>.pages.dev`）、运营后台（`<ops_base_url>/admin`）、**一次性显示的后台管理密钥**（提醒客户立刻保存）
 - 仓库内关键文件：`client.config.yaml`（唯一要改的表）、`state/infra.json`（后台地址/项目名）、`state/setup_complete.json`（首次初始化完成标记）
-- 仓库 Actions（客户可在网页手动点 Run workflow）：`client setup`（初始化/重建发布）、`bind domain`（绑正式域名）、`daily publish`、`weekly seo audit`、`content factory`、`apply changes`（自动触发）
+- 仓库 Actions（客户可在网页手动点 Run workflow）：`client setup`（初始化/重建发布）、`auto onboard`（官网+PPTX 自动拆解开通）、`bind domain`（绑正式域名）、`daily publish`、`weekly seo audit`、`content factory`、`apply changes`（自动触发）
 
 ## 安全红线（任何情况都遵守）
 
@@ -90,11 +90,29 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 - 上传/替换图片：往 `content/materials/` 上传（GitHub 网页 Add file → Upload files 或开通页传图），Commit 后同样会自动重跑。
 - 看结果：仓库 Actions 里 `apply changes` → `client setup` 跑完即可；报错日志会用中文写缺什么（配置项、图片规格、Secret）。
 
-## 场景 5：常见报错速查
+## 场景 5：只有官网 + 业务介绍 PPTX → 自动拆解 → 缺什么补什么 → 自动建站
+
+适合客户还不想/不会手工填完整 `client.config.yaml`：客户给「官网 URL + 业务介绍 PPTX（或 Word/Excel/文字/图片）」，系统自动拆解、填配置；齐了就自动建站，不齐就生成缺项清单，客户补传资料后自动继续。
+
+1. 按「安全红线 0」确认是客户本人账号与仓库。
+2. 把客户的资料放进 `content/materials/`（GitHub 网页 Add file → Upload files；PPTX/公司介绍/产品册/图片都放这里）。PDF 与旧版 `.doc/.xls/.ppt` 抽不了文字，提醒客户另存为 `.pptx/.docx/.xlsx/.txt` 或补一份文字版；PPTX 里的大图会自动被抽出来当主视觉/产品图候选。
+3. 客户只填两项（改 `client.config.yaml` 后提交，或触发工作流时填在输入框里）：
+   - `website_url`：客户官网（没有可不填）
+   - `site.lang`：目标语言 `es-MX`（墨西哥西语）或 `vi-VN`（越南语）
+4. 打开客户仓库 → Actions → **auto onboard** → Run workflow（`website_url` / `lang` 可留空，留空会用上一步里的配置；Agent 也可以用 `gh workflow run auto-onboard.yml -f website_url=... -f lang=es-MX`）。
+5. 等约 1–3 分钟，看运行 Summary，或读仓库里的 `state/onboard_missing.md`（机器读 `state/onboard_plan.json`）：
+   - **配置齐全**：工作流已自动触发 `client setup`，再等 5–8 分钟网站上线（日志会给网站地址/后台地址）。
+   - **有缺项**：清单里列出的就是「原文里没找到、系统不编造」的信息。按清单逐条向客户要真实答案（交期/产能/认证/响应时间/市场/产品等）；客户补传资料到 `content/materials/` 或直接改 `client.config.yaml` 后提交到 `main`，会自动重新拆解；齐全即自动建站。
+6. 原则：不要替客户猜或编造清单里缺的事实；AI 拆解只采用有原文逐字依据、数字能在原文找到的条目，被丢弃的条目会写在 `state/onboard_plan.json` 的 `warnings` 里。
+7. 如果要在客户电脑本地直接跑：`node scripts/onboard_intake.mjs --apply --json`（缺 `DEEPSEEK_API_KEY` 时先加 `--no-llm` 只做规则识别）；配置齐全后 `--build` 可直接接建站。优先用 GitHub Actions（云端已有 DeepSeek Key，客户不用配环境）。
+
+## 场景 6：常见报错速查
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | 开通页结果页说 `client setup` 失败 | Secrets 缺项 / 图片不合格 / 配置体检报错 | 打开仓库 Actions 看最后一次 `client setup` 日志（中文提示），补齐后重跑 `client setup` |
+| `auto onboard` 没有跑或提示跳过 | 还没启用自动拆解（首次需手动 Run workflow），或已完成初始化（后续由 `apply changes` 负责） | Actions → auto onboard → Run workflow；已上线的站改配置会自动重建 |
+| `auto onboard` 列了一堆缺项 | 官网/资料原文里没有这些信息（系统不编造） | 按 `state/onboard_missing.md` 向客户要真实答案：补传资料或改 `client.config.yaml` 后提交 |
 | 「Cloudflare Token 权限不够或无效」 | Token 没勾全 4 项或选错账号 | 重按场景 2 新建 Token，在仓库 Settings → Secrets 更新 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` |
 | 「还没找到可用的首屏主视觉图」 | 没传图或图片太小/太窄 | 传 ≥1200×480、≥16KB 的横版实拍图到 `content/materials/` |
 | 传了图/改了配置没动静 | 首次初始化未完成（`apply changes` 会跳过），或提交到了别的分支 | 先手动跑一次 `client setup`；以后提交到 `main` 自动触发 |
