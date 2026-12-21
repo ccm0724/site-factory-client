@@ -144,11 +144,12 @@ glossary: []
 1. 登录 https://dash.cloudflare.com ，右上角头像 / 左侧 **Manage Account** → 复制 **Account ID**（32 位字符）→ 填到 `CLOUDFLARE_ACCOUNT_ID`。
 2. 打开 https://dash.cloudflare.com/profile/api-tokens → **Create Token** → 拉到最下面 **Create Custom Token**：
    - Token name：随便写（如 `site-factory`）
-   - **Permissions** 依次添加这 4 条：
+   - **Permissions** 依次添加这 5 条：
      - Account → **Cloudflare Pages** → Edit
      - Account → **Workers Scripts** → Edit
      - Account → **Workers KV Storage** → Edit
      - Account → **Account Settings** → Read
+     - Account → **Workers AI** → Read（没有主视觉图时自动生成行业氛围示意图兜底）
    - **Account Resources**：Include → 你的账号（All accounts 也行）
    - Continue → Create Token → 复制令牌（只显示一次）→ 填到 `CLOUDFLARE_API_TOKEN`。
 3. 刚注册的 Cloudflare 账号如果用 API 首次创建 Workers 子域失败：打开 Cloudflare 控制台 → **Workers & Pages** → 按提示点一次开通 Workers（免费），再重跑初始化即可。

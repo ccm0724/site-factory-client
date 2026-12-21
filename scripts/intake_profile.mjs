@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import { parseDocument } from "yaml";
 import { parseArgs } from "./lib/site_factory_core.mjs";
 import { extractPdfText, extractPdfJpegs } from "./lib/pdf_text.mjs";
+import { buildHeroPrompt, generateHeroImage } from "./lib/ai_image.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -390,7 +391,7 @@ export function pickHeroAsset(assets = []) {
     if (heroEligible(asset).ok) eligible.push(asset);
     else rejected += 1;
   }
-  eligible.sort((a, b) => (scoreAsset(b) - scoreAsset(a)) || (b.width - a.width) || String(a.file).localeCompare(String(b.file)));
+  eligible.sort((a, b) => (Number(Boolean(a.ai_generated)) - Number(Boolean(b.ai_generated))) || (scoreAsset(b) - scoreAsset(a)) || (b.width - a.width) || String(a.file).localeCompare(String(b.file)));
   const seen = new Set();
   const candidates = [];
   for (const asset of eligible) {
@@ -410,6 +411,7 @@ export function pickHeroAsset(assets = []) {
       sha256: asset.sha256,
       role: asset.role,
       score: scoreAsset(asset),
+      ...(asset.ai_generated ? { ai_generated: true, needs_review: true, ai_model: asset.ai_model || null } : {}),
     });
   }
   return { hero: candidates[0] || null, candidates, rejected_count: rejected };
@@ -833,6 +835,9 @@ export async function collectIntake({
   allowLocal = false,
   fetchImpl = globalThis.fetch,
   log = null,
+  env = process.env,
+  brief = null,
+  aiHero = true,
 } = {}) {
   const assetsDir = path.join(root, ASSETS_SUBDIR);
   const stateDir = path.join(root, "state");
@@ -1069,6 +1074,47 @@ export async function collectIntake({
       sourceSite.images_downloaded = assets.length - beforeCount;
       websites.push(sourceSite);
       if (log) log(`  · 完成：页面 ${crawl.pages.length}，候选图片 ${crawl.images.length}，入库 ${sourceSite.images_downloaded}`);
+    }
+  }
+
+  // ---- 2.5) AI 主视觉兜底（找不到合格的真实横版大图时，生成一张行业氛围示意图） ----
+  if (aiHero && !offline && !pickHeroAsset(assets).hero) {
+    const genPrompt = buildHeroPrompt({
+      sector: brief?.sector || "",
+      product: brief?.product || "",
+      market: brief?.market || "",
+      lang: brief?.lang || "",
+    });
+    const gen = await generateHeroImage({ prompt: genPrompt, env, fetchImpl });
+    if (gen.ok) {
+      const info = imageInfo(gen.buffer);
+      const eligible = heroEligible({ format: info?.format, width: info?.width, height: info?.height, bytes: gen.buffer.length, role: "hero" });
+      if (info && eligible.ok) {
+        const asset = await storeAsset({
+          buffer: gen.buffer,
+          info,
+          desiredBase: "ai-hero",
+          origin: "ai",
+          source: "ai-generated",
+          filename: "ai-hero",
+          alt: "AI generated industrial illustration (placeholder, not a real photo)",
+          hint: "hero",
+        });
+        asset.role = "hero";
+        asset.ai_generated = true;
+        asset.needs_review = true;
+        asset.ai_model = gen.model || "";
+        asset.ai_prompt = genPrompt;
+        asset.ai_generated_at = new Date().toISOString();
+        asset.score = scoreAsset(asset);
+        warnings.push(`没有找到合格的真实主视觉，已用 AI 生成行业氛围示意图（${asset.file}）兜底；AI 图仅作示意，不代表真实工厂/团队/证书，建议上线前替换为客户实拍图`);
+        if (log) log(`[intake] 未找到合格主视觉，已用 AI 生成 ${asset.file}（${info.width}×${info.height}）`);
+      } else {
+        warnings.push(`AI 生成的主视觉尺寸不达标（${info?.width || "?"}×${info?.height || "?"}），未采用`);
+      }
+    } else if (!gen.skipped) {
+      const hint = gen.status === 401 || gen.status === 403 ? "（请确认 Cloudflare API Token 勾选了 Account → Workers AI → Read；也可上传真实大图）" : "";
+      warnings.push(`AI 生成主视觉失败：${gen.error}${hint}`);
     }
   }
 

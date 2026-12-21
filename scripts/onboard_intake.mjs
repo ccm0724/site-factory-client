@@ -515,6 +515,14 @@ export async function buildOnboardPlan(options = {}) {
     timeoutMs: options.timeoutMs,
     fetchImpl: options.fetchImpl,
     log: options.log || null,
+    env: options.env,
+    aiHero: options.aiHero,
+    brief: {
+      sector: text(existingSite.sector),
+      product: text(existingSite.product),
+      market: text(existingSite.market),
+      lang,
+    },
   });
   const report = intake.report;
   const warnings = [...(report.warnings || [])];
@@ -779,7 +787,14 @@ export async function buildOnboardPlan(options = {}) {
     proposed,
     missing,
     recommended,
-    hero: hero ? { file: hero.file, width: hero.width, height: hero.height, role: hero.role, origin: hero.origin } : null,
+    hero: hero ? {
+      file: hero.file,
+      width: hero.width,
+      height: hero.height,
+      role: hero.role,
+      origin: hero.origin,
+      ...(hero.ai_generated ? { ai_generated: true, needs_review: true, ai_model: hero.ai_model || "" } : {}),
+    } : null,
     assets: {
       total: report.assets?.total || 0,
       by_role: report.assets?.by_role || {},
@@ -892,7 +907,7 @@ export function formatPlan(plan, { applied = null } = {}) {
   const files = plan.sources?.files || [];
   lines.push(
     `[自动拆解] 官网 ${websites.length} 个 / 资料 ${files.length} 份 / 文本 ${plan.sources?.text_chars || 0} 字 / 素材 ${plan.assets?.total || 0} 张` +
-      (plan.hero ? `（主视觉：${plan.hero.file}，${plan.hero.width}×${plan.hero.height}）` : "（未找到合格主视觉）"),
+      (plan.hero ? `（主视觉：${plan.hero.file}，${plan.hero.width}×${plan.hero.height}${plan.hero.ai_generated ? "，AI 示意图" : ""}）` : "（未找到合格主视觉）"),
   );
   const entries = Object.entries(plan.proposed || {});
   if (entries.length) {
@@ -935,7 +950,7 @@ export function renderPlanMarkdown(plan) {
   if (files.length) {
     lines.push(`- 资料：${files.length} 份（${files.map((f) => f.path.replace(/^content\/materials\//, "")).slice(0, 8).join("、")}${files.length > 8 ? " 等" : ""}），文本 ${plan.sources?.text_chars || 0} 字，素材 ${plan.assets?.total || 0} 张`);
   }
-  if (plan.hero) lines.push(`- 首屏主视觉：\`${plan.hero.file}\`（${plan.hero.width}×${plan.hero.height}）`);
+  if (plan.hero) lines.push(`- 首屏主视觉：\`${plan.hero.file}\`（${plan.hero.width}×${plan.hero.height}）${plan.hero.ai_generated ? " —— AI 生成示意图（非真实照片，不代表真实工厂/团队/证书），建议上线前替换为客户实拍图" : ""}`);
   lines.push(`- AI 拆解：${plan.llm?.used ? `已启用（${plan.llm.model || "LLM"}，只采用有原文依据的条目）` : "未启用（仅规则识别）"}`);
   lines.push("");
 
