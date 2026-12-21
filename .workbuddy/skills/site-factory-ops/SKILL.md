@@ -90,12 +90,23 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 - 上传/替换图片：往 `content/materials/` 上传（GitHub 网页 Add file → Upload files 或开通页传图），Commit 后同样会自动重跑。
 - 看结果：仓库 Actions 里 `apply changes` → `client setup` 跑完即可；报错日志会用中文写缺什么（配置项、图片规格、Secret）。
 
-## 场景 5：只有官网 + 业务介绍 PPTX → 自动拆解 → 缺什么补什么 → 自动建站
+## 场景 5：只有官网 + 业务介绍 PPTX/PDF → 自动拆解 → 缺什么补什么 → 自动建站
 
-适合客户还不想/不会手工填完整 `client.config.yaml`：客户给「官网 URL + 业务介绍 PPTX（或 Word/Excel/文字/图片）」，系统自动拆解、填配置；齐了就自动建站，不齐就生成缺项清单，客户补传资料后自动继续。
+适合客户还不想/不会手工填完整 `client.config.yaml`：客户给「官网 URL + 业务介绍 PPTX/PDF（或 Word/Excel/文字/图片）」，系统自动拆解、填配置；齐了就自动建站，不齐就生成缺项清单，客户补传资料后自动继续。
+
+**首选：引导客户走开通页极简模式（纯点网页，最省事）**——开通页登录后默认就是该模式：
+1. 客户打开开通页 → 连接 GitHub → 填运行密钥（Cloudflare、DeepSeek；钉钉/Google 选填）。
+2. 填官网地址 + 拖拽上传资料（PPTX / PDF 文字版 / DOCX / XLSX / 图片，最多 6 个、单个 ≤8MB、合计 ≤16MB）。
+3. 点「开始自动拆解并建站」；页面自动显示进度：
+   - 缺项：页面直接列出，能填的输入框填、图/资料可拖拽补传 → 点「保存并继续自动建站」；
+   - 齐全：自动建站，约 5–8 分钟页面直接给出网站地址/后台地址/管理密钥。
+   - 页面刷新或 OAuth 跳回不丢进度，自动续查。
+   陪跑时：客户不会填的缺项，Agent 按 `state/onboard_missing.md` / `state/onboard_plan.json` 向客户要真实答案，**不要替客户猜**；然后让客户在开通页缺项卡片里填/补传（或按下面仓库方式操作）。
+
+**仓库方式（备用 / WorkBuddy 代操作）**：
 
 1. 按「安全红线 0」确认是客户本人账号与仓库。
-2. 把客户的资料放进 `content/materials/`（GitHub 网页 Add file → Upload files；PPTX/公司介绍/产品册/图片都放这里）。PDF 与旧版 `.doc/.xls/.ppt` 抽不了文字，提醒客户另存为 `.pptx/.docx/.xlsx/.txt` 或补一份文字版；PPTX 里的大图会自动被抽出来当主视觉/产品图候选。
+2. 把客户的资料放进 `content/materials/`（GitHub 网页 Add file → Upload files；PPTX/公司介绍/产品册/PDF/图片都放这里）。PDF 支持文字版（Word/PPT 导出的）；扫描件/图片版 PDF 或旧版 `.doc/.xls/.ppt` 抽不了文字，提醒客户另存为 `.pptx/.docx/.xlsx/.txt` 或补一份文字版；PPTX/PDF 里的大图会自动被抽出来当主视觉/产品图候选。
 3. 客户只填两项（改 `client.config.yaml` 后提交，或触发工作流时填在输入框里）：
    - `website_url`：客户官网（没有可不填）
    - `site.lang`：目标语言 `es-MX`（墨西哥西语）或 `vi-VN`（越南语）
@@ -104,7 +115,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
    - **配置齐全**：工作流已自动触发 `client setup`，再等 5–8 分钟网站上线（日志会给网站地址/后台地址）。
    - **有缺项**：清单里列出的就是「原文里没找到、系统不编造」的信息。按清单逐条向客户要真实答案（交期/产能/认证/响应时间/市场/产品等）；客户补传资料到 `content/materials/` 或直接改 `client.config.yaml` 后提交到 `main`，会自动重新拆解；齐全即自动建站。
 6. 原则：不要替客户猜或编造清单里缺的事实；AI 拆解只采用有原文逐字依据、数字能在原文找到的条目，被丢弃的条目会写在 `state/onboard_plan.json` 的 `warnings` 里。
-7. 如果要在客户电脑本地直接跑：`node scripts/onboard_intake.mjs --apply --json`（缺 `DEEPSEEK_API_KEY` 时先加 `--no-llm` 只做规则识别）；配置齐全后 `--build` 可直接接建站。优先用 GitHub Actions（云端已有 DeepSeek Key，客户不用配环境）。
+7. 如果要在客户电脑本地直接跑：`node scripts/onboard_intake.mjs --apply --json`（缺 `DEEPSEEK_API_KEY` 时先加 `--no-llm` 只做规则识别）；配置齐全后 `--build` 可直接接建站。优先用 GitHub Actions / 开通页（云端已有 DeepSeek Key，客户不用配环境）。
 
 ## 场景 6：常见报错速查
 
@@ -112,6 +123,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 |---|---|---|
 | 开通页结果页说 `client setup` 失败 | Secrets 缺项 / 图片不合格 / 配置体检报错 | 打开仓库 Actions 看最后一次 `client setup` 日志（中文提示），补齐后重跑 `client setup` |
 | `auto onboard` 没有跑或提示跳过 | 还没启用自动拆解（首次需手动 Run workflow），或已完成初始化（后续由 `apply changes` 负责） | Actions → auto onboard → Run workflow；已上线的站改配置会自动重建 |
+| 开通页上传的 PDF 提示「没有可抽取的文字」 | 扫描件/图片版 PDF 无文字层，或字体未带 ToUnicode 映射 | 换成文字版 PDF / PPTX / Word，或把关键参数写成 `.txt/.md` 一起上传（PDF 内嵌图片仍会被抽出当素材） |
 | `auto onboard` 列了一堆缺项 | 官网/资料原文里没有这些信息（系统不编造） | 按 `state/onboard_missing.md` 向客户要真实答案：补传资料或改 `client.config.yaml` 后提交 |
 | 「Cloudflare Token 权限不够或无效」 | Token 没勾全 4 项或选错账号 | 重按场景 2 新建 Token，在仓库 Settings → Secrets 更新 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` |
 | 「还没找到可用的首屏主视觉图」 | 没传图或图片太小/太窄 | 传 ≥1200×480、≥16KB 的横版实拍图到 `content/materials/` |

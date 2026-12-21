@@ -25,6 +25,7 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { parseDocument } from "yaml";
 import { parseArgs } from "./lib/site_factory_core.mjs";
+import { extractPdfText, extractPdfJpegs } from "./lib/pdf_text.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -520,7 +521,13 @@ export function extractDocumentText(filename, buffer) {
     return { supported: true, text: xlsxText(entries) };
   }
   if (ext === ".pdf") {
-    return { supported: false, text: "", note: "PDF 暂未内置文字抽取，请同时提供 .docx/.xlsx/.txt 文字版，或把关键参数贴进 content/materials/ 的 .md 文件" };
+    const extracted = extractPdfText(buffer);
+    if (extracted.hasText) return { supported: true, text: extracted.text };
+    return {
+      supported: false,
+      text: "",
+      note: "PDF 里没有可抽取的文字（可能是扫描件/图片版，或字体未带文字映射）；请另存为 PPTX/Word 或把关键参数贴进 content/materials/ 的 .md 文件",
+    };
   }
   if ([".doc", ".xls", ".ppt"].includes(ext)) {
     return { supported: false, text: "", note: `旧版 Office 格式 ${ext} 无法直接拆解，请另存为 ${ext}x 或 .txt` };
@@ -529,12 +536,28 @@ export function extractDocumentText(filename, buffer) {
 }
 
 /**
- * Extract embedded raster images from docx/pptx (OOXML media) so product photos /
- * hero banners inside a customer's PPTX become candidate assets. Pure stdlib.
+ * Extract embedded raster images from docx/pptx (OOXML media) and JPEG images embedded in PDF
+ * so product photos / hero banners inside a customer's PPTX/PDF become candidate assets. Pure stdlib.
  */
 export const DOC_IMAGE_LIMIT = 24;
 export function extractDocumentImages(filename, buffer) {
   const ext = path.extname(String(filename || "")).toLowerCase();
+  if (ext === ".pdf") {
+    try {
+      return extractPdfJpegs(buffer, {
+        limit: DOC_IMAGE_LIMIT,
+        filter: (data) => {
+          if (data.length < 8 * 1024 || data.length > MAX_ASSET_BYTES) return false;
+          const info = imageInfo(data);
+          return Boolean(info && info.width >= 320 && info.height >= 200);
+        },
+      })
+        .map((image) => ({ name: image.name, buffer: image.buffer, info: imageInfo(image.buffer) }))
+        .filter((image) => image.info && image.info.width && image.info.height);
+    } catch {
+      return [];
+    }
+  }
   const prefix = ext === ".pptx" ? "ppt/media/" : ext === ".docx" ? "word/media/" : "";
   if (!prefix) return [];
   let entries;
@@ -944,7 +967,7 @@ export async function collectIntake({
       try {
         const extracted = extractDocumentText(rel, buffer);
         let docImages = 0;
-        if (extracted.supported && (ext === ".pptx" || ext === ".docx")) {
+        if (ext === ".pptx" || ext === ".docx" || ext === ".pdf") {
           const stem = path.posix.basename(rel, ext);
           for (const [imgIndex, image] of extractDocumentImages(rel, buffer).entries()) {
             await storeAsset({
@@ -1274,7 +1297,7 @@ async function main() {
       "  --apply                把识别到的 brand_assets（logo/主视觉/主色/图片库/官网）合并写入 content/profile.yaml",
       "  --json                 输出 state/intake_report.json 内容",
       "",
-      "支持资料：md/txt/html/csv/tsv/json/xml/yml + docx/xlsx/pptx（纯文字抽取）+ 图片 jpg/png/webp/gif/avif；PDF/旧版 Office 会提示补文字版。",
+      "支持资料：md/txt/html/csv/tsv/json/xml/yml + docx/xlsx/pptx/pdf（纯文字抽取；PDF 支持文字版）+ 图片 jpg/png/webp/gif/avif；旧版 Office 会提示另存为新格式。",
       "输出：content/materials/assets/* + manifest.json、state/intake_report.json",
     ].join("\n"));
     return;
