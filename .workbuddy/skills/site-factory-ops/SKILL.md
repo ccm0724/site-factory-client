@@ -51,12 +51,11 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 1. 打开 `https://dash.cloudflare.com/profile/api-tokens`。
 2. 点 **Create Token** → 页面最下面 **Custom token** → **Get started**。
 3. Token name：`site-factory 自动建站`。
-4. Permissions 依次添加 5 条：
+4. Permissions 依次添加 4 条：
    - Account → Account Settings → Read
    - Account → Cloudflare Pages → Edit
    - Account → Workers Scripts → Edit
    - Account → Workers KV Storage → Edit
-   - Account → Workers AI → Read（没有主视觉图时自动生成行业氛围示意图兜底）
 5. Account Resources 选客户自己的账号 → **Continue to summary** → **Create Token** → 复制 Token。
 6. 把 Token 填进开通页「Cloudflare API Token」；Account ID 在 Cloudflare 控制台右侧栏（或 Manage account 页）复制，填进「Cloudflare Account ID」。
 7. 提醒客户：Token 只交给开通页，不要发到群里。可继续用 `/user/tokens/verify` 或后续开通步骤验证是否有效。
@@ -126,7 +125,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 | `auto onboard` 没有跑或提示跳过 | 还没启用自动拆解（首次需手动 Run workflow），或已完成初始化（后续由 `apply changes` 负责） | Actions → auto onboard → Run workflow；已上线的站改配置会自动重建 |
 | 开通页上传的 PDF 提示「没有可抽取的文字」 | 扫描件/图片版 PDF 无文字层，或字体未带 ToUnicode 映射 | 换成文字版 PDF / PPTX / Word，或把关键参数写成 `.txt/.md` 一起上传（PDF 内嵌图片仍会被抽出当素材） |
 | `auto onboard` 列了一堆缺项 | 官网/资料原文里没有这些信息（系统不编造） | 按 `state/onboard_missing.md` 向客户要真实答案：补传资料或改 `client.config.yaml` 后提交 |
-| 「Cloudflare Token 权限不够或无效」 | Token 没勾全 5 项或选错账号 | 重按场景 2 新建 Token，在仓库 Settings → Secrets 更新 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` |
+| 「Cloudflare Token 权限不够或无效」 | Token 没勾全 4 项或选错账号 | 重按场景 2 新建 Token，在仓库 Settings → Secrets 更新 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` |
 | 「还没找到可用的首屏主视觉图」 | 没传图或图片太小/太窄 | 传 ≥1200×480、≥16KB 的横版实拍图到 `content/materials/` |
 | 传了图/改了配置没动静 | 首次初始化未完成（`apply changes` 会跳过），或提交到了别的分支 | 先手动跑一次 `client setup`；以后提交到 `main` 自动触发 |
 | 周报 / 写稿没跑 | 未连接 Google 或没配 `DEEPSEEK_API_KEY` | 在开通页重连 Google 授权，或在仓库补 Secret |

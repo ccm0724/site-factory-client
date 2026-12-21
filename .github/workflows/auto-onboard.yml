@@ -36,8 +36,6 @@ jobs:
     timeout-minutes: 20
     env:
       DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       RADAR_LLM_BASE: https://api.deepseek.com
       RADAR_LLM_MODEL: deepseek-chat
     steps:
