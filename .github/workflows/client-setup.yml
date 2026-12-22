@@ -91,6 +91,15 @@ jobs:
             echo "未配置运营后台：跳过指标推送"
           fi
 
+      - name: Gemini 4 建站后复检
+        env:
+          XINGHE_API_KEY: ${{ secrets.XINGHE_API_KEY }}
+          XINGHE_MODEL: ${{ vars.XINGHE_MODEL }}
+          POST_BUILD_REVIEW_MODEL: gem-4-neon
+        run: |
+          node scripts/post_build_review.mjs || echo "Gemini 4 复检未完成（不影响网站上线）"
+          if [ -f state/post_build_review.md ]; then cat state/post_build_review.md >> "$GITHUB_STEP_SUMMARY"; fi
+
       - name: 提交初始化结果
         run: |
           git config user.name "site-factory-bot"

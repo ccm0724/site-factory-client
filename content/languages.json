@@ -1,0 +1,1046 @@
+{
+  "version": 1,
+  "default": "en-US",
+  "languages": [
+    {
+      "code": "en-US",
+      "prefix": "en",
+      "suffix": "us",
+      "name_zh": "英语（美国）",
+      "name_native": "English (United States)",
+      "english_name": "English (United States)",
+      "locale_name": "English (United States)",
+      "market_hint": "美国 / 英语市场（English）",
+      "timezone": "America/New_York",
+      "dir": "ltr",
+      "word_segmented": true,
+      "chars_per_word": 0,
+      "anchors": {
+        "products": "products",
+        "contact": "contact"
+      },
+      "market_fallback": "industrial applications",
+      "patterns": [
+        {
+          "id": "supplier",
+          "template": "supplier of {entity}"
+        },
+        {
+          "id": "manufacturer",
+          "template": "manufacturer of {entity}"
+        },
+        {
+          "id": "application",
+          "template": "{entity} for {market}"
+        },
+        {
+          "id": "how-to-choose",
+          "template": "how to choose {entity}"
+        },
+        {
+          "id": "price",
+          "template": "price of {entity}"
+        },
+        {
+          "id": "maintenance",
+          "template": "maintenance of {entity}"
+        }
+      ],
+      "ui": {
+        "cta": "Request a quote →",
+        "product_back": "← Back to products",
+        "product_cta_title": "Request a technical quote",
+        "product_cta_text": "Send us your project parameters and we will reply with sizing and a proposal within 24 h.",
+        "product_cta_button": "Request a quote →",
+        "product_specs": "Technical specifications",
+        "product_desc_suffix": "See the technical data sheet and request a quote.",
+        "article_back": "← Back to home",
+        "article_cta_title": "Need a technical quotation?",
+        "article_cta_text": "Send us your project parameters (flow rate, water type, effluent requirements) and we will send a technical proposal within 24 h.",
+        "article_cta_button": "Request a quote →",
+        "not_found_label": "Page not found",
+        "not_found_h1": "404 · Page not found",
+        "not_found_message": "The page you are looking for does not exist or has moved.",
+        "error_message": "An unexpected error occurred.",
+        "back_home": "Back to home",
+        "blog_kicker": "TECHNICAL BLOG",
+        "blog_title": "Guides & technical insights",
+        "blog_text": "Selection guides, material comparisons and real project experience.",
+        "readmore": "Read more →",
+        "founder_kicker": "MESSAGE FROM THE FOUNDER",
+        "founder_title": "Meet the founder",
+        "founder_caption": "Two minutes with our founder: the factory, the R&D team and why we stand behind every module we ship.",
+        "lead_success": "✓ Sent. We will reply within 24 hours.",
+        "lead_failure": "Could not send right now. Please try again later.",
+        "llms_products": "Products",
+        "llms_tagline": "Product catalog, technical guides and resources for buyers.",
+        "llms_full_suffix": "Complete summary",
+        "home_label": "Home",
+        "faq_heading": "Frequently asked questions",
+        "consent_text": "We use analytics cookies to understand which pages are useful. You can accept or reject them.",
+        "consent_accept": "Accept",
+        "consent_reject": "Reject"
+      }
+    },
+    {
+      "code": "es-MX",
+      "prefix": "es",
+      "suffix": "mx",
+      "name_zh": "西语（墨西哥 / 拉美）",
+      "name_native": "Español (México)",
+      "english_name": "Español (México)",
+      "locale_name": "Español (México)",
+      "market_hint": "墨西哥 / 拉美市场（Español de México）",
+      "timezone": "America/Mexico_City",
+      "dir": "ltr",
+      "word_segmented": true,
+      "chars_per_word": 0,
+      "anchors": {
+        "products": "productos",
+        "contact": "contacto"
+      },
+      "market_fallback": "aplicaciones industriales",
+      "patterns": [
+        {
+          "id": "proveedor",
+          "template": "proveedor de {entity}"
+        },
+        {
+          "id": "fabricante",
+          "template": "fabricante de {entity}"
+        },
+        {
+          "id": "aplicacion",
+          "template": "{entity} para {market}"
+        },
+        {
+          "id": "como-elegir",
+          "template": "cómo elegir {entity}"
+        },
+        {
+          "id": "precio",
+          "template": "precio de {entity}"
+        },
+        {
+          "id": "mantenimiento",
+          "template": "mantenimiento de {entity}"
+        }
+      ],
+      "ui": {
+        "cta": "Solicitar cotización →",
+        "product_back": "← Volver a productos",
+        "product_cta_title": "Solicitar cotización técnica",
+        "product_cta_text": "Envíenos los parámetros de su proyecto y le respondemos con dimensionamiento en 24 h.",
+        "product_cta_button": "Pedir cotización →",
+        "product_specs": "Especificaciones técnicas",
+        "product_desc_suffix": "Consulte la ficha técnica y solicite una cotización.",
+        "article_back": "← Volver al inicio",
+        "article_cta_title": "¿Necesita una cotización técnica?",
+        "article_cta_text": "Escríbanos con los parámetros de su proyecto (caudal, tipo de agua, requisitos de efluente) y le enviaremos una propuesta técnica en 24 h.",
+        "article_cta_button": "Solicitar cotización →",
+        "not_found_label": "Página no encontrada",
+        "not_found_h1": "404 · Página no encontrada",
+        "not_found_message": "La página que busca no existe o fue movida.",
+        "error_message": "Ocurrió un error inesperado.",
+        "back_home": "Volver al inicio",
+        "blog_kicker": "BLOG TÉCNICO",
+        "blog_title": "Guías y análisis técnicos",
+        "blog_text": "Selección de módulos, comparativas de materiales y experiencia de proyectos reales.",
+        "readmore": "Leer análisis →",
+        "founder_kicker": "MENSAJE DEL FUNDADOR",
+        "founder_title": "Conozca al fundador",
+        "founder_caption": "Dos minutos con nuestro fundador: la fábrica, el equipo de I+D y por qué confiamos cada módulo que embarcamos.",
+        "lead_success": "✓ Enviado. Le responderemos en 24 h.",
+        "lead_failure": "No se pudo enviar ahora. Intente de nuevo más tarde.",
+        "llms_products": "Productos",
+        "llms_tagline": "Catálogo de productos, guías técnicas y recursos para compradores.",
+        "llms_full_suffix": "Resumen completo",
+        "home_label": "Inicio",
+        "faq_heading": "Preguntas frecuentes",
+        "consent_text": "Usamos cookies de analítica para entender qué páginas son útiles. Puede aceptarlas o rechazarlas.",
+        "consent_accept": "Aceptar",
+        "consent_reject": "Rechazar"
+      }
+    },
+    {
+      "code": "pt-BR",
+      "prefix": "pt",
+      "suffix": "br",
+      "name_zh": "葡语（巴西）",
+      "name_native": "Português (Brasil)",
+      "english_name": "Português (Brasil)",
+      "locale_name": "Português (Brasil)",
+      "market_hint": "巴西市场（Português do Brasil）",
+      "timezone": "America/Sao_Paulo",
+      "dir": "ltr",
+      "word_segmented": true,
+      "chars_per_word": 0,
+      "anchors": {
+        "products": "produtos",
+        "contact": "contato"
+      },
+      "market_fallback": "aplicações industriais",
+      "patterns": [
+        {
+          "id": "fornecedor",
+          "template": "fornecedor de {entity}"
+        },
+        {
+          "id": "fabricante",
+          "template": "fabricante de {entity}"
+        },
+        {
+          "id": "aplicacao",
+          "template": "{entity} para {market}"
+        },
+        {
+          "id": "como-escolher",
+          "template": "como escolher {entity}"
+        },
+        {
+          "id": "preco",
+          "template": "preço de {entity}"
+        },
+        {
+          "id": "manutencao",
+          "template": "manutenção de {entity}"
+        }
+      ],
+      "ui": {
+        "cta": "Solicitar cotação →",
+        "product_back": "← Voltar aos produtos",
+        "product_cta_title": "Solicitar cotação técnica",
+        "product_cta_text": "Envie os parâmetros do seu projeto e responderemos com dimensionamento em até 24 h.",
+        "product_cta_button": "Pedir cotação →",
+        "product_specs": "Especificações técnicas",
+        "product_desc_suffix": "Consulte a ficha técnica e solicite uma cotação.",
+        "article_back": "← Voltar ao início",
+        "article_cta_title": "Precisa de uma cotação técnica?",
+        "article_cta_text": "Envie os parâmetros do seu projeto (vazão, tipo de efluente, requisitos de saída) e enviaremos uma proposta técnica em até 24 h.",
+        "article_cta_button": "Solicitar cotação →",
+        "not_found_label": "Página não encontrada",
+        "not_found_h1": "404 · Página não encontrada",
+        "not_found_message": "A página que você procura não existe ou foi movida.",
+        "error_message": "Ocorreu um erro inesperado.",
+        "back_home": "Voltar ao início",
+        "blog_kicker": "BLOG TÉCNICO",
+        "blog_title": "Guias e análises técnicas",
+        "blog_text": "Seleção de produtos, comparação de materiais e experiência em projetos reais.",
+        "readmore": "Ler análise →",
+        "founder_kicker": "MENSAGEM DO FUNDADOR",
+        "founder_title": "Conheça o fundador",
+        "founder_caption": "Dois minutos com nosso fundador: a fábrica, a equipe de P&D e por que confiamos em cada produto que entregamos.",
+        "lead_success": "✓ Enviado. Responderemos em até 24 h.",
+        "lead_failure": "Não foi possível enviar agora. Tente novamente mais tarde.",
+        "llms_products": "Produtos",
+        "llms_tagline": "Catálogo de produtos, guias técnicos e recursos para compradores.",
+        "llms_full_suffix": "Resumo completo",
+        "home_label": "Início",
+        "faq_heading": "Perguntas frequentes",
+        "consent_text": "Usamos cookies de análise para entender quais páginas são úteis. Você pode aceitá-los ou recusá-los.",
+        "consent_accept": "Aceitar",
+        "consent_reject": "Recusar"
+      }
+    },
+    {
+      "code": "fr-FR",
+      "prefix": "fr",
+      "suffix": "fr",
+      "name_zh": "法语（法国）",
+      "name_native": "Français (France)",
+      "english_name": "Français (France)",
+      "locale_name": "Français (France)",
+      "market_hint": "法国 / 法语市场（Français）",
+      "timezone": "Europe/Paris",
+      "dir": "ltr",
+      "word_segmented": true,
+      "chars_per_word": 0,
+      "anchors": {
+        "products": "produits",
+        "contact": "contact"
+      },
+      "market_fallback": "applications industrielles",
+      "patterns": [
+        {
+          "id": "fournisseur",
+          "template": "fournisseur de {entity}"
+        },
+        {
+          "id": "fabricant",
+          "template": "fabricant de {entity}"
+        },
+        {
+          "id": "application",
+          "template": "{entity} pour {market}"
+        },
+        {
+          "id": "comment-choisir",
+          "template": "comment choisir {entity}"
+        },
+        {
+          "id": "prix",
+          "template": "prix de {entity}"
+        },
+        {
+          "id": "maintenance",
+          "template": "maintenance de {entity}"
+        }
+      ],
+      "ui": {
+        "cta": "Demander un devis →",
+        "product_back": "← Retour aux produits",
+        "product_cta_title": "Demander un devis technique",
+        "product_cta_text": "Envoyez-nous les paramètres de votre projet ; nous répondons avec un dimensionnement sous 24 h.",
+        "product_cta_button": "Demander un devis →",
+        "product_specs": "Spécifications techniques",
+        "product_desc_suffix": "Consultez la fiche technique et demandez un devis.",
+        "article_back": "← Retour à l'accueil",
+        "article_cta_title": "Besoin d'un devis technique ?",
+        "article_cta_text": "Transmettez-nous les paramètres de votre projet (débit, type d'eau, exigences de rejet) ; nous vous envoyons une proposition technique sous 24 h.",
+        "article_cta_button": "Demander un devis →",
+        "not_found_label": "Page introuvable",
+        "not_found_h1": "404 · Page introuvable",
+        "not_found_message": "La page que vous recherchez n'existe pas ou a été déplacée.",
+        "error_message": "Une erreur inattendue s'est produite.",
+        "back_home": "Retour à l'accueil",
+        "blog_kicker": "BLOG TECHNIQUE",
+        "blog_title": "Guides et analyses techniques",
+        "blog_text": "Choix des produits, comparaisons de matériaux et retours d'expérience terrain.",
+        "readmore": "Lire l'analyse →",
+        "founder_kicker": "MESSAGE DU FONDATEUR",
+        "founder_title": "Rencontrez le fondateur",
+        "founder_caption": "Deux minutes avec notre fondateur : l'usine, l'équipe R&D et pourquoi nous assumons chaque module expédié.",
+        "lead_success": "✓ Envoyé. Nous vous répondrons sous 24 h.",
+        "lead_failure": "Envoi impossible pour le moment. Veuillez réessayer plus tard.",
+        "llms_products": "Produits",
+        "llms_tagline": "Catalogue produits, guides techniques et ressources pour acheteurs.",
+        "llms_full_suffix": "Résumé complet",
+        "home_label": "Accueil",
+        "faq_heading": "Questions fréquentes",
+        "consent_text": "Nous utilisons des cookies d'analyse pour savoir quelles pages sont utiles. Vous pouvez les accepter ou les refuser.",
+        "consent_accept": "Accepter",
+        "consent_reject": "Refuser"
+      }
+    },
+    {
+      "code": "de-DE",
+      "prefix": "de",
+      "suffix": "de",
+      "name_zh": "德语（德国）",
+      "name_native": "Deutsch (Deutschland)",
+      "english_name": "Deutsch (Deutschland)",
+      "locale_name": "Deutsch (Deutschland)",
+      "market_hint": "德国 / 德语市场（Deutsch）",
+      "timezone": "Europe/Berlin",
+      "dir": "ltr",
+      "word_segmented": true,
+      "chars_per_word": 0,
+      "anchors": {
+        "products": "produkte",
+        "contact": "kontakt"
+      },
+      "market_fallback": "industrielle Anwendungen",
+      "patterns": [
+        {
+          "id": "lieferant",
+          "template": "Lieferant für {entity}"
+        },
+        {
+          "id": "hersteller",
+          "template": "Hersteller von {entity}"
+        },
+        {
+          "id": "anwendung",
+          "template": "{entity} für {market}"
+        },
+        {
+          "id": "auswahl",
+          "template": "wie man {entity} auswählt"
+        },
+        {
+          "id": "preis",
+          "template": "Preis für {entity}"
+        },
+        {
+          "id": "wartung",
+          "template": "Wartung von {entity}"
+        }
+      ],
+      "ui": {
+        "cta": "Angebot anfordern →",
+        "product_back": "← Zurück zu den Produkten",
+        "product_cta_title": "Technisches Angebot anfordern",
+        "product_cta_text": "Senden Sie uns Ihre Projektparameter; wir antworten mit Auslegung und Angebot innerhalb von 24 h.",
+        "product_cta_button": "Angebot anfordern →",
+        "product_specs": "Technische Spezifikationen",
+        "product_desc_suffix": "Technisches Datenblatt ansehen und Angebot anfordern.",
+        "article_back": "← Zurück zur Startseite",
+        "article_cta_title": "Benötigen Sie ein technisches Angebot?",
+        "article_cta_text": "Senden Sie uns Ihre Projektparameter (Durchfluss, Wasserart, Ablaufanforderungen); wir senden Ihnen innerhalb von 24 h ein technisches Angebot.",
+        "article_cta_button": "Angebot anfordern →",
+        "not_found_label": "Seite nicht gefunden",
+        "not_found_h1": "404 · Seite nicht gefunden",
+        "not_found_message": "Die gesuchte Seite existiert nicht oder wurde verschoben.",
+        "error_message": "Ein unerwarteter Fehler ist aufgetreten.",
+        "back_home": "Zur Startseite",
+        "blog_kicker": "TECHNIKBLOG",
+        "blog_title": "Ratgeber & technische Analysen",
+        "blog_text": "Produktauswahl, Materialvergleiche und Erfahrungen aus realen Projekten.",
+        "readmore": "Analyse lesen →",
+        "founder_kicker": "BOTSCHAFT DES GRÜNDERS",
+        "founder_title": "Den Gründer kennenlernen",
+        "founder_caption": "Zwei Minuten mit unserem Gründer: das Werk, das F&E-Team und warum wir für jedes gelieferte Modul einstehen.",
+        "lead_success": "✓ Gesendet. Wir antworten innerhalb von 24 Stunden.",
+        "lead_failure": "Senden derzeit nicht möglich. Bitte später erneut versuchen.",
+        "llms_products": "Produkte",
+        "llms_tagline": "Produktkatalog, technische Leitfäden und Ressourcen für Einkäufer.",
+        "llms_full_suffix": "Vollständige Übersicht",
+        "home_label": "Startseite",
+        "faq_heading": "Häufige Fragen",
+        "consent_text": "Wir verwenden Analyse-Cookies, um zu verstehen, welche Seiten nützlich sind. Sie können sie akzeptieren oder ablehnen.",
+        "consent_accept": "Akzeptieren",
+        "consent_reject": "Ablehnen"
+      }
+    },
+    {
+      "code": "ru-RU",
+      "prefix": "ru",
+      "suffix": "ru",
+      "name_zh": "俄语（俄罗斯）",
+      "name_native": "Русский (Россия)",
+      "english_name": "Русский (Россия)",
+      "locale_name": "Русский (Россия)",
+      "market_hint": "俄罗斯 / 俄语市场（Русский）",
+      "timezone": "Europe/Moscow",
+      "dir": "ltr",
+      "word_segmented": true,
+      "chars_per_word": 0,
+      "anchors": {
+        "products": "produkty",
+        "contact": "kontakty"
+      },
+      "market_fallback": "промышленные применения",
+      "patterns": [
+        {
+          "id": "postavshchik",
+          "template": "поставщик {entity}"
+        },
+        {
+          "id": "proizvoditel",
+          "template": "производитель {entity}"
+        },
+        {
+          "id": "primenenie",
+          "template": "{entity} для {market}"
+        },
+        {
+          "id": "kak-vybrat",
+          "template": "как выбрать {entity}"
+        },
+        {
+          "id": "cena",
+          "template": "цена {entity}"
+        },
+        {
+          "id": "obsluzhivanie",
+          "template": "обслуживание {entity}"
+        }
+      ],
+      "ui": {
+        "cta": "Запросить предложение →",
+        "product_back": "← Назад к продукции",
+        "product_cta_title": "Запросить техническое предложение",
+        "product_cta_text": "Отправьте параметры проекта — ответим с расчётом и предложением в течение 24 ч.",
+        "product_cta_button": "Запросить предложение →",
+        "product_specs": "Технические характеристики",
+        "product_desc_suffix": "Смотрите технические характеристики и запрашивайте предложение.",
+        "article_back": "← На главную",
+        "article_cta_title": "Нужно техническое предложение?",
+        "article_cta_text": "Пришлите параметры проекта (расход, тип воды, требования к стокам) — подготовим техническое предложение в течение 24 ч.",
+        "article_cta_button": "Запросить предложение →",
+        "not_found_label": "Страница не найдена",
+        "not_found_h1": "404 · Страница не найдена",
+        "not_found_message": "Запрашиваемая страница не существует или была перемещена.",
+        "error_message": "Произошла непредвиденная ошибка.",
+        "back_home": "На главную",
+        "blog_kicker": "ТЕХНИЧЕСКИЙ БЛОГ",
+        "blog_title": "Руководства и технические обзоры",
+        "blog_text": "Подбор оборудования, сравнение материалов и опыт реальных проектов.",
+        "readmore": "Читать далее →",
+        "founder_kicker": "СЛОВО ОСНОВАТЕЛЯ",
+        "founder_title": "Знакомство с основателем",
+        "founder_caption": "Две минуты с основателем: завод, команда НИОКР и почему мы отвечаем за каждый отгруженный модуль.",
+        "lead_success": "✓ Отправлено. Ответим в течение 24 часов.",
+        "lead_failure": "Не удалось отправить. Попробуйте позже.",
+        "llms_products": "Продукция",
+        "llms_tagline": "Каталог продукции, технические руководства и материалы для закупщиков.",
+        "llms_full_suffix": "Полная версия",
+        "home_label": "Главная",
+        "faq_heading": "Часто задаваемые вопросы",
+        "consent_text": "Мы используем аналитические cookie, чтобы понимать, какие страницы полезны. Вы можете принять или отклонить их.",
+        "consent_accept": "Принять",
+        "consent_reject": "Отклонить"
+      }
+    },
+    {
+      "code": "ar-SA",
+      "prefix": "ar",
+      "suffix": "sa",
+      "name_zh": "阿拉伯语（沙特 / 海湾）",
+      "name_native": "العربية (السعودية)",
+      "english_name": "العربية (السعودية)",
+      "locale_name": "العربية (السعودية)",
+      "market_hint": "沙特 / 海湾市场（العربية）",
+      "timezone": "Asia/Riyadh",
+      "dir": "rtl",
+      "word_segmented": true,
+      "chars_per_word": 0,
+      "anchors": {
+        "products": "products",
+        "contact": "contact"
+      },
+      "market_fallback": "تطبيقات صناعية",
+      "patterns": [
+        {
+          "id": "supplier",
+          "template": "مورد {entity}"
+        },
+        {
+          "id": "manufacturer",
+          "template": "مصنع {entity}"
+        },
+        {
+          "id": "application",
+          "template": "{entity} لـ {market}"
+        },
+        {
+          "id": "how",
+          "template": "كيف تختار {entity}"
+        },
+        {
+          "id": "price",
+          "template": "سعر {entity}"
+        },
+        {
+          "id": "maintenance",
+          "template": "صيانة {entity}"
+        }
+      ],
+      "ui": {
+        "cta": "اطلب عرض سعر →",
+        "product_back": "→ العودة إلى المنتجات",
+        "product_cta_title": "اطلب عرض سعر فني",
+        "product_cta_text": "أرسل لنا معايير مشروعك وسنرد عليك بالتصميم والعرض خلال 24 ساعة.",
+        "product_cta_button": "اطلب عرض سعر →",
+        "product_specs": "المواصفات الفنية",
+        "product_desc_suffix": "اطّلع على بطاقة المواصفات الفنية واطلب عرض سعر.",
+        "article_back": "→ العودة إلى الرئيسية",
+        "article_cta_title": "هل تحتاج إلى عرض سعر فني؟",
+        "article_cta_text": "أرسل معايير مشروعك (التدفق، نوع المياه، متطلبات التصريف) وسنرسل لك عرضًا فنيًا خلال 24 ساعة.",
+        "article_cta_button": "اطلب عرض سعر →",
+        "not_found_label": "الصفحة غير موجودة",
+        "not_found_h1": "404 · الصفحة غير موجودة",
+        "not_found_message": "الصفحة التي تبحث عنها غير موجودة أو تم نقلها.",
+        "error_message": "حدث خطأ غير متوقع.",
+        "back_home": "العودة إلى الرئيسية",
+        "blog_kicker": "المدونة الفنية",
+        "blog_title": "أدلة وتحليلات فنية",
+        "blog_text": "اختيار المنتجات، ومقارنة المواد، وخبرات من مشاريع حقيقية.",
+        "readmore": "اقرأ التحليل →",
+        "founder_kicker": "كلمة المؤسس",
+        "founder_title": "تعرّف على المؤسس",
+        "founder_caption": "دقيقتان مع مؤسسنا: المصنع، وفريق البحث والتطوير، ولماذا نضمن كل وحدة نشحنها.",
+        "lead_success": "✓ تم الإرسال. سنرد خلال 24 ساعة.",
+        "lead_failure": "تعذّر الإرسال الآن. يرجى المحاولة لاحقًا.",
+        "llms_products": "المنتجات",
+        "llms_tagline": "كتالوج المنتجات والأدلة الفنية والموارد للمشترين.",
+        "llms_full_suffix": "الملخص الكامل",
+        "home_label": "الرئيسية",
+        "faq_heading": "الأسئلة الشائعة",
+        "consent_text": "نستخدم ملفات تعريف الارتباط التحليلية لفهم الصفحات المفيدة. يمكنك قبولها أو رفضها.",
+        "consent_accept": "قبول",
+        "consent_reject": "رفض"
+      }
+    },
+    {
+      "code": "tr-TR",
+      "prefix": "tr",
+      "suffix": "tr",
+      "name_zh": "土耳其语（土耳其）",
+      "name_native": "Türkçe (Türkiye)",
+      "english_name": "Türkçe (Türkiye)",
+      "locale_name": "Türkçe (Türkiye)",
+      "market_hint": "土耳其市场（Türkçe）",
+      "timezone": "Europe/Istanbul",
+      "dir": "ltr",
+      "word_segmented": true,
+      "chars_per_word": 0,
+      "anchors": {
+        "products": "urunler",
+        "contact": "iletisim"
+      },
+      "market_fallback": "endüstriyel uygulamalar",
+      "patterns": [
+        {
+          "id": "tedarikci",
+          "template": "tedarikçi {entity}"
+        },
+        {
+          "id": "uretici",
+          "template": "üretici {entity}"
+        },
+        {
+          "id": "uygulama",
+          "template": "{market} için {entity}"
+        },
+        {
+          "id": "nasil-secilir",
+          "template": "{entity} nasıl seçilir"
+        },
+        {
+          "id": "fiyat",
+          "template": "{entity} fiyatı"
+        },
+        {
+          "id": "bakim",
+          "template": "{entity} bakımı"
+        }
+      ],
+      "ui": {
+        "cta": "Teklif isteyin →",
+        "product_back": "← Ürünlere dön",
+        "product_cta_title": "Teknik teklif isteyin",
+        "product_cta_text": "Proje parametrelerinizi gönderin; 24 saat içinde boyutlandırma ve teklifle yanıt verelim.",
+        "product_cta_button": "Teklif isteyin →",
+        "product_specs": "Teknik özellikler",
+        "product_desc_suffix": "Teknik veri sayfasına bakın ve teklif isteyin.",
+        "article_back": "← Ana sayfaya dön",
+        "article_cta_title": "Teknik teklife ihtiyacınız var mı?",
+        "article_cta_text": "Proje parametrelerinizi (debİ, su tipi, çıkış gereksinimleri) gönderin; 24 saat içinde teknik teklif gönderelim.",
+        "article_cta_button": "Teklif isteyin →",
+        "not_found_label": "Sayfa bulunamadı",
+        "not_found_h1": "404 · Sayfa bulunamadı",
+        "not_found_message": "Aradığınız sayfa mevcut değil veya taşınmış.",
+        "error_message": "Beklenmeyen bir hata oluştu.",
+        "back_home": "Ana sayfaya dön",
+        "blog_kicker": "TEKNİK BLOG",
+        "blog_title": "Rehberler ve teknik analizler",
+        "blog_text": "Ürün seçimi, malzeme karşılaştırmaları ve gerçek proje deneyimleri.",
+        "readmore": "Analizi oku →",
+        "founder_kicker": "KURUCUNUN MESAJI",
+        "founder_title": "Kurucuyla tanışın",
+        "founder_caption": "Kurucumuzla iki dakika: fabrika, Ar-Ge ekibi ve sevk ettiğimiz her modülün arkasında neden duruyoruz.",
+        "lead_success": "✓ Gönderildi. 24 saat içinde yanıt vereceğiz.",
+        "lead_failure": "Şu anda gönderilemedi. Lütfen daha sonra tekrar deneyin.",
+        "llms_products": "Ürünler",
+        "llms_tagline": "Ürün kataloğu, teknik rehberler ve alıcılar için kaynaklar.",
+        "llms_full_suffix": "Tam özet",
+        "home_label": "Ana sayfa",
+        "faq_heading": "Sıkça sorulan sorular",
+        "consent_text": "Hangi sayfaların yararlı olduğunu anlamak için analiz çerezleri kullanıyoruz. Kabul edebilir veya reddedebilirsiniz.",
+        "consent_accept": "Kabul et",
+        "consent_reject": "Reddet"
+      }
+    },
+    {
+      "code": "id-ID",
+      "prefix": "id",
+      "suffix": "id",
+      "name_zh": "印尼语（印尼）",
+      "name_native": "Bahasa Indonesia",
+      "english_name": "Bahasa Indonesia (Indonesia)",
+      "locale_name": "Bahasa Indonesia (Indonesia)",
+      "market_hint": "印尼市场（Bahasa Indonesia）",
+      "timezone": "Asia/Jakarta",
+      "dir": "ltr",
+      "word_segmented": true,
+      "chars_per_word": 0,
+      "anchors": {
+        "products": "produk",
+        "contact": "kontak"
+      },
+      "market_fallback": "aplikasi industri",
+      "patterns": [
+        {
+          "id": "pemasok",
+          "template": "pemasok {entity}"
+        },
+        {
+          "id": "produsen",
+          "template": "produsen {entity}"
+        },
+        {
+          "id": "aplikasi",
+          "template": "{entity} untuk {market}"
+        },
+        {
+          "id": "cara-memilih",
+          "template": "cara memilih {entity}"
+        },
+        {
+          "id": "harga",
+          "template": "harga {entity}"
+        },
+        {
+          "id": "perawatan",
+          "template": "perawatan {entity}"
+        }
+      ],
+      "ui": {
+        "cta": "Minta penawaran →",
+        "product_back": "← Kembali ke produk",
+        "product_cta_title": "Minta penawaran teknis",
+        "product_cta_text": "Kirimkan parameter proyek Anda; kami akan membalas dengan perhitungan dan penawaran dalam 24 jam.",
+        "product_cta_button": "Minta penawaran →",
+        "product_specs": "Spesifikasi teknis",
+        "product_desc_suffix": "Lihat lembar data teknis dan minta penawaran.",
+        "article_back": "← Kembali ke beranda",
+        "article_cta_title": "Butuh penawaran teknis?",
+        "article_cta_text": "Kirimkan parameter proyek Anda (debit, jenis air, persyaratan efluen); kami akan mengirimkan proposal teknis dalam 24 jam.",
+        "article_cta_button": "Minta penawaran →",
+        "not_found_label": "Halaman tidak ditemukan",
+        "not_found_h1": "404 · Halaman tidak ditemukan",
+        "not_found_message": "Halaman yang Anda cari tidak ada atau telah dipindahkan.",
+        "error_message": "Terjadi kesalahan yang tidak terduga.",
+        "back_home": "Kembali ke beranda",
+        "blog_kicker": "BLOG TEKNIS",
+        "blog_title": "Panduan & analisis teknis",
+        "blog_text": "Pemilihan produk, perbandingan material, dan pengalaman proyek nyata.",
+        "readmore": "Baca analisis →",
+        "founder_kicker": "PESAN PENDIRI",
+        "founder_title": "Kenali pendiri",
+        "founder_caption": "Dua menit bersama pendiri kami: pabrik, tim R&D, dan alasan kami bertanggung jawab atas setiap modul yang dikirim.",
+        "lead_success": "✓ Terkirim. Kami akan membalas dalam 24 jam.",
+        "lead_failure": "Gagal mengirim sekarang. Silakan coba lagi nanti.",
+        "llms_products": "Produk",
+        "llms_tagline": "Katalog produk, panduan teknis, dan sumber daya untuk pembeli.",
+        "llms_full_suffix": "Ringkasan lengkap",
+        "home_label": "Beranda",
+        "faq_heading": "Pertanyaan yang sering diajukan",
+        "consent_text": "Kami menggunakan cookie analitik untuk memahami halaman mana yang berguna. Anda dapat menerima atau menolaknya.",
+        "consent_accept": "Terima",
+        "consent_reject": "Tolak"
+      }
+    },
+    {
+      "code": "th-TH",
+      "prefix": "th",
+      "suffix": "th",
+      "name_zh": "泰语（泰国）",
+      "name_native": "ไทย (ประเทศไทย)",
+      "english_name": "ไทย (ประเทศไทย)",
+      "locale_name": "ไทย (ประเทศไทย)",
+      "market_hint": "泰国市场（ภาษาไทย）",
+      "timezone": "Asia/Bangkok",
+      "dir": "ltr",
+      "word_segmented": false,
+      "chars_per_word": 3.5,
+      "anchors": {
+        "products": "products",
+        "contact": "contact"
+      },
+      "market_fallback": "การใช้งานในอุตสาหกรรม",
+      "patterns": [
+        {
+          "id": "supplier",
+          "template": "ผู้จำหน่าย {entity}"
+        },
+        {
+          "id": "manufacturer",
+          "template": "ผู้ผลิต {entity}"
+        },
+        {
+          "id": "application",
+          "template": "{entity} สำหรับ {market}"
+        },
+        {
+          "id": "how",
+          "template": "วิธีเลือก {entity}"
+        },
+        {
+          "id": "price",
+          "template": "ราคา {entity}"
+        },
+        {
+          "id": "maintenance",
+          "template": "การบำรุงรักษา {entity}"
+        }
+      ],
+      "ui": {
+        "cta": "ขอใบเสนอราคา →",
+        "product_back": "← กลับไปหน้าสินค้า",
+        "product_cta_title": "ขอใบเสนอราคาทางเทคนิค",
+        "product_cta_text": "ส่งพารามิเตอร์โครงการของคุณมาให้เรา แล้วเราจะตอบกลับพร้อมการคำนวณและข้อเสนอภายใน 24 ชม.",
+        "product_cta_button": "ขอใบเสนอราคา →",
+        "product_specs": "ข้อมูลทางเทคนิค",
+        "product_desc_suffix": "ดูเอกสารข้อมูลทางเทคนิคและขอใบเสนอราคา",
+        "article_back": "← กลับหน้าแรก",
+        "article_cta_title": "ต้องการใบเสนอราคาทางเทคนิคหรือไม่?",
+        "article_cta_text": "ส่งพารามิเตอร์โครงการ (อัตราการไหล ประเภทน้ำ ข้อกำหนดน้ำทิ้ง) แล้วเราจะส่งข้อเสนอทางเทคนิคภายใน 24 ชม.",
+        "article_cta_button": "ขอใบเสนอราคา →",
+        "not_found_label": "ไม่พบหน้า",
+        "not_found_h1": "404 · ไม่พบหน้า",
+        "not_found_message": "ไม่พบหน้าที่คุณค้นหาหรือหน้านั้นถูกย้ายแล้ว",
+        "error_message": "เกิดข้อผิดพลาดที่ไม่คาดคิด",
+        "back_home": "กลับหน้าแรก",
+        "blog_kicker": "บล็อกเทคนิค",
+        "blog_title": "คู่มือและบทวิเคราะห์ทางเทคนิค",
+        "blog_text": "การเลือกสินค้า การเปรียบเทียบวัสดุ และประสบการณ์จากโครงการจริง",
+        "readmore": "อ่านต่อ →",
+        "founder_kicker": "ข้อความจากผู้ก่อตั้ง",
+        "founder_title": "รู้จักผู้ก่อตั้ง",
+        "founder_caption": "สองนาทีกับผู้ก่อตั้ง: โรงงาน ทีมวิจัยและพัฒนา และเหตุผลที่เรามั่นใจในทุกโมดูลที่จัดส่ง",
+        "lead_success": "✓ ส่งแล้ว เราจะตอบกลับภายใน 24 ชั่วโมง",
+        "lead_failure": "ไม่สามารถส่งได้ในขณะนี้ โปรดลองอีกครั้งภายหลัง",
+        "llms_products": "สินค้า",
+        "llms_tagline": "แคตตาล็อกสินค้า คู่มือเทคนิค และแหล่งข้อมูลสำหรับผู้ซื้อ",
+        "llms_full_suffix": "สรุปฉบับเต็ม",
+        "home_label": "หน้าแรก",
+        "faq_heading": "คำถามที่พบบ่อย",
+        "consent_text": "เราใช้คุกกี้การวิเคราะห์เพื่อทำความเข้าใจว่าหน้าใดมีประโยชน์ คุณสามารถยอมรับหรือปฏิเสธได้",
+        "consent_accept": "ยอมรับ",
+        "consent_reject": "ปฏิเสธ"
+      }
+    },
+    {
+      "code": "vi-VN",
+      "prefix": "vi",
+      "suffix": "vn",
+      "name_zh": "越语（越南）",
+      "name_native": "Tiếng Việt (Việt Nam)",
+      "english_name": "Tiếng Việt (Việt Nam)",
+      "locale_name": "Tiếng Việt (Việt Nam)",
+      "market_hint": "越南市场（Tiếng Việt）",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "dir": "ltr",
+      "word_segmented": true,
+      "chars_per_word": 0,
+      "anchors": {
+        "products": "sanpham",
+        "contact": "lienhe"
+      },
+      "market_fallback": "ứng dụng công nghiệp",
+      "patterns": [
+        {
+          "id": "nha-cung-cap",
+          "template": "nhà cung cấp {entity}"
+        },
+        {
+          "id": "nha-san-xuat",
+          "template": "nhà sản xuất {entity}"
+        },
+        {
+          "id": "ung-dung",
+          "template": "{entity} cho {market}"
+        },
+        {
+          "id": "cach-chon",
+          "template": "cách chọn {entity}"
+        },
+        {
+          "id": "bao-gia",
+          "template": "báo giá {entity}"
+        },
+        {
+          "id": "bao-tri",
+          "template": "bảo trì {entity}"
+        }
+      ],
+      "ui": {
+        "cta": "Yêu cầu báo giá →",
+        "product_back": "← Về sản phẩm",
+        "product_cta_title": "Yêu cầu báo giá kỹ thuật",
+        "product_cta_text": "Gửi thông số dự án của bạn, chúng tôi phản hồi kèm tính toán trong 24 giờ.",
+        "product_cta_button": "Nhận báo giá →",
+        "product_specs": "Thông số kỹ thuật",
+        "product_desc_suffix": "Liên hệ để nhận thông số kỹ thuật và báo giá.",
+        "article_back": "← Về trang chủ",
+        "article_cta_title": "Bạn cần báo giá kỹ thuật?",
+        "article_cta_text": "Gửi thông số dự án (lưu lượng, loại nước thải, yêu cầu đầu ra), chúng tôi gửi đề xuất kỹ thuật trong 24 giờ.",
+        "article_cta_button": "Nhận báo giá →",
+        "not_found_label": "Không tìm thấy trang",
+        "not_found_h1": "404 · Không tìm thấy trang",
+        "not_found_message": "Trang bạn tìm không tồn tại hoặc đã được chuyển.",
+        "error_message": "Đã xảy ra lỗi không mong muốn.",
+        "back_home": "Về trang chủ",
+        "blog_kicker": "BLOG KỸ THUẬT",
+        "blog_title": "Hướng dẫn & phân tích kỹ thuật",
+        "blog_text": "Lựa chọn mô-đun, so sánh vật liệu và kinh nghiệm dự án thực tế.",
+        "readmore": "Đọc tiếp →",
+        "founder_kicker": "THÔNG ĐIỆP TỪ NHÀ SÁNG LẬP",
+        "founder_title": "Gặp gỡ nhà sáng lập",
+        "founder_caption": "Hai phút cùng nhà sáng lập: nhà máy, đội ngũ R&D và lý do chúng tôi tự tin với từng mô-đun xuất xưởng.",
+        "lead_success": "✓ Đã gửi. Chúng tôi sẽ phản hồi trong 24 giờ.",
+        "lead_failure": "Hiện chưa gửi được. Vui lòng thử lại sau.",
+        "llms_products": "Sản phẩm",
+        "llms_tagline": "Danh mục sản phẩm, hướng dẫn kỹ thuật và tài nguyên cho khách hàng.",
+        "llms_full_suffix": "Toàn bộ nội dung",
+        "home_label": "Trang chủ",
+        "faq_heading": "Câu hỏi thường gặp",
+        "consent_text": "Chúng tôi dùng cookie phân tích để biết nội dung nào hữu ích. Bạn có thể đồng ý hoặc từ chối.",
+        "consent_accept": "Đồng ý",
+        "consent_reject": "Từ chối"
+      }
+    },
+    {
+      "code": "ja-JP",
+      "prefix": "ja",
+      "suffix": "jp",
+      "name_zh": "日语（日本）",
+      "name_native": "日本語（日本）",
+      "english_name": "日本語（日本）",
+      "locale_name": "日本語（日本）",
+      "market_hint": "日本市场（日本語）",
+      "timezone": "Asia/Tokyo",
+      "dir": "ltr",
+      "word_segmented": false,
+      "chars_per_word": 2.0,
+      "anchors": {
+        "products": "products",
+        "contact": "contact"
+      },
+      "market_fallback": "産業用途",
+      "patterns": [
+        {
+          "id": "supplier",
+          "template": "{entity}のサプライヤー"
+        },
+        {
+          "id": "manufacturer",
+          "template": "{entity}のメーカー"
+        },
+        {
+          "id": "application",
+          "template": "{market}向け{entity}"
+        },
+        {
+          "id": "how",
+          "template": "{entity}の選び方"
+        },
+        {
+          "id": "price",
+          "template": "{entity}の価格"
+        },
+        {
+          "id": "maintenance",
+          "template": "{entity}のメンテナンス"
+        }
+      ],
+      "ui": {
+        "cta": "見積もりを依頼 →",
+        "product_back": "← 製品一覧へ戻る",
+        "product_cta_title": "技術見積もりを依頼",
+        "product_cta_text": "プロジェクトの条件をお送りください。24時間以内に選定計算とお見積もりをご返答します。",
+        "product_cta_button": "見積もりを依頼 →",
+        "product_specs": "技術仕様",
+        "product_desc_suffix": "技術データシートをご確認のうえ、お見積もりをご依頼ください。",
+        "article_back": "← トップへ戻る",
+        "article_cta_title": "技術見積もりが必要ですか？",
+        "article_cta_text": "プロジェクトの条件（流量、水質、放流基準）をお送りいただければ、24時間以内に技術提案をお送りします。",
+        "article_cta_button": "見積もりを依頼 →",
+        "not_found_label": "ページが見つかりません",
+        "not_found_h1": "404 · ページが見つかりません",
+        "not_found_message": "お探しのページは存在しないか、移動されました。",
+        "error_message": "予期しないエラーが発生しました。",
+        "back_home": "トップへ戻る",
+        "blog_kicker": "技術ブログ",
+        "blog_title": "ガイドと技術分析",
+        "blog_text": "製品選定、材料比較、実際のプロジェクト事例。",
+        "readmore": "続きを読む →",
+        "founder_kicker": "創業者からのメッセージ",
+        "founder_title": "創業者紹介",
+        "founder_caption": "創業者と2分間：工場、研究開発チーム、そして出荷するすべてのモジュールに自信がある理由。",
+        "lead_success": "✓ 送信しました。24時間以内にご返信します。",
+        "lead_failure": "現在送信できません。しばらくしてから再度お試しください。",
+        "llms_products": "製品",
+        "llms_tagline": "製品カタログ、技術ガイド、購買担当者向けリソース。",
+        "llms_full_suffix": "完全版",
+        "home_label": "トップ",
+        "faq_heading": "よくある質問",
+        "consent_text": "当社はどのページが役立つかを把握するため、分析用Cookieを使用します。同意または拒否できます。",
+        "consent_accept": "同意",
+        "consent_reject": "拒否"
+      }
+    },
+    {
+      "code": "ko-KR",
+      "prefix": "ko",
+      "suffix": "kr",
+      "name_zh": "韩语（韩国）",
+      "name_native": "한국어 (대한민국)",
+      "english_name": "한국어 (대한민국)",
+      "locale_name": "한국어 (대한민국)",
+      "market_hint": "韩国市场（한국어）",
+      "timezone": "Asia/Seoul",
+      "dir": "ltr",
+      "word_segmented": false,
+      "chars_per_word": 2.3,
+      "anchors": {
+        "products": "products",
+        "contact": "contact"
+      },
+      "market_fallback": "산업용 응용",
+      "patterns": [
+        {
+          "id": "supplier",
+          "template": "{entity} 공급업체"
+        },
+        {
+          "id": "manufacturer",
+          "template": "{entity} 제조사"
+        },
+        {
+          "id": "application",
+          "template": "{market}용 {entity}"
+        },
+        {
+          "id": "how",
+          "template": "{entity} 선택 방법"
+        },
+        {
+          "id": "price",
+          "template": "{entity} 가격"
+        },
+        {
+          "id": "maintenance",
+          "template": "{entity} 유지보수"
+        }
+      ],
+      "ui": {
+        "cta": "견적 요청 →",
+        "product_back": "← 제품 목록으로",
+        "product_cta_title": "기술 견적 요청",
+        "product_cta_text": "프로젝트 파라미터를 보내주시면 24시간 이내에 선정 계산과 견적으로 답변드립니다.",
+        "product_cta_button": "견적 요청 →",
+        "product_specs": "기술 사양",
+        "product_desc_suffix": "기술 데이터시트를 확인하고 견적을 요청하세요.",
+        "article_back": "← 홈으로",
+        "article_cta_title": "기술 견적이 필요하신가요?",
+        "article_cta_text": "프로젝트 파라미터(유량, 수질, 방류 기준)를 보내주시면 24시간 이내에 기술 제안서를 보내드립니다.",
+        "article_cta_button": "견적 요청 →",
+        "not_found_label": "페이지를 찾을 수 없습니다",
+        "not_found_h1": "404 · 페이지를 찾을 수 없습니다",
+        "not_found_message": "찾으시는 페이지가 없거나 이동되었습니다.",
+        "error_message": "예기치 않은 오류가 발생했습니다.",
+        "back_home": "홈으로",
+        "blog_kicker": "기술 블로그",
+        "blog_title": "가이드 & 기술 분석",
+        "blog_text": "제품 선정, 소재 비교, 실제 프로젝트 경험.",
+        "readmore": "자세히 보기 →",
+        "founder_kicker": "창립자 메시지",
+        "founder_title": "창립자를 만나보세요",
+        "founder_caption": "창립자와의 2분: 공장, R&D 팀, 그리고 출하하는 모든 모듈에 자신 있는 이유.",
+        "lead_success": "✓ 전송되었습니다. 24시간 이내에 답변드립니다.",
+        "lead_failure": "지금은 전송할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+        "llms_products": "제품",
+        "llms_tagline": "제품 카탈로그, 기술 가이드, 구매 담당자를 위한 자료.",
+        "llms_full_suffix": "전체 요약",
+        "home_label": "홈",
+        "faq_heading": "자주 묻는 질문",
+        "consent_text": "어떤 페이지가 유용한지 이해하기 위해 분석 쿠키를 사용합니다. 수락하거나 거부할 수 있습니다.",
+        "consent_accept": "수락",
+        "consent_reject": "거부"
+      }
+    }
+  ]
+}
