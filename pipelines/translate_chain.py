@@ -16,7 +16,7 @@ translate_chain.py — 三模型翻译链（编辑部模式）
   降级：B/C 未配置 key 时自动单道直通（A 版 + 标记"未经链审"）。
 
 配置来源 site-factory/.env：
-  DEEPSEEK_API_KEY / _BASE / _MODEL     —— A 道（必填）
+  DEEPSEEK_API_KEY（或 XINGHE_API_KEY）/ _BASE / _MODEL —— A 道（必填；默认走星核广场 DeepSeek-V4.1-Flash）
   CHAIN_B_KEY / CHAIN_B_BASE / CHAIN_B_MODEL  —— B 道（可选，OpenAI 兼容端点）
   CHAIN_C_KEY / CHAIN_C_BASE / CHAIN_C_MODEL  —— C 道（可选）
 术语锚：content/glossary.yaml 注入三道 prompt。
@@ -46,7 +46,7 @@ def load_env():
 ENV = load_env()
 
 ROUTES = {
-    "A": {"key": ENV.get("DEEPSEEK_API_KEY", ""), "base": ENV.get("DEEPSEEK_BASE", "https://api.deepseek.com"), "model": ENV.get("DEEPSEEK_MODEL", "deepseek-v4-flash")},
+    "A": {"key": ENV.get("DEEPSEEK_API_KEY") or ENV.get("XINGHE_API_KEY") or "", "base": ENV.get("DEEPSEEK_BASE", "https://api.lk888.ai/api/v1"), "model": ENV.get("DEEPSEEK_MODEL", "deepseek-v4.1-flash")},
     "B": {"key": ENV.get("CHAIN_B_KEY", ""), "base": ENV.get("CHAIN_B_BASE", ""), "model": ENV.get("CHAIN_B_MODEL", "")},
     "C": {"key": ENV.get("CHAIN_C_KEY", ""), "base": ENV.get("CHAIN_C_BASE", ""), "model": ENV.get("CHAIN_C_MODEL", "")},
 }

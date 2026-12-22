@@ -5,7 +5,7 @@
  * 客户只给「官网 URL + PPTX/文档/图片」，这一步自动完成：
  *   1) 拆解官网（同源 ≤6 页）与 content/materials/ 里的 PPTX/docx/xlsx/文本/图片（含 PPTX 内嵌图片）
  *   2) 规则识别（邮箱 / 电话 / 认证 / 年限 / 成立年 / 主色 / 主视觉图）
- *      + 可选 LLM 拆解（DeepSeek，DEEPSEEK_API_KEY；每条必须给原文逐字证据 + 数字必须在原文出现，否则丢弃）
+ *      + 可选 LLM 拆解（星核广场 DeepSeek-V4.1-Flash，DEEPSEEK_API_KEY / XINGHE_API_KEY；每条必须给原文逐字证据 + 数字必须在原文出现，否则丢弃）
  *   3) 与 client.config.yaml 里你已经填的值合并（已有的永远不覆盖）
  *   4) 产出 state/onboard_plan.json（机器读）+ state/onboard_missing.md（给人看的缺项清单）
  *      --apply ：把拆解结果填进 client.config.yaml 的空项（保留注释；products 只在为空时写入）
@@ -241,10 +241,10 @@ function parseJsonLoose(raw) {
 }
 
 async function callDeepSeekJson({ system, user, env = process.env, fetchImpl = globalThis.fetch }) {
-  const key = text(env.DEEPSEEK_API_KEY);
+  const key = text(env.DEEPSEEK_API_KEY) || text(env.XINGHE_API_KEY);
   if (!key) return null;
-  const base = String(env.RADAR_LLM_BASE || "https://api.deepseek.com").replace(/\/+$/, "");
-  const model = String(env.RADAR_LLM_MODEL || "deepseek-chat");
+  const base = String(env.RADAR_LLM_BASE || "https://api.lk888.ai/api/v1").replace(/\/+$/, "");
+  const model = String(env.RADAR_LLM_MODEL || "deepseek-v4.1-flash");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 120000);
   try {
@@ -541,8 +541,8 @@ export async function buildOnboardPlan(options = {}) {
         llmUsed = Boolean(llmRaw);
       } else {
         const env = options.env || process.env;
-        if (text(env.DEEPSEEK_API_KEY)) {
-          llmModel = String(env.RADAR_LLM_MODEL || "deepseek-chat");
+        if (text(env.DEEPSEEK_API_KEY) || text(env.XINGHE_API_KEY)) {
+          llmModel = String(env.RADAR_LLM_MODEL || "deepseek-v4.1-flash");
           llmRaw = await callDeepSeekJson({ ...prompt, env, fetchImpl: options.fetchImpl });
           llmUsed = Boolean(llmRaw);
         }

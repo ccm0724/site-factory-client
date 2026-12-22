@@ -324,8 +324,8 @@ export function checkEnv(env = process.env) {
   }
   const admin = text(env.OPS_ADMIN_KEY);
   if (admin && admin.length < 16) errors.push("OPS_ADMIN_KEY 太短：请设置一串至少 16 位的随机字符（建议 24 位以上，字母数字混排）");
-  if (!text(env.DEEPSEEK_API_KEY)) {
-    warnings.push("未配置 DEEPSEEK_API_KEY：网站仍可建站发布，但每周自动写稿会跳过（想开启就补这个 Secret）");
+  if (!text(env.XINGHE_API_KEY) && !text(env.DEEPSEEK_API_KEY)) {
+    warnings.push("未配置 XINGHE_API_KEY（星核广场 Key）：网站仍可建站发布，但每周自动写稿会跳过（开通页会自动填入，或手动补这个 Secret）");
   }
   const googleOAuth = text(env.GOOGLE_CREDENTIALS_JSON);
   const gsc = text(env.GSC_SERVICE_ACCOUNT_JSON);

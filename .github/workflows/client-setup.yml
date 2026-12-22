@@ -22,13 +22,15 @@ jobs:
       OPS_ADMIN_KEY: ${{ secrets.OPS_ADMIN_KEY }}
       OPS_GH_TOKEN: ${{ secrets.OPS_GH_TOKEN }}
       OPS_GH_REPO: ${{ secrets.OPS_GH_REPO }}
-      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      DEEPSEEK_API_KEY: ${{ secrets.XINGHE_API_KEY }}
       GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
       GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
       DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
       INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
-      RADAR_LLM_BASE: https://api.deepseek.com
-      RADAR_LLM_MODEL: deepseek-chat
+      RADAR_LLM_BASE: https://api.lk888.ai/api/v1
+      DEEPSEEK_BASE: https://api.lk888.ai/api/v1
+      RADAR_LLM_MODEL: deepseek-v4.1-flash
+      DEEPSEEK_MODEL: deepseek-v4.1-flash
       SEO_MCP_DIR: ${{ runner.temp }}/google-seo-mcp
     steps:
       - uses: actions/checkout@v4

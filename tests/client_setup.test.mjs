@@ -151,7 +151,7 @@ test("checkEnv: 必需的 Secret 缺失/太短会报错，选填缺失只提醒"
   assert.ok(bad.errors.some((e) => e.includes("CLOUDFLARE_API_TOKEN")));
   assert.ok(bad.errors.some((e) => e.includes("CLOUDFLARE_ACCOUNT_ID")));
   assert.ok(bad.errors.some((e) => e.includes("OPS_ADMIN_KEY")));
-  assert.ok(bad.warnings.some((w) => w.includes("DEEPSEEK_API_KEY")));
+  assert.ok(bad.warnings.some((w) => w.includes("XINGHE_API_KEY")));
   assert.ok(bad.warnings.some((w) => w.includes("GSC_SERVICE_ACCOUNT_JSON")));
   assert.ok(bad.warnings.some((w) => w.includes("DINGTALK_WEBHOOK_URL")));
 
@@ -173,7 +173,7 @@ test("checkEnv: 全部配好时零错误；带合法 GSC JSON 不报警", () => 
     CLOUDFLARE_API_TOKEN: "token",
     CLOUDFLARE_ACCOUNT_ID: "account",
     OPS_ADMIN_KEY: "0123456789abcdef01234567",
-    DEEPSEEK_API_KEY: "sk-xxx",
+    XINGHE_API_KEY: "sk-xxx",
     GSC_SERVICE_ACCOUNT_JSON: gsc,
     DINGTALK_WEBHOOK_URL: "https://oapi.dingtalk.com/robot/send?access_token=x",
   });

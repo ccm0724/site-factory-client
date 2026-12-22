@@ -39,9 +39,11 @@ jobs:
       INPUT_TOPIC: ${{ github.event.inputs.topic || 'auto' }}
       INPUT_WEBSITE_URL: ${{ github.event.inputs.website_url || '' }}
       INPUT_PUBLISH: ${{ github.event.inputs.publish || 'true' }}
-      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-      RADAR_LLM_BASE: https://api.deepseek.com
-      RADAR_LLM_MODEL: deepseek-chat
+      DEEPSEEK_API_KEY: ${{ secrets.XINGHE_API_KEY }}
+      RADAR_LLM_BASE: https://api.lk888.ai/api/v1
+      DEEPSEEK_BASE: https://api.lk888.ai/api/v1
+      RADAR_LLM_MODEL: deepseek-v4.1-flash
+      DEEPSEEK_MODEL: deepseek-v4.1-flash
       DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
     steps:
       - uses: actions/checkout@v4
@@ -59,13 +61,13 @@ jobs:
         id: ctx
         run: node scripts/ci_prepare.mjs --github-env
 
-      - name: Skip when not initialized or DeepSeek is not configured
+      - name: Skip when not initialized or Xinghe key is not configured
         if: steps.ctx.outputs.setup_ready != '1' || env.DEEPSEEK_API_KEY == ''
         run: |
           if [ "${{ steps.ctx.outputs.setup_ready }}" != "1" ]; then
             echo "尚未完成初始化：请先到 Actions →「client setup」点一次 Run workflow。"
           else
-            echo "未配置 DEEPSEEK_API_KEY：跳过本次自动写稿（补上 Secret 后每周四自动生效）。"
+            echo "未配置 XINGHE_API_KEY（星核广场 Key）：跳过本次自动写稿（开通页会自动填入，或手动补 Secret 后每周四自动生效）。"
           fi
 
       - name: Resolve target site

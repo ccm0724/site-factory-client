@@ -6,14 +6,14 @@
  *   1) 读/建 content/facts/<site>.yaml（事实库）；缺则自动调用 content_facts.mjs 生成
  *   2) 确定选题：--topic auto（先选题池里 available/planned 的；没有就让 LLM 从事实库新提一个）
  *      / --topic <id|slug> / 或直接 --title --keyword --slug
- *   3) 调 DeepSeek 生成 {title, description, body_markdown, used_fact_ids}
+ *   3) 调星核广场的 DeepSeek-V4.1-Flash 生成 {title, description, body_markdown, used_fact_ids}
  *   4) 用 content_evidence.validateArticle 校验（数字/认证锚定、结构、FAQ、术语、站内链接、字数…）；不通过自动让模型修一次
  *   5) 通过后：
  *      - 默认写候选 content/candidates/<site>/<slug>.md
  *      - --publish 写正式稿 content/drafts/<site>/<slug>.md、回写选题池、记录 state/content_review.json、推钉钉
  *
  * 环境变量：
- *   DEEPSEEK_API_KEY / RADAR_LLM_BASE（默认 https://api.deepseek.com）/ RADAR_LLM_MODEL（默认 deepseek-chat）
+ *   DEEPSEEK_API_KEY（或 XINGHE_API_KEY，优先 DEEPSEEK_API_KEY）/ RADAR_LLM_BASE（默认 https://api.lk888.ai/api/v1）/ RADAR_LLM_MODEL（默认 deepseek-v4.1-flash）
  *   DINGTALK_WEBHOOK_URL 等告警地址（可选，发布后推送）
  *
  * 用法：
@@ -137,10 +137,10 @@ async function readDraftMetas(root, site) {
 }
 
 async function callDeepSeek(messages, { temperature = 0.3, timeoutMs = 120000 } = {}) {
-  const apiKey = String(process.env.DEEPSEEK_API_KEY || "").trim();
-  if (!apiKey) throw new Error("缺少 DEEPSEEK_API_KEY（本地测试请在环境变量中临时提供）");
-  const base = String(process.env.RADAR_LLM_BASE || "https://api.deepseek.com").replace(/\/+$/, "");
-  const model = String(process.env.RADAR_LLM_MODEL || "deepseek-chat");
+  const apiKey = String(process.env.DEEPSEEK_API_KEY || process.env.XINGHE_API_KEY || "").trim();
+  if (!apiKey) throw new Error("缺少 DEEPSEEK_API_KEY / XINGHE_API_KEY（统一走星核广场，本地测试请在环境变量中临时提供）");
+  const base = String(process.env.RADAR_LLM_BASE || "https://api.lk888.ai/api/v1").replace(/\/+$/, "");
+  const model = String(process.env.RADAR_LLM_MODEL || "deepseek-v4.1-flash");
   const response = await fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },

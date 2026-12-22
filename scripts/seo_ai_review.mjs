@@ -13,8 +13,8 @@
  *                                   [--print-url] [--mcp-dir <dir>]
  *
  * 环境变量：
- *   DEEPSEEK_API_KEY         DeepSeek API key（必需，--dry-run 也调用；缺则跳过）
- *   RADAR_LLM_BASE / RADAR_LLM_MODEL  默认 https://api.deepseek.com / deepseek-chat
+ *   DEEPSEEK_API_KEY         实际传 XINGHE_API_KEY（星核广场 Key，统一走星核；必需，--dry-run 也调用；缺则跳过）
+ *   RADAR_LLM_BASE / RADAR_LLM_MODEL  默认 https://api.lk888.ai/api/v1 / deepseek-v4.1-flash
  *   SEO_MCP_DIR              google-seo-mcp 目录（默认 ../google-seo-mcp；不可用则跳过取证）
  *   OPS_BASE_URL             运营后台地址（缺省读取 state/infra.json 的 ops_base_url），OPS_ADMIN_KEY 管理员密钥
  *   钉钉等 Webhook 变量   见 scripts/notify.mjs（DINGTALK_WEBHOOK_URL 等）
@@ -335,10 +335,10 @@ function buildPrompt({ site, lang, brand, candidates, digest, evidenceByRoute, m
 }
 
 async function callDeepSeek({ system, user }) {
-  const apiKey = String(process.env.DEEPSEEK_API_KEY || "").trim();
-  if (!apiKey) throw new Error("缺少 DEEPSEEK_API_KEY");
-  const base = String(process.env.RADAR_LLM_BASE || "https://api.deepseek.com").replace(/\/+$/, "");
-  const model = String(process.env.RADAR_LLM_MODEL || "deepseek-chat");
+  const apiKey = String(process.env.DEEPSEEK_API_KEY || process.env.XINGHE_API_KEY || "").trim();
+  if (!apiKey) throw new Error("缺少 DEEPSEEK_API_KEY / XINGHE_API_KEY（星核广场 Key）");
+  const base = String(process.env.RADAR_LLM_BASE || "https://api.lk888.ai/api/v1").replace(/\/+$/, "");
+  const model = String(process.env.RADAR_LLM_MODEL || "deepseek-v4.1-flash");
   const response = await fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },

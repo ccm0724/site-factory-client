@@ -13,7 +13,7 @@
 |---|---|---|
 | GitHub 账号 | 用本模板新建一个你自己的网站仓库 | 必须 |
 | Cloudflare 账号 | 用来托管网站和运营后台（免费额度足够） | 必须 |
-| DeepSeek 账号 | 写文章用（按量付费，很便宜） | 想自动写稿就必须 |
+| 星核广场 API Key | 建站后 Gemini 4 复检（避免 AI 机翻味）、素材不够时 AI 生成高清图片兜底；拆解资料/写文章/SEO 也共用（调 DeepSeek-V4.1-Flash） | 必须 |
 | 钉钉群机器人 | 接收周报、待确认提醒、故障告警 | 选填（建议） |
 | Google 账号 | 接入搜索数据（GSC/GA4）后，周报才有搜索数据 | 选填（建议） |
 
@@ -134,8 +134,7 @@ glossary: []
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API 令牌（见下方 A） | 必须 |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账号 ID（见下方 A） | 必须 |
 | `OPS_ADMIN_KEY` | 你自己设的一串随机字符（**≥16 位**，建议 24 位字母数字混排；后台登录和管理密钥都用它，请存好） | 必须 |
-| `DEEPSEEK_API_KEY` | DeepSeek API Key（见下方 B） | 自动写稿必须 |
-| `XINGHE_API_KEY` | 星核广场 API Key（见下方 B2；一个 Key 管三件事：建站后 Gemini 4 复检、以后加语种/翻译文案、后续 AI 生图） | 必须（开通页会自动写入） |
+| `XINGHE_API_KEY` | 星核广场 API Key（见下方 B；**重要**：建站后自动调 Gemini 4 复检避免 AI 机翻味、素材不够时 AI 生成高清图兜底；拆解资料/写稿/SEO 也共用它） | 必须（开通页会自动写入） |
 | `DINGTALK_WEBHOOK_URL` | 钉钉群机器人 Webhook 地址（见下方 C） | 选填 |
 | `GOOGLE_CREDENTIALS_JSON` | 用开通页「连接 Google 授权」时自动写入（无需手工填）；也可手工填 Google 授权 JSON（`authorized_user`） | 自动写入 |
 | `GSC_SERVICE_ACCOUNT_JSON` | Google 服务账号 JSON 全文（手工方式，见下方 D；与 `GOOGLE_CREDENTIALS_JSON` 二选一） | 选填 |
@@ -154,14 +153,11 @@ glossary: []
    - Continue → Create Token → 复制令牌（只显示一次）→ 填到 `CLOUDFLARE_API_TOKEN`。
 3. 刚注册的 Cloudflare 账号如果用 API 首次创建 Workers 子域失败：打开 Cloudflare 控制台 → **Workers & Pages** → 按提示点一次开通 Workers（免费），再重跑初始化即可。
 
-### B. DeepSeek（自动写稿）
-1. 打开 https://platform.deepseek.com → 注册/登录 → 充值少量（几元即可用很久）。
-2. **API keys** → Create new API key → 复制 → 填到 `DEEPSEEK_API_KEY`。
-
-### B2. 星核广场（建站后 Gemini 4 复检 / 以后加语种 / 后续 AI 生图，三件事共用一个 Key）
+### B. 星核广场 API Key（一个 Key 管两件事 + 写稿/SEO 共用）
 1. 打开 https://nnn.lk888.ai/ → 用你自己的账号注册 / 登录 → 在控制台创建一个 API Key（通常 `sk-` 开头）。
 2. 复制后填到 `XINGHE_API_KEY`（走开通页的，开通页里填过就会自动写进这里，不用再手工加）。
-3. 费用直接在你自己的星核账号里结算；这个 Key 同时负责：① 建站/重建完成后自动用 Gemini 4 复检成品页面；② 以后加语种时自动翻译文案；③ 后续 AI 生成图片素材（生图）。没配时复检与加语种会自动跳过，不阻塞上线。
+3. 费用直接在你自己的星核账号里结算。这个 Key 主要管两件重要的事：① 建站/重建完成后自动调 Gemini 4 复检成品页面（检查并改掉生硬表达，避免 AI 机翻味）；② 素材不够时 AI 生成高清图片兜底（缺产品图 / 配图时自动补上）。
+4. **不用再单独申请 DeepSeek 账号或填 DeepSeek Key**：自动拆解资料、写文章、SEO 诊断统一走这个星核 Key，调 DeepSeek-V4.1-Flash 模型（客户仓库工作流已配好）。没配 `XINGHE_API_KEY` 时写稿、复检与生图会自动跳过，不阻塞上线。
 
 ### C. 钉钉群机器人（接收提醒 / 点确认）
 1. 钉钉建一个群（只有自己也可以）→ 群设置 → 机器人 → 添加机器人 → **自定义（Webhook）**。
@@ -198,7 +194,7 @@ glossary: []
 
 不想手工填完整配置时用这个方式。**最省事的是直接用开通网页的极简模式**（开通页登录后默认就是它）：
 
-1. 打开开通页 → **连接 GitHub**、填运行密钥（Cloudflare、DeepSeek；钉钉、Google 选填）。
+1. 打开开通页 → **连接 GitHub**、填运行密钥（星核广场 Key（重要，一个 Key 管复检/生图，写稿 SEO 也共用）、Cloudflare Token（粘贴后自动校验并填 Account ID）；钉钉、Google 选填）。
 2. 填客户**官网地址**，把业务资料直接**拖进去**：业务介绍 PPTX、PDF（文字版）、DOCX、XLSX 和实拍图（最多 6 个，单个文档 ≤20MB、图片 16KB–8MB，合计 ≤30MB；超过 20MB 的 PPT 建议另存为 PDF 再传）。
 3. 点「**开始自动拆解并建站**」后就不用管了，页面自动跟踪：
    - **还差信息** → 页面直接列出缺项：能填的直接在输入框填（如年限、市场、认证），主视觉图/产品资料可拖拽补传 → 点「保存并继续自动建站」，会自动重新拆解；
@@ -257,11 +253,11 @@ glossary: []
 | 配置体检提示「GitHub Secret 缺少 XXX」 | 对应 Secret 没加或名字打错 | 按上面第 4 步补上（注意大小写完全一致） |
 | 「还没找到可用的首屏主视觉图」 | 没上传图，或图片太小/太窄（<1200×480 或 <16KB） | 往 `content/materials/` 传一张横版实拍大图再跑 |
 | 「Cloudflare Token 权限不够或无效」 | API Token 权限没勾全 | 重新建 Token，按 A 步骤勾 4 条权限 |
-| 「星核广场 API Key 还没填 / 无效」或复检、加语种没跑 | `XINGHE_API_KEY` 没配、复制不完整，或星核账号余额不足 | 到 https://nnn.lk888.ai/ 控制台复制 / 新建 Key，填到仓库 Settings → Secrets 的 `XINGHE_API_KEY`；确认账号有余额 |
+| 「星核广场 API Key 还没填 / 无效」或复检、生图没跑 | `XINGHE_API_KEY` 没配、复制不完整，或星核账号余额不足 | 到 https://nnn.lk888.ai/ 控制台复制 / 新建 Key，填到仓库 Settings → Secrets 的 `XINGHE_API_KEY`；确认账号有余额 |
 | 自定义域名打不开 / 拨测未通过 | 域名还没绑定、DNS 没生效，或域名没接入 Cloudflare | 建议直接跑 Actions → **bind domain**；若报「还没接入 Cloudflare」，先到 Cloudflare 添加站点并改注册商 NS；没绑好前可把 `site.domain` 清空先用 pages.dev |
 | 绑定域名提示「Cloudflare Token 权限不够」 | Token 缺 Zone → DNS:Edit 权限（或域名在别的 Cloudflare 账号下） | 重新建 Token 时在 Zone 权限里加上对应域名的 DNS:Edit；或先把这个域名的 DNS 放到当前账号 |
 | 改了 `client.config.yaml` 没有自动重跑 | 首次初始化还没完成，或改的不是 `main` 分支 | 首次请先跑一次「client setup」；以后提交到 `main` 会自动触发（Actions 里的 **apply changes**） |
 | 初始化步骤「执行失败」 | 看日志最后 5 行中文提示，通常是配置表还有空项 | 按提示补 `client.config.yaml` 后重跑 |
-| 周报/写稿没运行 | 没连接 Google（`GOOGLE_CREDENTIALS_JSON` / `GSC_SERVICE_ACCOUNT_JSON` 都为空）/ 没配 `DEEPSEEK_API_KEY` | 想开启就补对应 Secret，或重新走开通页连接 Google，下次定时自动生效 |
+| 周报/写稿没运行 | 没连接 Google（`GOOGLE_CREDENTIALS_JSON` / `GSC_SERVICE_ACCOUNT_JSON` 都为空）/ 没配 `XINGHE_API_KEY`（写稿与 SEO 也走星核 Key） | 想开启就补对应 Secret，或重新走开通页连接 Google，下次定时自动生效 |
 
 有需要帮忙：把这次 Actions 运行链接发给服务方即可。
