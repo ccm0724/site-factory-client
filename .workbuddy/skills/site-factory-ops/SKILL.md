@@ -1,6 +1,6 @@
 ---
 name: site-factory-ops
-description: Site Factory 自动化建站客户全流程助手（开通陪跑 / 官网+PPTX 自动拆解开通 / 接管浏览器建 Cloudflare Token / Google 一键授权 / 钉钉机器人手建指引 / 绑定正式域名 / 上下架产品与改资料 / 常见报错排查）。当客户说“我要开通 Site Factory 建站”“我只有官网和公司介绍 PPTX，帮我自动建站”“Cloudflare 的 Token 不会建，帮我弄”“帮我绑定自己的域名”“把某个产品下架/加一个产品”“网站没更新/初始化报错了”时使用。
+description: Site Factory 自动化建站客户全流程助手（开通陪跑 / 官网+PPTX 自动拆解开通 / 星核广场 Key 与 Cloudflare Token 三步指引 / Google 一键授权 / 钉钉机器人手建指引 / 绑定正式域名 / 上下架产品与改资料 / 常见报错排查）。当客户说“我要开通 Site Factory 建站”“我只有官网和公司介绍 PPTX，帮我自动建站”“星核广场 Key 是什么、怎么填”“Cloudflare 的 Token 怎么建”“帮我绑定自己的域名”“把某个产品下架/加一个产品”“网站没更新/初始化报错了”时使用。
 ---
 
 # Site Factory 建站助手（WorkBuddy 技能）
@@ -38,29 +38,25 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
    - 事实 4 项（交期、产能/业绩、认证、响应时间）必须真实；没有的不要编，让客户给真实值。
    - 至少 2 个产品、每条至少 1 条真实规格/卖点；语言用目标市场语言（支持 13 种：es-MX 西语 / vi-VN 越语 / en-US 英语 / pt-BR 葡语 / fr-FR 法语 / de-DE 德语 / ru-RU 俄语 / ar-SA 阿语 / tr-TR 土耳其语 / id-ID 印尼语 / th-TH 泰语 / ja-JP 日语 / ko-KR 韩语）。
    - 至少 1 张横版实拍图（宽 ≥1200px、高 ≥480px、≥16KB，上传到开通页的图片区，页面会自动传进仓库 `content/materials/`）。
-3. **Cloudflare**：客户已点「连接 Cloudflare 授权」就跳过；否则按场景 2 接管建 Token。
-4. **DeepSeek Key**：客户自己到 platform.deepseek.com 充值并创建 Key（付费，不能代充），粘贴进开通页。
-5. **Google**：点「连接 Google 授权」→ 选账号 → 未验证提示点继续 → 勾选全部权限 → 允许（约 1 分钟）；不想接可先跳过，以后补。
-6. **钉钉（选填）**：客户自己按页面「3 步建机器人」操作，把 Webhook 粘回来点「测试连接」；客户不想弄可不填，不影响上线。
-7. **提交并等待**：结果页会显示各步骤进度（建仓 → 写配置 → 传图 → 写密钥 → 初始化 → 上线），成功后把网站地址和后台密钥提醒客户保存。
+3. **星核广场 Key（必须，客户自己注册）**：一个 Key 同时管三件事——① 建站完成后自动用 Gemini 4 复检；② 以后自动增加语种 / 翻译文案；③ 后续 AI 生成图片素材（生图）。让客户打开开通页上的注册链接（https://nnn.lk888.ai/ ）用**自己的账号**注册 / 登录 → 在控制台创建 API Key → 粘贴进开通页「星核广场 API Key」。费用走客户自己的星核账号；Key 只保存到客户仓库 Secret `XINGHE_API_KEY`，开通页不留存。**不要让客户把 Key 发到对话里**。
+4. **Cloudflare**：客户已点「连接 Cloudflare 授权」就跳过；否则按场景 2 的三步指引（点预填权限创建页 → 复制 Token → 粘贴后页面自动校验并填好 Account ID）。
+5. **DeepSeek Key**：客户自己到 platform.deepseek.com 充值并创建 Key（付费，不能代充），粘贴进开通页。
+6. **Google**：点「连接 Google 授权」→ 选账号 → 未验证提示点继续 → 勾选全部权限 → 允许（约 1 分钟）；不想接可先跳过，以后补。
+7. **钉钉（选填）**：客户自己按页面「3 步建机器人」操作，把 Webhook 粘回来点「测试连接」；客户不想弄可不填，不影响上线。
+8. **提交并等待**：结果页会显示各步骤进度（建仓 → 写配置 → 传图 → 写密钥 → 初始化 → 上线），成功后把网站地址和后台密钥提醒客户保存。
 
-## 场景 2：接管浏览器帮客户建 Cloudflare API Token（没有域名也能用）
+## 场景 2：Cloudflare API Token 三步建好（没有域名也能用）
 
-前提：客户已在浏览器登录 Cloudflare（没登录就停下等客户登录）。
+Cloudflare 一键授权要等服务方开通页挂上自有域名后才能启用；现在用页面内置的三步极简流程，**不需要接管浏览器**（WorkBuddy 另开浏览器容易把客户前面填的内容弄丢）：
 
-1. 打开 `https://dash.cloudflare.com/profile/api-tokens`。
-2. 点 **Create Token** → 页面最下面 **Custom token** → **Get started**。
-3. Token name：`site-factory 自动建站`。
-4. Permissions 依次添加 4 条：
-   - Account → Account Settings → Read
-   - Account → Cloudflare Pages → Edit
-   - Account → Workers Scripts → Edit
-   - Account → Workers KV Storage → Edit
-5. Account Resources 选客户自己的账号 → **Continue to summary** → **Create Token** → 复制 Token。
-6. 把 Token 填进开通页「Cloudflare API Token」；Account ID 在 Cloudflare 控制台右侧栏（或 Manage account 页）复制，填进「Cloudflare Account ID」。
-7. 提醒客户：Token 只交给开通页，不要发到群里。可继续用 `/user/tokens/verify` 或后续开通步骤验证是否有效。
+1. 客户已登录 / 注册好 Cloudflare 免费账号（没账号点开通页上的注册链接，免费）。
+2. 在开通页点「打开已预填好 4 项权限的创建页」（链接已自动带上权限和名称，打开后在 Cloudflare 控制台核对 4 项权限齐全：Account Settings 读、Cloudflare Pages 编辑、Workers Scripts 编辑、Workers KV Storage 编辑）→ 滑到最下面点 **Continue to summary** → **Create Token** → 复制 Token（只显示一次）。
+3. 把 Token 粘进开通页「Cloudflare API Token」输入框。页面会自动调 Worker `/api/cf/token/verify` 校验 Token，并**自动填好 Account ID**（显示「✓ Token 有效，已自动填好 Account ID」即可）。
+- 若客户非要手工建：`https://dash.cloudflare.com/profile/api-tokens` → Create Token → 最下面 Custom token → Get started → 名称 `site-factory 自动建站` → 勾上述 4 项权限 → Account Resources 选客户自己的账号 → Continue to summary → Create Token。
+- 若提示 Token 有效但读不到账号：缺「Account → Account Settings → Read」权限，按第 2 步用预填权限链接重建一个。
+- 提醒客户：Token 只交给开通页，不要发到群里。Account ID 若手动填，在 Cloudflare 控制台右侧栏 / Manage account 页复制，32 位十六进制字符。
 
-> 这也是 Cloudflare 一键授权暂时没启用时的替代方案（一键授权需要服务方有域名做归属验证；等有了域名就能省掉这一步）。
+> 等开通页迁移到自有域名并完成 Cloudflare OAuth 客户端域名归属验证后，会直接换成「点一下授权」，届时本场景整段可省。
 > 钉钉机器人让客户手建即可，不需要接管桌面客户端；页面已有 3 步指引 +「测试连接」。
 
 ## 场景 3：绑定客户自己的正式域名
@@ -95,7 +91,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 适合客户还不想/不会手工填完整 `client.config.yaml`：客户给「官网 URL + 业务介绍 PPTX/PDF（或 Word/Excel/文字/图片）」，系统自动拆解、填配置；齐了就自动建站，不齐就生成缺项清单，客户补传资料后自动继续。
 
 **首选：引导客户走开通页极简模式（纯点网页，最省事）**——开通页登录后默认就是该模式：
-1. 客户打开开通页 → 连接 GitHub → 填运行密钥（Cloudflare、DeepSeek；钉钉/Google 选填）。
+1. 客户打开开通页 → 连接 GitHub → 填运行密钥（星核广场 Key、Cloudflare Token、DeepSeek Key；钉钉/Google 选填）。星核广场 Key 由客户自己注册，一个 Key 管建站后 Gemini 4 复检、以后加语种/翻译、后续 AI 生图三件事。
 2. 填官网地址 + 拖拽上传资料（PPTX / PDF 文字版 / DOCX / XLSX / 图片，最多 6 个、单个文档 ≤20MB、图片 ≤8MB、合计 ≤30MB；超过 20MB 的 PPT 建议另存为 PDF 再传）。
 3. 点「开始自动拆解并建站」；页面自动显示进度：
    - 缺项：页面直接列出，能填的输入框填、图/资料可拖拽补传 → 点「保存并继续自动建站」；
@@ -125,7 +121,8 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 | `auto onboard` 没有跑或提示跳过 | 还没启用自动拆解（首次需手动 Run workflow），或已完成初始化（后续由 `apply changes` 负责） | Actions → auto onboard → Run workflow；已上线的站改配置会自动重建 |
 | 开通页上传的 PDF 提示「没有可抽取的文字」 | 扫描件/图片版 PDF 无文字层，或字体未带 ToUnicode 映射 | 换成文字版 PDF / PPTX / Word，或把关键参数写成 `.txt/.md` 一起上传（PDF 内嵌图片仍会被抽出当素材） |
 | `auto onboard` 列了一堆缺项 | 官网/资料原文里没有这些信息（系统不编造） | 按 `state/onboard_missing.md` 向客户要真实答案：补传资料或改 `client.config.yaml` 后提交 |
-| 「Cloudflare Token 权限不够或无效」 | Token 没勾全 4 项或选错账号 | 重按场景 2 新建 Token，在仓库 Settings → Secrets 更新 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` |
+| 「Cloudflare Token 权限不够或无效」 | Token 没勾全 4 项或选错账号 | 重按场景 2 用预填权限创建页新建 Token，在仓库 Settings → Secrets 更新 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` |
+| 「星核广场 API Key 还没填 / 无效」 | 没填或 Key 复制不完整，或星核账号余额不足 | 到星核广场控制台重新创建 / 复制 Key 粘进开通页；在仓库 Settings → Secrets 更新 `XINGHE_API_KEY`；余额不足先充值 |
 | 「还没找到可用的首屏主视觉图」 | 没传图或图片太小/太窄 | 传 ≥1200×480、≥16KB 的横版实拍图到 `content/materials/` |
 | 传了图/改了配置没动静 | 首次初始化未完成（`apply changes` 会跳过），或提交到了别的分支 | 先手动跑一次 `client setup`；以后提交到 `main` 自动触发 |
 | 周报 / 写稿没跑 | 未连接 Google 或没配 `DEEPSEEK_API_KEY` | 在开通页重连 Google 授权，或在仓库补 Secret |
