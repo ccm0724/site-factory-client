@@ -12,7 +12,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 
 ## 关键入口（客户自己的东西都在客户自己账号里）
 
-- 托管开通页：`https://onboard.guijukeji.com/start`（根域名 `https://onboard.guijukeji.com` 是公开介绍首页，点「开始开通」进入；客户在这里点「连接 GitHub 授权」→ 填表 → 提交 → 等 5–8 分钟上线）
+- 托管开通页：`https://onboard.guijukeji.com/start`（根域名 `https://onboard.guijukeji.com` 是公开介绍首页，点「开始开通」进入；旧地址 `https://site-factory-onboard.18968057775.workers.dev` 仍可用。客户在开通页点「连接 GitHub 授权」→ 填表 → 提交 → 等 5–8 分钟上线）
 - **先确认是客户本人的仓库（站点名字不是钥匙）**：客户只报站点名/网址时，不要当成已授权——在客户已登录的浏览器里打开 `https://github.com`，从**当前登录账号自己的仓库列表**里找开通时建的私有仓库（仓库名是开通时填的；也可让客户打开开通结果页的「你的 GitHub 仓库」）；找不到就请客户给仓库地址或先登录自己的账号。GitHub 页面右上角头像/用户名不是客户本人 → 立即停下，提醒客户切换账号。
 - 客户仓库：`https://github.com/<客户的 GitHub 用户名>/<仓库名>`（开通时自动创建的私有仓）
 - 开通结果页会给：网站地址（`https://<project>.pages.dev`）、运营后台（`<ops_base_url>/admin`）、**一次性显示的后台管理密钥**（提醒客户立刻保存）
