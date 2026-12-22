@@ -12,7 +12,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 
 ## 关键入口（客户自己的东西都在客户自己账号里）
 
-- 托管开通页：`https://onboard.guijukeji.com`（客户在这里点「连接 GitHub 授权」→ 填表 → 提交 → 等 5–8 分钟上线；旧地址 `https://site-factory-onboard.18968057775.workers.dev` 仍可用）
+- 托管开通页：`https://onboard.guijukeji.com/start`（根域名 `https://onboard.guijukeji.com` 是公开介绍首页，点「开始开通」进入；客户在这里点「连接 GitHub 授权」→ 填表 → 提交 → 等 5–8 分钟上线）
 - **先确认是客户本人的仓库（站点名字不是钥匙）**：客户只报站点名/网址时，不要当成已授权——在客户已登录的浏览器里打开 `https://github.com`，从**当前登录账号自己的仓库列表**里找开通时建的私有仓库（仓库名是开通时填的；也可让客户打开开通结果页的「你的 GitHub 仓库」）；找不到就请客户给仓库地址或先登录自己的账号。GitHub 页面右上角头像/用户名不是客户本人 → 立即停下，提醒客户切换账号。
 - 客户仓库：`https://github.com/<客户的 GitHub 用户名>/<仓库名>`（开通时自动创建的私有仓）
 - 开通结果页会给：网站地址（`https://<project>.pages.dev`）、运营后台（`<ops_base_url>/admin`）、**一次性显示的后台管理密钥**（提醒客户立刻保存）
@@ -46,7 +46,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 
 ## 场景 2：Cloudflare 授权（优先一键授权；页面若是手工 Token 模式才走下面三步）
 
-**首选：点一下「连接 Cloudflare 授权」**（开通页已挂到 `https://onboard.guijukeji.com` 并完成 Cloudflare OAuth 客户端域名验证、设为 public，已启用）：
+**首选：点一下「连接 Cloudflare 授权」**（开通页已挂到 `https://onboard.guijukeji.com/start` 并完成 Cloudflare OAuth 客户端域名验证、设为 public，已启用）：
 1. 客户在开通页点「连接 Cloudflare 授权」→ 若没登录 Cloudflare 先登录（免费账号即可；Google/邮箱登录都行）。
 2. 在 Cloudflare 同意页核对应用名「site-factory 一键授权」→ 点 **Allow / 允许**（客户会看到 6 项权限：Workers 编辑、Workers KV Storage 编辑、Pages 编辑、Account API Tokens 编辑、Account Settings 读取、Memberships 读取）。
 3. 自动跳回开通页，显示已连接（Account ID 等自动填好）→ 直接去提交。
@@ -94,7 +94,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 适合客户还不想/不会手工填完整 `client.config.yaml`：客户给「官网 URL + 业务介绍 PPTX/PDF（或 Word/Excel/文字/图片）」，系统自动拆解、填配置；齐了就自动建站，不齐就生成缺项清单，客户补传资料后自动继续。
 
 **首选：引导客户走开通页极简模式（纯点网页，最省事）**——开通页登录后默认就是该模式：
-1. 客户打开开通页 `https://onboard.guijukeji.com` → 连接 GitHub → 连接 Cloudflare 授权（一键授权，点 Allow 即可）→ 填星核广场 Key；钉钉/Google 选填。星核广场 Key 由客户自己注册（重要），一个 Key 管两件事：建站完成后自动调 Gemini 4 复检（避免 AI 机翻味）、素材不够时 AI 生成高清图片兜底；拆解资料/写稿/SEO 也共用它（DeepSeek-V4.1-Flash），不用再填 DeepSeek Key。
+1. 客户打开开通页 `https://onboard.guijukeji.com/start`（或在首页 `https://onboard.guijukeji.com` 点「开始开通」）→ 连接 GitHub → 连接 Cloudflare 授权（一键授权，点 Allow 即可）→ 填星核广场 Key；钉钉/Google 选填。星核广场 Key 由客户自己注册（重要），一个 Key 管两件事：建站完成后自动调 Gemini 4 复检（避免 AI 机翻味）、素材不够时 AI 生成高清图片兜底；拆解资料/写稿/SEO 也共用它（DeepSeek-V4.1-Flash），不用再填 DeepSeek Key。
 2. 填官网地址 + 拖拽上传资料（PPTX / PDF 文字版 / DOCX / XLSX / 图片，最多 6 个、单个文档 ≤20MB、图片 ≤8MB、合计 ≤30MB；超过 20MB 的 PPT 建议另存为 PDF 再传）。
 3. 点「开始自动拆解并建站」；页面自动显示进度：
    - 缺项：页面直接列出，能填的输入框填、图/资料可拖拽补传 → 点「保存并继续自动建站」；
