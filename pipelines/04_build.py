@@ -20,6 +20,7 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(BASE, "pipelines"))
 from lib_yaml import load_yaml
 from lib_sites import ConfigError, plan_groups, remove_tree, site_base_path, site_url, site_dist_dir
+from lib_langs import all_contact_anchors, all_ui, anchors, dir_attr, ui as lang_ui
 
 # 建站骨架：第二屏「关键事实条」标记区块（内容由 content/site-facts.yaml 渲染）
 TRUST_STRIP_RE = re.compile(
@@ -478,7 +479,7 @@ def main():
         # 4.7 询盘表单接运营后台 /lead（留言集中到 ops 后台）
         idx_html = open(idx_path, encoding="utf-8").read()
         if ops_lead_url:
-            idx_html = _wire_lead_form(idx_html, sid, ops_lead_url)
+            idx_html = _wire_lead_form(idx_html, sid, ops_lead_url, lang)
             open(idx_path, "w", encoding="utf-8").write(idx_html)
         else:
             log.append("  ! 询盘表单未接入后台：缺少 OPS_LEAD_URL 或 state/infra.json")
@@ -610,7 +611,17 @@ def _ga4_snippet(ga4_id):
 
 
 def _consent_banner_snippet():
-    """Consent Mode v2 banner (localized es/vi/en). Stored in localStorage; no external requests."""
+    """Consent Mode v2 banner (copy per language from content/languages.json). Stored in localStorage; no external requests."""
+    texts = all_ui("consent_text")
+    accepts = all_ui("consent_accept")
+    rejects = all_ui("consent_reject")
+    table = {pre: {"text": t, "accept": accepts.get(pre, ""), "reject": rejects.get(pre, "")} for pre, t in texts.items()}
+    table.setdefault("en", {
+        "text": "We use analytics cookies to understand which pages are useful. You can accept or reject them.",
+        "accept": "Accept",
+        "reject": "Reject",
+    })
+    copy_js = json.dumps(table, ensure_ascii=False).replace("</", "<\\/")
     return r"""
 <!-- SKELETON:CONSENT_BANNER:START (Consent Mode v2 · EEA/UK/CH) -->
 <div data-consent-banner role="dialog" aria-live="polite" aria-label="Consent" style="display:none;position:fixed;left:16px;right:16px;bottom:16px;z-index:9999;max-width:680px;margin:0 auto;background:#0a2a4a;color:#fff;border-radius:14px;padding:16px 18px;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;box-shadow:0 10px 34px rgba(0,0,0,.28);font:14px/1.55 system-ui,-apple-system,sans-serif">
@@ -631,12 +642,10 @@ def _consent_banner_snippet():
   if(stored==='granted'||stored==='denied'){apply(stored);return;}
   var box=document.querySelector('[data-consent-banner]');
   if(!box)return;
+  var copyTable=__CONSENT_COPY__;
   var lang=(document.documentElement.lang||'en').toLowerCase();
-  var copy=lang.indexOf('es')===0
-    ?{text:'Usamos cookies de analítica para entender qué páginas son útiles. Puede aceptarlas o rechazarlas.',accept:'Aceptar',reject:'Rechazar'}
-    :lang.indexOf('vi')===0
-      ?{text:'Chúng tôi dùng cookie phân tích để biết nội dung nào hữu ích. Bạn có thể đồng ý hoặc từ chối.',accept:'Đồng ý',reject:'Từ chối'}
-      :{text:'We use analytics cookies to understand which pages are useful. You can accept or reject them.',accept:'Accept',reject:'Reject'};
+  var pre=lang.split('-')[0];
+  var copy=copyTable[pre]||copyTable['en']||{text:'We use analytics cookies to understand which pages are useful. You can accept or reject them.',accept:'Accept',reject:'Reject'};
   box.querySelector('[data-consent-text]').textContent=copy.text;
   box.querySelector('[data-consent-choice="granted"]').textContent=copy.accept;
   box.querySelector('[data-consent-choice="denied"]').textContent=copy.reject;
@@ -652,11 +661,12 @@ def _consent_banner_snippet():
 })();
 </script>
 <!-- SKELETON:CONSENT_BANNER:END -->
-"""
+""".replace("__CONSENT_COPY__", copy_js)
 
 
 def _tracking_snippet():
     """Delegated click events for the event contract (docs/event-contract.md)."""
+    contact_re = "|".join("#" + re.escape(a) for a in all_contact_anchors()) or "#contact"
     return r"""
 <!-- SKELETON:TRACKING:START (event contract: docs/event-contract.md) -->
 <script>
@@ -674,12 +684,12 @@ def _tracking_snippet():
     if(/^mailto:/i.test(href)) track('contact_email', {});
     else if(/wa\.me|api\.whatsapp\.com|whatsapp:/i.test(href)) track('contact_whatsapp', {});
     else if(/^products\//i.test(href)) track('select_item', {label: href});
-    else if(/(^|\/)(#contacto|#lienhe|#contact)$/i.test(href) && /btn|nav-cta|more/i.test(el.className || '')) track('rfq_cta_click', {label: String(el.textContent || '').replace(/\s+/g,' ').trim().slice(0, 80)});
+    else if(/(^|\/)(__CONTACT_ANCHORS__)$/i.test(href) && /btn|nav-cta|more/i.test(el.className || '')) track('rfq_cta_click', {label: String(el.textContent || '').replace(/\s+/g,' ').trim().slice(0, 80)});
   });
 })();
 </script>
 <!-- SKELETON:TRACKING:END -->
-"""
+""".replace("__CONTACT_ANCHORS__", contact_re)
 
 
 def _inject_ga4(root, ga4_id):
@@ -763,15 +773,10 @@ def _inject_founder_video(html, sid, lang):
     vid = os.path.join(BASE, "sites", sid, "video", "founder.mp4")
     if not os.path.exists(vid):
         return html, None
-    es = lang.startswith("es")
-    if es:
-        kicker, h2 = "MENSAJE DEL FUNDADOR", "Conozca al fundador"
-        cap = ("Dos minutos con nuestro fundador: la fábrica, el equipo de I+D y por qué confiamos "
-               "cada módulo que embarcamos.")
-    else:
-        kicker, h2 = "THÔNG ĐIỆP TỪ NHÀ SẢNG LẬP", "Gặp gỡ nhà sáng lập"
-        cap = ("Hai phút cùng nhà sáng lập: nhà máy, đội ngũ R&D và lý do chúng tôi tự tin với "
-               "từng mô-đun xuất xưởng.")
+    copy = lang_ui(lang)
+    kicker = copy.get("founder_kicker") or "FROM THE FOUNDER"
+    h2 = copy.get("founder_title") or "Meet the founder"
+    cap = copy.get("founder_caption") or ""
     css = """
 <style>
   .fv-sec{padding:64px 0;background:linear-gradient(180deg,#0d2233,#0a2a4a)}
@@ -806,17 +811,19 @@ def _inject_founder_video(html, sid, lang):
     return html, "注入失败（无 FAQ 锚点）"
 
 
-def _wire_lead_form(html, sid, lead_url):
+def _wire_lead_form(html, sid, lead_url, lang="es-MX"):
     """把站点询盘表单接运营后台 /lead：无刷新提交 + 留言入库（后台「客户留言」板块可见）。
     兼容：<form id="quoteForm">（两套模板的询盘表单均带此 id；无表单则注入轻量留言入口）。
+    成功/失败提示与联系锚点按站点语言取（content/languages.json）。
     """
-    is_vi = sid.endswith("vi-vn")
-    success = "✓ Đã gửi. Chúng tôi sẽ phản hồi trong 24 giờ." if is_vi else "✓ Enviado. Le responderemos en 24 h."
-    failure = "No se pudo enviar ahora. Intente de nuevo más tarde." if not is_vi else "Hiện chưa gửi được. Vui lòng thử lại sau."
+    copy = lang_ui(lang)
+    success = copy.get("lead_success") or "✓ Enviado. Le responderemos en 24 h."
+    failure = copy.get("lead_failure") or "No se pudo enviar ahora. Intente de nuevo más tarde."
+    contact_anchor = anchors(lang).get("contact", "contact")
     js = f"""
 <script>
 (function(){{
-  var f=document.getElementById('quoteForm')||document.querySelector('#contacto form,#lienhe form,form');
+  var f=document.getElementById('quoteForm')||document.querySelector('#__CONTACT_ID__ form,form');
   if(!f)return;
   f.addEventListener('submit',function(e){{
     e.preventDefault();
@@ -844,6 +851,7 @@ def _wire_lead_form(html, sid, lead_url):
 }})();
 </script>
 """
+    js = js.replace("__CONTACT_ID__", contact_anchor)
     if "</body>" in html:
         html = html.replace("</body>", js + "</body>", 1)
     return html
@@ -902,7 +910,8 @@ def _render_catalog(html, sid, lang):
         )
         return html, f"{len(act)} 款在售（{hid} 下架不渲染）", act
 
-    if sid.endswith("es-mx"):
+    contact_anchor = anchors(lang).get("contact", "contact")
+    if re.search(r'<section[^>]*id="productos"', html or ""):
         # 模板A：替换 #productos 内 .grid 整段（卡片链到产品内页）
         cards = []
         for p in act:
@@ -952,7 +961,7 @@ def _render_catalog(html, sid, lang):
         <div class="specs">
 {specs}
         </div>
-        <a class="more" href="#lienhe">{_esc(loc.get('cta',''))}</a>
+        <a class="more" href="#{contact_anchor}">{_esc(loc.get('cta',''))}</a>
       </div>
     </div>''')
             else:
@@ -1000,7 +1009,10 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
     url = f"https://{domain}/products/{sku}/"
     img = f"https://{domain}/{p.get('image','')}"
     bullets = loc.get("bullets", [])
-    is_a = lang.lower().startswith("es")
+    copy = lang_ui(lang)
+    lan_anchors = anchors(lang)
+    is_vi = lang.lower().startswith("vi")
+    page_dir = dir_attr(lang)
 
     # 规格（取 bullets：有冒号/单位的首词当 key）
     spec_rows = "".join(
@@ -1008,13 +1020,10 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
         for b in bullets)
 
     desc = " ".join(bullets[:2])
-    if is_a:
-        desc = f"{name}: {desc} Consulte la ficha técnica y solicite una cotización."
-    else:
-        desc = f"{name}: {desc} Liên hệ để nhận thông số kỹ thuật và báo giá."
+    desc = f"{name}: {desc} {copy.get('product_desc_suffix', '')}".strip()
     desc = _within_chars(desc, 155)
-    back_href = "/#productos" if is_a else "/#sanpham"
-    contact_href = "/#contacto" if is_a else "/#lienhe"
+    back_href = f"/#{lan_anchors.get('products', 'products')}"
+    contact_href = f"/#{lan_anchors.get('contact', 'contact')}"
     company = profile.get("company") if isinstance(profile, dict) else {}
     company = company if isinstance(company, dict) else {}
     brand_name = str(company.get("brand") or company.get("name_en") or company.get("name_zh") or _brand_name()).strip()
@@ -1027,7 +1036,7 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
         "manufacturer": {"@type": "Organization", "name": maker_name},
     }
 
-    if is_a:
+    if not is_vi:
         hero_css = """<style>
   .pp-hero{background:linear-gradient(100deg,rgba(10,42,74,.97),rgba(13,58,99,.9) 55%,rgba(26,143,201,.6));color:#fff;padding:50px 0 40px}
   .pp-hero .wrap{max-width:860px;margin:0 auto;padding:0 24px}
@@ -1047,8 +1056,7 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
   .pp-cta a{background:#12b287;color:#fff;text-decoration:none;padding:11px 24px;border-radius:999px;font-weight:600}
   .pp-back{display:inline-block;margin-bottom:20px;color:#1a8fc9;text-decoration:none;font-weight:600}
 </style>"""
-        back_txt, cta_h, cta_p, cta_b = "← Volver a productos", "Solicitar cotización técnica", "Envíenos los parámetros de su proyecto y le respondemos con dimensionamiento en 24 h.", "Pedir cotización →"
-        spec_h = "Especificaciones técnicas"
+        spec_h = copy.get("product_specs", "Technical specifications")
     else:
         hero_css = """<style>
   .pp-hero{background:linear-gradient(100deg,#0b3a34,#0e4a41 60%,#116355);color:#fff;padding:50px 0 40px}
@@ -1069,11 +1077,14 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
   .pp-cta a{background:#e8762c;color:#fff;text-decoration:none;padding:11px 24px;border-radius:999px;font-weight:600}
   .pp-back{display:inline-block;margin-bottom:20px;color:#e8762c;text-decoration:none;font-weight:600}
 </style>"""
-        back_txt, cta_h, cta_p, cta_b = "← Về sản phẩm", "Yêu cầu báo giá kỹ thuật", "Gửi thông số dự án của bạn, chúng tôi phản hồi kèm tính toán trong 24 giờ.", "Nhận báo giá →"
-        spec_h = "Thông số kỹ thuật"
+        spec_h = copy.get("product_specs", "Technical specifications")
+    back_txt = copy.get("product_back", "← Back to products")
+    cta_h = copy.get("product_cta_title", "Request a technical quote")
+    cta_p = copy.get("product_cta_text", "")
+    cta_b = copy.get("product_cta_button", "Request a quote →")
 
     html = f"""<!DOCTYPE html>
-<html lang="{lang}">
+<html lang="{lang}"{page_dir}>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1191,19 +1202,13 @@ def _article_page(head, foot, head_assets, fm, body, sid, lang, domain, date):
     slug = fm["slug"]
     url = f"https://{domain}/{slug}/"
     desc = fm.get("description") or _excerpt(body, 150)
-    is_es = lang.lower().startswith("es")
-    if is_es:
-        back_txt = "← Volver al inicio"
-        cta_h = "¿Necesita una cotización de módulos MBR?"
-        cta_p = "Escríbanos con los parámetros de su proyecto (caudal, tipo de agua, requisitos de efluente) y le enviaremos una propuesta técnica en 24&nbsp;h."
-        cta_b = "Solicitar cotización →"
-        contact_href = "/#contacto"
-    else:
-        back_txt = "← Về trang chủ"
-        cta_h = "Bạn cần báo giá mô-đun màng MBR?"
-        cta_p = "Gửi thông số dự án (lưu lượng, loại nước thải, yêu cầu đầu ra), chúng tôi gửi đề xuất kỹ thuật trong 24&nbsp;giờ."
-        cta_b = "Nhận báo giá →"
-        contact_href = "/#lienhe"
+    copy = lang_ui(lang)
+    back_txt = copy.get("article_back", "← Back to home")
+    cta_h = copy.get("article_cta_title", "Need a technical quote?")
+    cta_p = copy.get("article_cta_text", "")
+    cta_b = copy.get("article_cta_button", "Request a quote →")
+    contact_href = f"/#{anchors(lang).get('contact', 'contact')}"
+    page_dir = dir_attr(lang)
     article_css = """
 <style>
   .art-hero{background:linear-gradient(100deg,rgba(10,42,74,.97),rgba(13,58,99,.9) 55%,rgba(26,143,201,.6));color:#fff;padding:58px 0 46px}
@@ -1228,7 +1233,7 @@ def _article_page(head, foot, head_assets, fm, body, sid, lang, domain, date):
 </style>
 """
     html = f"""<!DOCTYPE html>
-<html lang="{lang}">
+<html lang="{lang}"{page_dir}>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1535,7 +1540,8 @@ def _tool_page(head, foot, head_assets, tool, registry, profile, sid, lang, doma
     url = f"https://{domain}/tools/{tool['id']}/"
     title = _title_tag(copy["meta_title"], brand)
     description = _within_chars(copy["meta_description"], 165)
-    contact_href = "/#contacto" if lang.lower().startswith("es") else "/#lienhe"
+    contact_href = f"/#{anchors(lang).get('contact', 'contact')}"
+    page_dir = dir_attr(lang)
     web_app = _tool_schema(tool, copy, brand, url, lang)
     breadcrumb = _breadcrumb_schema(
         copy["home_label"],
@@ -1554,7 +1560,7 @@ def _tool_page(head, foot, head_assets, tool, registry, profile, sid, lang, doma
     image = _default_share_image(sid, domain)
 
     return f"""<!DOCTYPE html>
-<html lang="{lang}">
+<html lang="{lang}"{page_dir}>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1661,6 +1667,7 @@ def _tools_index_page(head, foot, head_assets, tools, registry, profile, sid, la
     title = _title_tag(copy["meta_title"], brand)
     description = _within_chars(copy["meta_description"], 165)
     image = _default_share_image(sid, domain)
+    page_dir = dir_attr(lang)
     item_list = {
         "@context": "https://schema.org",
         "@type": "ItemList",
@@ -1676,7 +1683,7 @@ def _tools_index_page(head, foot, head_assets, tools, registry, profile, sid, la
   <b>{_esc(copy['use_tool'])} →</b>
 </a>''' for tool in tools)
     return f"""<!DOCTYPE html>
-<html lang="{lang}">
+<html lang="{lang}"{page_dir}>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1728,8 +1735,7 @@ def _inject_tools_section(html, tools, sid, lang):
     registry_path = os.path.join(BASE, "content", "tools.yaml")
     registry = load_yaml(registry_path)
     copy = registry["index"][lang]
-    is_a = lang.lower().startswith("es")
-    accent = "#127bbf" if is_a else "#e8762c"
+    accent = "#e8762c" if lang.lower().startswith("vi") else "#127bbf"
     cards = "".join(f'''<a href="/tools/{tool['id']}/">
       <strong>{_esc(tool['i18n'][lang]['name'])}</strong>
       <span>{_esc(tool['i18n'][lang]['summary'])}</span>
@@ -1749,23 +1755,20 @@ def _inject_tools_section(html, tools, sid, lang):
 
 
 def _status_page(head, foot, head_assets, sid, lang, code):
-    is_es = lang.lower().startswith("es")
+    copy = lang_ui(lang)
     brand = _brand_name()
+    action = copy.get("back_home", "Back to home")
+    page_dir = dir_attr(lang)
     if code == 404:
-        title = f"Página no encontrada | {brand}" if is_es else f"Không tìm thấy trang | {brand}"
-        h1 = "404 · Página no encontrada" if is_es else "404 · Không tìm thấy trang"
-        message = (
-            "La página que busca no existe o fue movida."
-            if is_es else "Trang bạn tìm không tồn tại hoặc đã được chuyển."
-        )
-        action = "Volver al inicio" if is_es else "Về trang chủ"
+        title = f"{copy.get('not_found_label', 'Page not found')} | {brand}"
+        h1 = copy.get("not_found_h1", "404 · Page not found")
+        message = copy.get("not_found_message", "The page you are looking for does not exist or has moved.")
     else:
         title = f"Error {code} | {brand}"
         h1 = f"Error {code}"
-        message = "Ocurrió un error inesperado." if is_es else "Đã xảy ra lỗi không mong muốn."
-        action = "Volver al inicio" if is_es else "Về trang chủ"
+        message = copy.get("error_message", "An unexpected error occurred.")
     return f"""<!DOCTYPE html>
-<html lang="{lang}">
+<html lang="{lang}"{page_dir}>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1793,11 +1796,12 @@ def _status_page(head, foot, head_assets, sid, lang, code):
 
 def _posts_section(cards, sid, lang):
     """首页文章列表区块（模板A/B 各自配色，插在 FAQ 锚点前）"""
-    is_a = lang.lower().startswith("es")
-    kicker = "BLOG TÉCNICO" if lang.startswith("es") else "BLOG KỸ THUẬT"
-    h2 = "Guías y análisis técnicos" if lang.startswith("es") else "Hướng dẫn & phân tích kỹ thuật"
-    p = "Selección de módulos, comparativas de materiales y experiencia de proyectos reales." if lang.startswith("es") else "Lựa chọn mô-đun, so sánh vật liệu và kinh nghiệm dự án thực tế."
-    readmore = "Leer análisis →" if lang.startswith("es") else "Đọc tiếp →"
+    copy = lang_ui(lang)
+    is_vi = lang.lower().startswith("vi")
+    kicker = copy.get("blog_kicker", "BLOG")
+    h2 = copy.get("blog_title", "Technical guides")
+    p = copy.get("blog_text", "")
+    readmore = copy.get("readmore", "Read more →")
 
     items = []
     for c in cards[:6]:
@@ -1832,7 +1836,7 @@ def _posts_section(cards, sid, lang):
   .pc-more{margin-top:auto;font-size:13.5px;color:#e8762c;font-weight:600}
 </style>
 """
-    css = css_a if is_a else css_b
+    css = css_b if is_vi else css_a
     sec = f"""
 {css}
 <section class="posts-sec" id="blog">

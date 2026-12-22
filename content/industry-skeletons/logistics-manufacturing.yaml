@@ -7,10 +7,10 @@
 version: 2
 id: logistics-manufacturing
 name: "Logistics, warehousing & contract manufacturing services (B2B)"
-description: "Hero → facts → services → industries served → process → advantages → FAQ → RFQ. Service-led architecture with two locales."
+description: "Hero → facts → services → industries served → process → advantages → FAQ → RFQ. Service-led architecture with 13 locales."
 pick_when: "物流/仓储/履约/配送/货运/3PL/供应链服务、合同制造或代工(maquila)：以服务能力与流程而非产品目录为主的企业"
 keywords: [logistics, logistic, logistica, logística, logistico, logísticos, logistica integral, warehousing, almacenaje, almacén, almacen, bodega, warehouse, supply chain, cadena de suministro, fulfillment, cumplimiento logístico, distribution, distribucion, distribución, freight, flete, transporte, transport, 3pl, contract manufacturing, manufactura por contrato, maquila, maquiladora, inventory, inventario, servicios logísticos, logistics services, kho vận, vận tải, van tai, chuỗi cung ứng, gia công, sản xuất theo hợp đồng, kho bãi, phân phối, giao nhận, lưu kho]
-supported_langs: [es-MX, vi-VN]
+supported_langs: [en-US, es-MX, pt-BR, fr-FR, de-DE, ru-RU, ar-SA, tr-TR, id-ID, th-TH, vi-VN, ja-JP, ko-KR]
 # 服务型架构：首屏下方事实条用深色内联样式（stats-inline），不依赖产品目录
 layout: [hero, trust_strip, services, industries, process, advantages, faq, contact]
 locales:
@@ -228,3 +228,665 @@ locales:
       capacity: { value: "{years}+ năm", label: "Vận hành logistics cho {product}" }
       certification: { value: "Kiểm soát theo quy trình", label: "Thủ tục và kiểm tra từng chặng" }
       response: { value: "24 giờ", label: "Phản hồi ban đầu cho yêu cầu (mục tiêu)" }
+
+  en:
+    template_id: template-c-logistics-en
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {product} for {market}. See services, industries served, process, lead times and request a quote."
+    kicker: "LOGISTICS & CONTRACT MANUFACTURING · {years}+ YEARS · {origin}"
+    hero_title: "{product} for {market}"
+    hero_image_alt: "{brand} logistics and warehouse operation in {origin}"
+    hero_text: "{brand} coordinates warehousing, distribution and contract manufacturing from {origin}, with {years}+ years of experience and a single point of contact for your supply chain."
+    cta_primary: "Request a quote"
+    cta_secondary: "View services"
+    nav: {services: "Services", industries: "Industries", process: "Process", advantages: "Why {brand}", faq: "FAQ", nav_cta: "Get a quote"}
+    ids: {services: "services", industries: "industries", process: "process", contact: "contact"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "Key operating facts"
+    sections:
+      services: {kicker: "CAPABILITIES", title: "Services for your supply chain", text: "What we can run for you, with clear scope and responsibilities from the quote onward."}
+      industries: {kicker: "INDUSTRIES", title: "Industries we serve", text: "Every industry has different operating requirements: we handle each sector's specifics."}
+      process: {kicker: "HOW WE WORK", title: "A clear four-step process", text: "From initial assessment to continuous improvement, with a named owner at every stage."}
+      advantages: {kicker: "WHY {brand}", title: "Advantages for buyers and operations teams", text: "What a procurement or supply chain team checks before signing a service agreement."}
+      faq: {kicker: "FAQ", title: "Frequently asked questions", text: "Direct answers for buyers and logistics managers."}
+      contact: {kicker: "QUOTE", title: "Request a service proposal", text: "Share the operation, estimated volume, destination and frequency. We reply within 24 business hours.", info_title: "Direct contact", info_text: "You can also send your requirements by email or messaging app."}
+    services:
+      - {title: "Warehousing and distribution", text: "Inventory management, order picking and dispatch with documented lot control."}
+      - {title: "Transport and route coordination", text: "Freight and delivery coordination with stage-by-stage tracking to the agreed destination."}
+      - {title: "Contract manufacturing", text: "Process-based production to customer specification, with inspection and kitting."}
+      - {title: "Supply chain management", text: "Purchasing planning, safety stock and supplier coordination."}
+      - {title: "Technical support and follow-up", text: "A named owner for incidents, progress reports and continuous improvement."}
+    industries:
+      - {title: "Automotive and auto parts", text: "Just-in-time deliveries, parts handling and sequencing for production lines."}
+      - {title: "Electronics", text: "ESD-protected handling, lot control and fast order fulfilment."}
+      - {title: "Food and beverage", text: "Perishable goods handling, temperature control and lot traceability."}
+      - {title: "Pharmaceutical and healthcare", text: "Documented procedures, inventory control and handling of sensitive supplies."}
+      - {title: "Retail and e-commerce", text: "Order picking, reverse logistics and peak-demand coverage."}
+      - {title: "Industrial manufacturing", text: "Warehouse support, export shipments and contract production."}
+    process:
+      - {title: "Assessment", text: "We review your current operation, bottlenecks and service targets to size the scope."}
+      - {title: "Proposal and implementation", text: "We define processes, owners and documentation, and prepare operations before go-live."}
+      - {title: "Operations and follow-up", text: "We execute with progress reports and service indicators agreed in the contract."}
+      - {title: "Continuous improvement", text: "We adjust routes, inventory and procedures based on results and demand changes."}
+    advantages:
+      - {title: "One owner end to end", text: "Warehouse, transport and manufacturing coordinated by the same team, no middlemen."}
+      - {title: "Stage-by-stage traceability", text: "Every movement is documented: receiving, storage, production and shipment."}
+      - {title: "Reply within 24 h", text: "A named owner replies with scope, timing and assumptions before quoting."}
+    faq:
+      - question: "Which areas do you cover and how is delivery time calculated?"
+        answer: "Coverage is confirmed by route in the quote. The delivery time in the key-facts strip is the standard; specific transit is detailed by origin and destination."
+      - question: "Can you operate only part of our supply chain?"
+        answer: "Yes. You can contract a single service (warehouse, distribution or manufacturing) or full coordination. The proposal defines scope and responsibilities."
+      - question: "How do you control quality and documentation?"
+        answer: "Each process has procedures and inspection by lot or stage. We provide receiving, inventory, shipment records and export documents according to destination."
+      - question: "What do you need to prepare a proposal?"
+        answer: "Product or goods, estimated volume, origin and destination, frequency and special handling requirements. With that we send scope and assumptions within 24 h."
+    form: {name: "Name", email: "Email", message: "Service requirements (operation type, volume, origin/destination)", submit: "Send request", note: "We use your data only to reply to this quote."}
+    footer: "Logistics and manufacturing · Initial reply within 24 h"
+    facts_labels: {lead_time: "Standard delivery time", capacity: "Operating capacity", certification: "Quality control", response: "Initial response"}
+    fact_fallbacks:
+      lead_time: {value: "By route", label: "Delivery time confirmed in the quote"}
+      capacity: {value: "{years}+ years", label: "Logistics operation for {product}"}
+      certification: {value: "Process control", label: "Procedures and inspection at each stage"}
+      response: {value: "24 h", label: "Initial reply to request (target)"}
+  pt:
+    template_id: template-c-logistics-pt
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {product} para {market}. Conheça serviços, setores atendidos, processo de trabalho, prazos e solicite uma cotação."
+    kicker: "LOGÍSTICA E MANUFATURA · {years}+ ANOS · {origin}"
+    hero_title: "{product} para {market}"
+    hero_image_alt: "Operação logística e armazém da {brand} em {origin}"
+    hero_text: "{brand} coordena armazenagem, distribuição e manufatura por contrato em {origin}, com {years}+ anos de experiência e um único ponto de contato para sua cadeia de suprimentos."
+    cta_primary: "Solicitar cotação"
+    cta_secondary: "Ver serviços"
+    nav: {services: "Serviços", industries: "Setores", process: "Processo", advantages: "Por que {brand}", faq: "Perguntas", nav_cta: "Cotar"}
+    ids: {services: "servicos", industries: "setores", process: "processo", contact: "contato"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "Dados principais da operação"
+    sections:
+      services: {kicker: "CAPACIDADES", title: "Serviços para sua cadeia de suprimentos", text: "O que podemos operar por você, com escopo e responsabilidades claros desde a cotação."}
+      industries: {kicker: "SETORES", title: "Setores que atendemos", text: "Cada setor tem requisitos operacionais diferentes: tratamos as especificidades de cada um."}
+      process: {kicker: "COMO TRABALHAMOS", title: "Um processo claro em quatro etapas", text: "Do diagnóstico inicial à melhoria contínua, com responsáveis definidos em cada etapa."}
+      advantages: {kicker: "POR QUE {brand}", title: "Vantagens para compradores e operações", text: "O que uma equipe de compras ou supply chain verifica antes de assinar um contrato de serviço."}
+      faq: {kicker: "FAQ", title: "Perguntas frequentes", text: "Respostas diretas para compradores e responsáveis de logística."}
+      contact: {kicker: "COTAÇÃO", title: "Solicite uma proposta de serviço", text: "Informe operação, volume estimado, destino e frequência. Respondemos em até 24 h úteis.", info_title: "Contato direto", info_text: "Você também pode enviar sua demanda por e-mail ou mensagem."}
+    services:
+      - {title: "Armazenagem e distribuição", text: "Gestão de estoque, separação de pedidos e despacho com controle documentado por lote."}
+      - {title: "Transporte e coordenação de rotas", text: "Coordenação de fretes e entregas com acompanhamento por etapa até o destino acordado."}
+      - {title: "Manufatura por contrato", text: "Produção por processo conforme especificação do cliente, com inspeção e montagem de kits."}
+      - {title: "Gestão da cadeia de suprimentos", text: "Planejamento de compras, estoques de segurança e coordenação com fornecedores."}
+      - {title: "Suporte técnico e acompanhamento", text: "Um responsável dedicado para ocorrências, relatórios de progresso e melhoria contínua."}
+    industries:
+      - {title: "Automotivo e autopeças", text: "Entregas just-in-time, manuseio de peças e sequenciamento para linhas de produção."}
+      - {title: "Eletrônica", text: "Manuseio com proteção ESD, controle por lote e atendimento acelerado de pedidos."}
+      - {title: "Alimentos e bebidas", text: "Manuseio de perecíveis, controle de temperatura e rastreabilidade por lote."}
+      - {title: "Farmacêutico e saúde", text: "Procedimentos documentados, controle de estoque e manuseio de suprimentos sensíveis."}
+      - {title: "Varejo e comércio eletrônico", text: "Separação de pedidos, logística reversa e cobertura em picos de demanda."}
+      - {title: "Manufatura industrial", text: "Suporte de armazém, embarques de exportação e produção por contrato."}
+    process:
+      - {title: "Diagnóstico", text: "Revisamos sua operação atual, pontos críticos e metas de serviço para dimensionar o escopo."}
+      - {title: "Proposta e implantação", text: "Definimos processos, responsáveis e documentação; preparamos a operação antes do início."}
+      - {title: "Operação e acompanhamento", text: "Executamos com relatórios de progresso e indicadores de serviço acordados em contrato."}
+      - {title: "Melhoria contínua", text: "Ajustamos rotas, estoques e procedimentos conforme resultados e mudanças de demanda."}
+    advantages:
+      - {title: "Um responsável de ponta a ponta", text: "Armazém, transporte e manufatura coordenados pela mesma equipe, sem intermediários."}
+      - {title: "Rastreabilidade por etapa", text: "Cada movimentação fica documentada: recebimento, armazém, produção e embarque."}
+      - {title: "Resposta em 24 h", text: "Um responsável responde com escopo, prazos e premissas antes de cotar."}
+    faq:
+      - question: "Quais regiões vocês atendem e como o prazo é calculado?"
+        answer: "A cobertura é confirmada por rota na cotação. O prazo indicado na faixa de dados principais é o padrão; o trânsito específico é detalhado por origem e destino."
+      - question: "Podem operar apenas parte da nossa cadeia de suprimentos?"
+        answer: "Sim. É possível contratar um serviço pontual (armazém, distribuição ou manufatura) ou a coordenação completa. A proposta define escopo e responsabilidades."
+      - question: "Como controlam a qualidade e a documentação?"
+        answer: "Cada processo tem procedimento e inspeção por lote ou etapa. Entregamos registros de recebimento, estoque, embarque e documentos de exportação conforme o destino."
+      - question: "O que precisam para preparar uma proposta?"
+        answer: "Produto ou mercadoria, volume estimado, origem e destino, frequência e requisitos especiais de manuseio. Com isso enviamos escopo e premissas em 24 h."
+    form: {name: "Nome", email: "E-mail", message: "Requisitos do serviço (tipo de operação, volume, origem/destino)", submit: "Enviar solicitação", note: "Usamos seus dados apenas para responder a esta cotação."}
+    footer: "Logística e manufatura · Resposta inicial em até 24 h"
+    facts_labels: {lead_time: "Prazo padrão de entrega", capacity: "Capacidade operacional", certification: "Controle de qualidade", response: "Resposta inicial"}
+    fact_fallbacks:
+      lead_time: {value: "Conforme rota", label: "Prazo de entrega confirmado na cotação"}
+      capacity: {value: "{years}+ anos", label: "Operação logística para {product}"}
+      certification: {value: "Controle por processo", label: "Procedimentos e inspeção por etapa"}
+      response: {value: "24 h", label: "Resposta inicial à solicitação (meta)"}
+  fr:
+    template_id: template-c-logistics-fr
+    title: "{brand} | {product}"
+    meta_description: "{brand} : {product} pour {market}. Découvrez nos services, les secteurs desservis, le processus, les délais et demandez un devis."
+    kicker: "LOGISTIQUE ET SOUS-TRAITANCE · {years}+ ANS · {origin}"
+    hero_title: "{product} pour {market}"
+    hero_image_alt: "Opération logistique et entrepôt de {brand} à {origin}"
+    hero_text: "{brand} coordonne entreposage, distribution et fabrication sous contrat depuis {origin}, avec {years}+ ans d'expérience et un interlocuteur unique pour votre chaîne d'approvisionnement."
+    cta_primary: "Demander un devis"
+    cta_secondary: "Voir les services"
+    nav: {services: "Services", industries: "Secteurs", process: "Processus", advantages: "Pourquoi {brand}", faq: "Questions", nav_cta: "Devis"}
+    ids: {services: "services", industries: "secteurs", process: "processus", contact: "contact"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "Données clés de l'opération"
+    sections:
+      services: {kicker: "CAPACITÉS", title: "Services pour votre chaîne d'approvisionnement", text: "Ce que nous pouvons opérer pour vous, avec un périmètre et des responsabilités clairs dès le devis."}
+      industries: {kicker: "SECTEURS", title: "Secteurs desservis", text: "Chaque secteur a ses exigences opérationnelles : nous gérons les spécificités de chacun."}
+      process: {kicker: "NOTRE MÉTHODE", title: "Un processus clair en quatre étapes", text: "Du diagnostic initial à l'amélioration continue, avec un responsable défini à chaque étape."}
+      advantages: {kicker: "POURQUOI {brand}", title: "Atouts pour les achats et les opérations", text: "Ce que vérifie une équipe achats ou supply chain avant de signer un contrat de service."}
+      faq: {kicker: "FAQ", title: "Questions fréquentes", text: "Des réponses directes pour les acheteurs et les responsables logistique."}
+      contact: {kicker: "DEVIS", title: "Demandez une proposition de service", text: "Indiquez l'opération, le volume estimé, la destination et la fréquence. Réponse sous 24 h ouvrées.", info_title: "Contact direct", info_text: "Vous pouvez aussi nous envoyer votre besoin par e-mail ou messagerie."}
+    services:
+      - {title: "Entreposage et distribution", text: "Gestion des stocks, préparation de commandes et expédition avec contrôle documenté par lot."}
+      - {title: "Transport et coordination des tournées", text: "Coordination des fret et livraisons avec suivi par étape jusqu'à la destination convenue."}
+      - {title: "Fabrication sous contrat", text: "Production par procédé selon le cahier des charges client, avec inspection et montage de kits."}
+      - {title: "Gestion de la chaîne d'approvisionnement", text: "Planification des achats, stocks de sécurité et coordination des fournisseurs."}
+      - {title: "Support technique et suivi", text: "Un responsable dédié pour les incidents, les rapports d'avancement et l'amélioration continue."}
+    industries:
+      - {title: "Automobile et pièces", text: "Livraisons juste-à-temps, manutention des pièces et séquencement pour les lignes de production."}
+      - {title: "Électronique", text: "Manutention protégée ESD, contrôle par lot et traitement rapide des commandes."}
+      - {title: "Alimentaire et boissons", text: "Manutention des produits périssables, contrôle de température et traçabilité par lot."}
+      - {title: "Pharmaceutique et santé", text: "Procédures documentées, contrôle des stocks et manutention des fournitures sensibles."}
+      - {title: "Retail et e-commerce", text: "Préparation de commandes, logistique inverse et couverture des pics de demande."}
+      - {title: "Industrie manufacturière", text: "Support entrepôt, expéditions export et production sous contrat."}
+    process:
+      - {title: "Diagnostic", text: "Nous analysons votre opération actuelle, les points critiques et les objectifs de service pour dimensionner le périmètre."}
+      - {title: "Proposition et mise en place", text: "Nous définissons processus, responsables et documents ; nous préparons l'opération avant le démarrage."}
+      - {title: "Exploitation et suivi", text: "Nous exécutons avec des rapports d'avancement et des indicateurs de service convenus au contrat."}
+      - {title: "Amélioration continue", text: "Nous ajustons tournées, stocks et procédures selon les résultats et l'évolution de la demande."}
+    advantages:
+      - {title: "Un seul responsable de bout en bout", text: "Entrepôt, transport et fabrication coordonnés par la même équipe, sans intermédiaires."}
+      - {title: "Traçabilité par étape", text: "Chaque mouvement est documenté : réception, entrepôt, production et expédition."}
+      - {title: "Réponse sous 24 h", text: "Un responsable répond avec périmètre, délais et hypothèses avant de chiffrer."}
+    faq:
+      - question: "Quelles zones couvrez-vous et comment le délai est-il calculé ?"
+        answer: "La couverture est confirmée par itinéraire dans le devis. Le délai indiqué dans la bande de données clés est le standard ; le transit spécifique est détaillé selon l'origine et la destination."
+      - question: "Pouvez-vous opérer une partie seulement de notre chaîne d'approvisionnement ?"
+        answer: "Oui. Vous pouvez contracter un service ponctuel (entrepôt, distribution ou fabrication) ou la coordination complète. La proposition définit périmètre et responsabilités."
+      - question: "Comment contrôlez-vous la qualité et la documentation ?"
+        answer: "Chaque processus a une procédure et une inspection par lot ou par étape. Nous fournissons les enregistrements de réception, stock, expédition et les documents d'export selon la destination."
+      - question: "Que faut-il pour préparer une proposition ?"
+        answer: "Produit ou marchandise, volume estimé, origine et destination, fréquence et exigences particulières de manutention. Avec cela nous envoyons périmètre et hypothèses sous 24 h."
+    form: {name: "Nom", email: "E-mail", message: "Besoins du service (type d'opération, volume, origine/destination)", submit: "Envoyer la demande", note: "Nous utilisons vos données uniquement pour répondre à ce devis."}
+    footer: "Logistique et fabrication · Réponse initiale sous 24 h"
+    facts_labels: {lead_time: "Délai standard de livraison", capacity: "Capacité opérationnelle", certification: "Contrôle qualité", response: "Réponse initiale"}
+    fact_fallbacks:
+      lead_time: {value: "Selon itinéraire", label: "Délai de livraison confirmé dans le devis"}
+      capacity: {value: "{years}+ ans", label: "Opération logistique pour {product}"}
+      certification: {value: "Contrôle par processus", label: "Procédures et inspection par étape"}
+      response: {value: "24 h", label: "Réponse initiale à la demande (objectif)"}
+  de:
+    template_id: template-c-logistics-de
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {product} für {market}. Leistungen, bediente Branchen, Ablauf, Lieferzeiten und Angebot anfordern."
+    kicker: "LOGISTIK & LOHNFERTIGUNG · {years}+ JAHRE · {origin}"
+    hero_title: "{product} für {market}"
+    hero_image_alt: "Logistik- und Lagerbetrieb von {brand} in {origin}"
+    hero_text: "{brand} koordiniert Lager, Distribution und Lohnfertigung in {origin} – mit {years}+ Jahren Erfahrung und einem festen Ansprechpartner für Ihre Lieferkette."
+    cta_primary: "Angebot anfordern"
+    cta_secondary: "Leistungen ansehen"
+    nav: {services: "Leistungen", industries: "Branchen", process: "Ablauf", advantages: "Warum {brand}", faq: "FAQ", nav_cta: "Angebot"}
+    ids: {services: "leistungen", industries: "branchen", process: "ablauf", contact: "kontakt"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "Wichtige Betriebsdaten"
+    sections:
+      services: {kicker: "KOMPETENZEN", title: "Leistungen für Ihre Lieferkette", text: "Was wir für Sie übernehmen – mit klarem Umfang und Verantwortlichkeiten ab dem Angebot."}
+      industries: {kicker: "BRANCHEN", title: "Branchen, die wir bedienen", text: "Jede Branche hat eigene Anforderungen: Wir berücksichtigen die Besonderheiten jeder Branche."}
+      process: {kicker: "SO ARBEITEN WIR", title: "Ein klarer Ablauf in vier Schritten", text: "Von der Erstanalyse bis zur kontinuierlichen Verbesserung, mit festem Verantwortlichen je Schritt."}
+      advantages: {kicker: "WARUM {brand}", title: "Vorteile für Einkauf und Betrieb", text: "Was Einkauf oder Supply Chain vor Vertragsabschluss prüft."}
+      faq: {kicker: "FAQ", title: "Häufige Fragen", text: "Direkte Antworten für Einkäufer und Logistikverantwortliche."}
+      contact: {kicker: "ANGEBOT", title: "Serviceangebot anfordern", text: "Nennen Sie Betriebsart, geschätztes Volumen, Ziel und Frequenz. Wir antworten innerhalb von 24 Arbeitsstunden.", info_title: "Direkter Kontakt", info_text: "Sie können Ihre Anforderungen auch per E-Mail oder Messenger senden."}
+    services:
+      - {title: "Lager und Distribution", text: "Bestandsführung, Kommissionierung und Versand mit dokumentierter Chargenkontrolle."}
+      - {title: "Transport und Tourenkoordination", text: "Koordination von Fracht und Lieferungen mit Verfolgung je Etappe bis zum vereinbarten Ziel."}
+      - {title: "Lohnfertigung", text: "Prozessfertigung nach Kundenspezifikation mit Prüfung und Kit-Montage."}
+      - {title: "Lieferkettenmanagement", text: "Einkaufsplanung, Sicherheitsbestände und Abstimmung mit Lieferanten."}
+      - {title: "Technischer Support und Nachverfolgung", text: "Ein fester Ansprechpartner für Störungen, Fortschrittsberichte und kontinuierliche Verbesserung."}
+    industries:
+      - {title: "Automobil und Teile", text: "Just-in-time-Anlieferung, Teilehandling und Sequenzierung für Produktionslinien."}
+      - {title: "Elektronik", text: "ESD-geschütztes Handling, Chargenkontrolle und schnelle Auftragsabwicklung."}
+      - {title: "Lebensmittel und Getränke", text: "Handling verderblicher Ware, Temperaturkontrolle und Chargenrückverfolgbarkeit."}
+      - {title: "Pharma und Gesundheit", text: "Dokumentierte Verfahren, Bestandskontrolle und Handling sensibler Materialien."}
+      - {title: "Retail und E-Commerce", text: "Kommissionierung, Retourenlogistik und Abdeckung von Nachfragespitzen."}
+      - {title: "Industrielle Fertigung", text: "Lagerunterstützung, Exportversand und Lohnproduktion."}
+    process:
+      - {title: "Analyse", text: "Wir prüfen Ihren aktuellen Betrieb, Engpässe und Serviceziele, um den Umfang zu bestimmen."}
+      - {title: "Angebot und Umsetzung", text: "Wir legen Prozesse, Verantwortliche und Dokumentation fest und bereiten den Betrieb vor dem Start vor."}
+      - {title: "Betrieb und Nachverfolgung", text: "Wir führen mit Fortschrittsberichten und vertraglich vereinbarten Servicekennzahlen aus."}
+      - {title: "Kontinuierliche Verbesserung", text: "Wir passen Touren, Bestände und Verfahren an Ergebnisse und Nachfrageänderungen an."}
+    advantages:
+      - {title: "Ein Ansprechpartner von Anfang bis Ende", text: "Lager, Transport und Fertigung von einem Team koordiniert, ohne Zwischenhändler."}
+      - {title: "Rückverfolgbarkeit je Etappe", text: "Jede Bewegung ist dokumentiert: Wareneingang, Lager, Produktion und Versand."}
+      - {title: "Antwort innerhalb von 24 h", text: "Ein Verantwortlicher antwortet mit Umfang, Zeiten und Annahmen, bevor kalkuliert wird."}
+    faq:
+      - question: "Welche Regionen decken Sie ab und wie wird die Lieferzeit berechnet?"
+        answer: "Die Abdeckung wird im Angebot je Route bestätigt. Die Lieferzeit in der Faktenleiste ist der Standard; die konkrete Laufzeit wird nach Herkunft und Ziel angegeben."
+      - question: "Können Sie nur einen Teil unserer Lieferkette betreiben?"
+        answer: "Ja. Sie können eine einzelne Leistung (Lager, Distribution oder Fertigung) oder die vollständige Koordination beauftragen. Das Angebot definiert Umfang und Verantwortlichkeiten."
+      - question: "Wie steuern Sie Qualität und Dokumentation?"
+        answer: "Jeder Prozess hat Verfahren und Prüfungen je Charge oder Etappe. Wir liefern Nachweise zu Wareneingang, Bestand, Versand und Exportdokumente je Zielland."
+      - question: "Was benötigen Sie für ein Angebot?"
+        answer: "Produkt oder Ware, geschätztes Volumen, Herkunft und Ziel, Frequenz und besondere Handling-Anforderungen. Damit senden wir Umfang und Annahmen innerhalb von 24 h."
+    form: {name: "Name", email: "E-Mail", message: "Leistungsbedarf (Betriebsart, Volumen, Herkunft/Ziel)", submit: "Anfrage senden", note: "Wir nutzen Ihre Daten nur zur Beantwortung dieser Anfrage."}
+    footer: "Logistik und Fertigung · Erste Antwort innerhalb von 24 h"
+    facts_labels: {lead_time: "Standard-Lieferzeit", capacity: "Betriebskapazität", certification: "Qualitätskontrolle", response: "Erste Antwort"}
+    fact_fallbacks:
+      lead_time: {value: "Je Route", label: "Lieferzeit im Angebot bestätigt"}
+      capacity: {value: "{years}+ Jahre", label: "Logistikbetrieb für {product}"}
+      certification: {value: "Prozesskontrolle", label: "Verfahren und Prüfung je Etappe"}
+      response: {value: "24 h", label: "Erste Antwort auf Anfrage (Ziel)"}
+
+  ru:
+    template_id: template-c-logistics-ru
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {product} для {market}. Услуги, обслуживаемые отрасли, процесс работы, сроки и запрос коммерческого предложения."
+    kicker: "ЛОГИСТИКА И КОНТРАКТНОЕ ПРОИЗВОДСТВО · {years}+ ЛЕТ · {origin}"
+    hero_title: "{product} для {market}"
+    hero_image_alt: "Логистика и склад {brand} в {origin}"
+    hero_text: "{brand} координирует хранение, дистрибуцию и контрактное производство в {origin}: опыт {years}+ лет и единая точка контакта для вашей цепи поставок."
+    cta_primary: "Запросить предложение"
+    cta_secondary: "Смотреть услуги"
+    nav: {services: "Услуги", industries: "Отрасли", process: "Процесс", advantages: "Почему {brand}", faq: "Вопросы", nav_cta: "Запрос"}
+    ids: {services: "uslugi", industries: "otrasli", process: "process", contact: "kontakty"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "Ключевые данные операций"
+    sections:
+      services: {kicker: "ВОЗМОЖНОСТИ", title: "Услуги для вашей цепи поставок", text: "Что мы можем вести за вас: понятный объём и ответственность с момента предложения."}
+      industries: {kicker: "ОТРАСЛИ", title: "Отрасли, которые мы обслуживаем", text: "У каждой отрасли свои операционные требования: мы учитываем специфику каждой."}
+      process: {kicker: "КАК МЫ РАБОТАЕМ", title: "Понятный процесс из четырёх этапов", text: "От первичной оценки до постоянных улучшений, с ответственным на каждом этапе."}
+      advantages: {kicker: "ПОЧЕМУ {brand}", title: "Преимущества для закупок и операций", text: "То, что проверяет отдел закупок или supply chain перед подписанием договора."}
+      faq: {kicker: "FAQ", title: "Часто задаваемые вопросы", text: "Прямые ответы для закупщиков и руководителей логистики."}
+      contact: {kicker: "ЗАПРОС", title: "Запросите предложение по услуге", text: "Укажите операцию, ориентировочный объём, направление и частоту. Ответим в течение 24 рабочих часов.", info_title: "Прямой контакт", info_text: "Требования также можно отправить по электронной почте или в мессенджере."}
+    services:
+      - {title: "Хранение и дистрибуция", text: "Управление запасами, комплектация заказов и отгрузка с документированным контролем партий."}
+      - {title: "Транспорт и координация маршрутов", text: "Координация перевозок и доставки с отслеживанием по этапам до согласованного пункта."}
+      - {title: "Контрактное производство", text: "Производство по процессам согласно спецификации клиента, с инспекцией и сборкой комплектов."}
+      - {title: "Управление цепью поставок", text: "Планирование закупок, страховые запасы и координация поставщиков."}
+      - {title: "Техническая поддержка и сопровождение", text: "Ответственный за инциденты, отчёты о ходе работ и постоянные улучшения."}
+    industries:
+      - {title: "Автопром и автозапчасти", text: "Поставки точно в срок, обработка деталей и последовательная подача на производственные линии."}
+      - {title: "Электроника", text: "Обработка с ESD-защитой, контроль партий и быстрая комплектация заказов."}
+      - {title: "Продукты и напитки", text: "Обработка скоропортящихся товаров, контроль температуры и прослеживаемость партий."}
+      - {title: "Фармацевтика и здравоохранение", text: "Документированные процедуры, контроль запасов и обращение с чувствительными материалами."}
+      - {title: "Ритейл и электронная коммерция", text: "Комплектация заказов, возвратная логистика и работа в пиковые периоды."}
+      - {title: "Промышленное производство", text: "Складская поддержка, экспортные отгрузки и контрактное производство."}
+    process:
+      - {title: "Оценка", text: "Разбираем текущие операции, узкие места и цели по сервису, чтобы определить объём работ."}
+      - {title: "Предложение и внедрение", text: "Согласуем процессы, ответственных и документацию; готовим операции до запуска."}
+      - {title: "Работа и сопровождение", text: "Выполняем с отчётами о ходе и показателями сервиса, согласованными в договоре."}
+      - {title: "Постоянные улучшения", text: "Корректируем маршруты, запасы и процедуры по результатам и изменениям спроса."}
+    advantages:
+      - {title: "Один ответственный от начала до конца", text: "Склад, транспорт и производство координирует одна команда, без посредников."}
+      - {title: "Прослеживаемость по этапам", text: "Каждое перемещение задокументировано: приёмка, склад, производство и отгрузка."}
+      - {title: "Ответ в течение 24 ч", text: "Ответственный сообщает объём, сроки и допущения до расчёта цены."}
+    faq:
+      - question: "Какие регионы вы охватываете и как рассчитывается срок доставки?"
+        answer: "Покрытие подтверждается по маршруту в предложении. Срок в блоке ключевых данных — стандартный; конкретное время в пути указывается по пунктам отправления и назначения."
+      - question: "Можете обслуживать только часть нашей цепи поставок?"
+        answer: "Да. Можно заказать отдельную услугу (склад, дистрибуция или производство) либо полную координацию. В предложении определяются объём и ответственность."
+      - question: "Как контролируются качество и документация?"
+        answer: "У каждого процесса есть процедура и инспекция по партии или этапу. Предоставляем записи приёмки, запасов, отгрузки и экспортные документы по стране назначения."
+      - question: "Что нужно для подготовки предложения?"
+        answer: "Товар или продукция, ориентировочный объём, пункты отправления и назначения, частота и особые требования к обработке. С этими данными пришлём объём и допущения в течение 24 ч."
+    form: {name: "Имя", email: "Эл. почта", message: "Требования к услуге (тип операции, объём, направление)", submit: "Отправить запрос", note: "Используем ваши данные только для ответа на этот запрос."}
+    footer: "Логистика и производство · Первичный ответ в течение 24 ч"
+    facts_labels: {lead_time: "Стандартный срок доставки", capacity: "Операционная мощность", certification: "Контроль качества", response: "Первичный ответ"}
+    fact_fallbacks:
+      lead_time: {value: "По маршруту", label: "Срок доставки подтверждается в предложении"}
+      capacity: {value: "{years}+ лет", label: "Логистические операции для {product}"}
+      certification: {value: "Контроль по процессам", label: "Процедуры и инспекция на каждом этапе"}
+      response: {value: "24 ч", label: "Первичный ответ на запрос (цель)"}
+  ar:
+    template_id: template-c-logistics-ar
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {product} لـ {market}. تعرّف على الخدمات والقطاعات التي نخدمها وآلية العمل والمدد الزمنية واطلب عرض سعر."
+    kicker: "الخدمات اللوجستية والتصنيع التعاقدي · {years}+ عامًا · {origin}"
+    hero_title: "{product} لـ {market}"
+    hero_image_alt: "عمليات لوجستية ومستودع {brand} في {origin}"
+    hero_text: "{brand} ينسّق التخزين والتوزيع والتصنيع التعاقدي من {origin}، بخبرة {years}+ عامًا ونقطة تواصل واحدة لسلسلة التوريد لديك."
+    cta_primary: "اطلب عرض سعر"
+    cta_secondary: "عرض الخدمات"
+    nav: {services: "الخدمات", industries: "القطاعات", process: "آلية العمل", advantages: "لماذا {brand}", faq: "الأسئلة", nav_cta: "عرض سعر"}
+    ids: {services: "services", industries: "industries", process: "process", contact: "contact"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "بيانات التشغيل الرئيسية"
+    sections:
+      services: {kicker: "القدرات", title: "خدمات لسلسلة التوريد", text: "ما يمكننا تشغيله نيابة عنك، بنطاق ومسؤوليات واضحة من مرحلة العرض."}
+      industries: {kicker: "القطاعات", title: "القطاعات التي نخدمها", text: "لكل قطاع متطلبات تشغيلية مختلفة: نتعامل مع خصوصية كل قطاع."}
+      process: {kicker: "كيف نعمل", title: "آلية عمل واضحة في أربع خطوات", text: "من التقييم الأولي إلى التحسين المستمر، مع مسؤول محدد في كل مرحلة."}
+      advantages: {kicker: "لماذا {brand}", title: "مزايا للمشترين وفرق التشغيل", text: "ما يتحقق منه فريق المشتريات أو سلسلة التوريد قبل توقيع عقد الخدمة."}
+      faq: {kicker: "الأسئلة الشائعة", title: "الأسئلة الشائعة", text: "إجابات مباشرة للمشترين ومسؤولي الخدمات اللوجستية."}
+      contact: {kicker: "عرض سعر", title: "اطلب عرضًا للخدمة", text: "اذكر نوع العملية والحجم المتوقع والوجهة والتكرار. نرد خلال 24 ساعة عمل.", info_title: "تواصل مباشر", info_text: "يمكنك أيضًا إرسال متطلباتك عبر البريد الإلكتروني أو تطبيق المراسلة."}
+    services:
+      - {title: "التخزين والتوزيع", text: "إدارة المخزون وتجهيز الطلبات والشحن مع رقابة موثقة لكل دفعة."}
+      - {title: "النقل وتنسيق المسارات", text: "تنسيق الشحنات والتسليم مع تتبع لكل مرحلة حتى الوجهة المتفق عليها."}
+      - {title: "التصنيع التعاقدي", text: "إنتاج حسب العملية وفق مواصفات العميل، مع فحص وتجميع الحزم."}
+      - {title: "إدارة سلسلة التوريد", text: "تخطيط المشتريات ومخزون الأمان والتنسيق مع الموردين."}
+      - {title: "الدعم الفني والمتابعة", text: "مسؤول مخصص للحوادث وتقارير التقدم والتحسين المستمر."}
+    industries:
+      - {title: "السيارات وقطع الغيار", text: "تسليم في الوقت المحدد ومعالجة القطع والترتيب التسلسلي لخطوط الإنتاج."}
+      - {title: "الإلكترونيات", text: "مناولة بحماية من الشحن الساكن ورقابة على الدفعات وتنفيذ سريع للطلبات."}
+      - {title: "الأغذية والمشروبات", text: "مناولة المنتجات سريعة التلف ومراقبة الحرارة وتتبع الدفعات."}
+      - {title: "الأدوية والرعاية الصحية", text: "إجراءات موثقة ورقابة على المخزون ومناولة المستلزمات الحساسة."}
+      - {title: "التجزئة والتجارة الإلكترونية", text: "تجهيز الطلبات واللوجستيات العكسية والتغطية خلال ذروة الطلب."}
+      - {title: "التصنيع الصناعي", text: "دعم المستودعات وشحنات التصدير والإنتاج التعاقدي."}
+    process:
+      - {title: "التقييم", text: "نراجع عملياتك الحالية ونقاط الاختناق وأهداف الخدمة لتحديد النطاق."}
+      - {title: "العرض والتنفيذ", text: "نحدد العمليات والمسؤولين والوثائق ونجهّز التشغيل قبل الانطلاق."}
+      - {title: "التشغيل والمتابعة", text: "ننفذ مع تقارير تقدم ومؤشرات خدمة متفق عليها في العقد."}
+      - {title: "التحسين المستمر", text: "نعدّل المسارات والمخزون والإجراءات وفق النتائج وتغيرات الطلب."}
+    advantages:
+      - {title: "مسؤول واحد من البداية للنهاية", text: "المستودع والنقل والتصنيع بتنسيق فريق واحد دون وسطاء."}
+      - {title: "تتبع لكل مرحلة", text: "كل حركة موثقة: الاستلام والمستودع والإنتاج والشحن."}
+      - {title: "رد خلال 24 ساعة", text: "مسؤول يرد بالنطاق والتوقيت والافتراضات قبل التسعير."}
+    faq:
+      - question: "ما المناطق التي تغطونها وكيف يُحسب زمن التسليم؟"
+        answer: "يُؤكد التغطية حسب المسار في العرض. الزمن المذكور في شريط البيانات الرئيسية هو المعيار؛ وتُفصّل مدة النقل حسب المصدر والوجهة."
+      - question: "هل يمكنكم تشغيل جزء فقط من سلسلة التوريد لدينا؟"
+        answer: "نعم. يمكن التعاقد على خدمة واحدة (مستودع أو توزيع أو تصنيع) أو التنسيق الكامل. يحدد العرض النطاق والمسؤوليات."
+      - question: "كيف تضبطون الجودة والوثائق؟"
+        answer: "لكل عملية إجراء وفحص لكل دفعة أو مرحلة. نقدم سجلات الاستلام والمخزون والشحن ووثائق التصدير حسب الوجهة."
+      - question: "ما المطلوب لإعداد عرض؟"
+        answer: "المنتج أو البضاعة والحجم المتوقع ومصدر ووجهة الشحن والتكرار وأي متطلبات خاصة للمناولة. بهذه البيانات نرسل النطاق والافتراضات خلال 24 ساعة."
+    form: {name: "الاسم", email: "البريد الإلكتروني", message: "متطلبات الخدمة (نوع العملية، الحجم، المصدر/الوجهة)", submit: "إرسال الطلب", note: "نستخدم بياناتك فقط للرد على طلب العرض هذا."}
+    footer: "خدمات لوجستية وتصنيع · رد أولي خلال 24 ساعة"
+    facts_labels: {lead_time: "زمن التسليم القياسي", capacity: "الطاقة التشغيلية", certification: "رقابة الجودة", response: "الرد الأولي"}
+    fact_fallbacks:
+      lead_time: {value: "حسب المسار", label: "زمن التسليم مؤكد في عرض السعر"}
+      capacity: {value: "{years}+ عامًا", label: "عمليات لوجستية لـ {product}"}
+      certification: {value: "رقابة حسب العملية", label: "إجراءات وفحص لكل مرحلة"}
+      response: {value: "24 ساعة", label: "الرد الأولي على الطلب (مستهدف)"}
+  tr:
+    template_id: template-c-logistics-tr
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {market} için {product}. Hizmetleri, hizmet verilen sektörleri, çalışma sürecini ve teslim sürelerini inceleyin, teklif isteyin."
+    kicker: "LOJİSTİK VE FASON ÜRETİM · {years}+ YIL · {origin}"
+    hero_title: "{market} için {product}"
+    hero_image_alt: "{brand} lojistik ve depo operasyonu ({origin})"
+    hero_text: "{brand}, {origin} merkezinden depolama, dağıtım ve fason üretimi koordine eder; {years}+ yıl deneyim ve tedarik zinciriniz için tek muhatap."
+    cta_primary: "Teklif isteyin"
+    cta_secondary: "Hizmetleri görün"
+    nav: {services: "Hizmetler", industries: "Sektörler", process: "Süreç", advantages: "Neden {brand}", faq: "Sorular", nav_cta: "Teklif"}
+    ids: {services: "hizmetler", industries: "sektorler", process: "surec", contact: "iletisim"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "Temel operasyon verileri"
+    sections:
+      services: {kicker: "YETKİNLİKLER", title: "Tedarik zinciriniz için hizmetler", text: "Sizin adınıza yürütebileceklerimiz; tekliften itibaren net kapsam ve sorumluluklarla."}
+      industries: {kicker: "SEKTÖRLER", title: "Hizmet verdiğimiz sektörler", text: "Her sektörün operasyonel gereksinimleri farklıdır: her birinin özel koşullarını yönetiyoruz."}
+      process: {kicker: "NASIL ÇALIŞIYORUZ", title: "Dört adımda net bir süreç", text: "İlk değerlendirmeden sürekli iyileştirmeye, her aşamada belirli bir sorumlu ile."}
+      advantages: {kicker: "NEDEN {brand}", title: "Alıcılar ve operasyon ekipleri için avantajlar", text: "Satın alma veya supply chain ekibinin hizmet sözleşmesi imzalamadan önce kontrol ettikleri."}
+      faq: {kicker: "FAQ", title: "Sıkça sorulan sorular", text: "Alıcılar ve lojistik sorumluları için doğrudan yanıtlar."}
+      contact: {kicker: "TEKLİF", title: "Hizmet teklifi isteyin", text: "Operasyonu, tahmini hacmi, varış noktasını ve sıklığı belirtin. 24 iş saati içinde yanıt veriyoruz.", info_title: "Doğrudan iletişim", info_text: "Talebinizi e-posta veya mesajlaşma uygulamasıyla da gönderebilirsiniz."}
+    services:
+      - {title: "Depolama ve dağıtım", text: "Stok yönetimi, sipariş toplama ve lot bazında belgelenmiş kontrolle sevkiyat."}
+      - {title: "Taşıma ve rota koordinasyonu", text: "Anlaşılan varış noktasına kadar aşama aşama takiple taşıma ve teslimat koordinasyonu."}
+      - {title: "Fason üretim", text: "Müşteri spesifikasyonuna göre süreç bazlı üretim, muayene ve kit montajı ile."}
+      - {title: "Tedarik zinciri yönetimi", text: "Satın alma planlaması, emniyet stoğu ve tedarikçi koordinasyonu."}
+      - {title: "Teknik destek ve takip", text: "Olaylar, ilerleme raporları ve sürekli iyileştirme için belirli sorumlu."}
+    industries:
+      - {title: "Otomotiv ve yedek parça", text: "Tam zamanında teslimat, parça elleçleme ve üretim hatları için sıralama."}
+      - {title: "Elektronik", text: "ESD korumalı elleçleme, lot kontrolü ve hızlı sipariş karşılama."}
+      - {title: "Gıda ve içecek", text: "Bozulabilir ürün elleçleme, sıcaklık kontrolü ve lot izlenebilirliği."}
+      - {title: "İlaç ve sağlık", text: "Belgelenmiş prosedürler, stok kontrolü ve hassas malzeme elleçleme."}
+      - {title: "Perakende ve e-ticaret", text: "Sipariş toplama, ters lojistik ve talep zirvelerine hazırlık."}
+      - {title: "Endüstriyel üretim", text: "Depo desteği, ihracat sevkiyatları ve fason üretim."}
+    process:
+      - {title: "Değerlendirme", text: "Kapsamı belirlemek için mevcut operasyonunuzu, darboğazları ve hizmet hedeflerini inceliyoruz."}
+      - {title: "Teklif ve kurulum", text: "Süreçleri, sorumluları ve belgeleri belirler; operasyonu başlangıçtan önce hazırlarız."}
+      - {title: "Operasyon ve takip", text: "Sözleşmede kararlaştırılan ilerleme raporları ve hizmet göstergeleriyle yürütürüz."}
+      - {title: "Sürekli iyileştirme", text: "Sonuçlara ve talep değişimlerine göre rotaları, stokları ve prosedürleri ayarlarız."}
+    advantages:
+      - {title: "Baştan sona tek sorumlu", text: "Depo, taşıma ve üretim aynı ekip tarafından koordine edilir, aracı yok."}
+      - {title: "Aşama bazında izlenebilirlik", text: "Her hareket belgelenir: kabul, depo, üretim ve sevkiyat."}
+      - {title: "24 saat içinde yanıt", text: "Sorumlu kişi fiyatlamadan önce kapsam, süre ve varsayımları paylaşır."}
+    faq:
+      - question: "Hangi bölgeleri kapsıyorsunuz ve teslim süresi nasıl hesaplanır?"
+        answer: "Kapsama teklifte rota bazında onaylanır. Temel veri şeridindeki süre standarttır; özel transit süresi çıkış ve varış noktasına göre belirtilir."
+      - question: "Tedarik zincirimizin yalnızca bir bölümünü işletebilir misiniz?"
+        answer: "Evet. Tek bir hizmet (depo, dağıtım veya üretim) ya da tam koordinasyon alınabilir. Teklif kapsam ve sorumlulukları tanımlar."
+      - question: "Kalite ve belgeleri nasıl kontrol ediyorsunuz?"
+        answer: "Her sürecin prosedürü ve lot veya aşama başına muayenesi vardır. Varış noktasına göre kabul, stok, sevkiyat kayıtları ve ihracat belgeleri sunarız."
+      - question: "Teklif hazırlamak için ne gerekiyor?"
+        answer: "Ürün veya eşya, tahmini hacim, çıkış ve varış noktası, sıklık ve özel elleçleme gereksinimleri. Bunlarla 24 saat içinde kapsam ve varsayımları göndeririz."
+    form: {name: "Ad", email: "E-posta", message: "Hizmet gereksinimleri (operasyon türü, hacim, çıkış/varış)", submit: "Talep gönder", note: "Verilerinizi yalnızca bu teklife yanıt vermek için kullanırız."}
+    footer: "Lojistik ve üretim · 24 saat içinde ilk yanıt"
+    facts_labels: {lead_time: "Standart teslim süresi", capacity: "Operasyon kapasitesi", certification: "Kalite kontrolü", response: "İlk yanıt"}
+    fact_fallbacks:
+      lead_time: {value: "Rotaya göre", label: "Teslim süresi teklifte onaylanır"}
+      capacity: {value: "{years}+ yıl", label: "{product} için lojistik operasyon"}
+      certification: {value: "Süreç kontrolü", label: "Her aşamada prosedür ve muayene"}
+      response: {value: "24 saat", label: "Talebe ilk yanıt (hedef)"}
+  id:
+    template_id: template-c-logistics-id
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {product} untuk {market}. Lihat layanan, industri yang dilayani, proses, waktu kirim, dan minta penawaran."
+    kicker: "LOGISTIK & KONTRAK MANUFAKTUR · {years}+ TAHUN · {origin}"
+    hero_title: "{product} untuk {market}"
+    hero_image_alt: "Operasi logistik dan gudang {brand} di {origin}"
+    hero_text: "{brand} mengoordinasikan pergudangan, distribusi, dan manufaktur kontrak dari {origin}, dengan pengalaman {years}+ tahun dan satu titik kontak untuk rantai pasok Anda."
+    cta_primary: "Minta penawaran"
+    cta_secondary: "Lihat layanan"
+    nav: {services: "Layanan", industries: "Industri", process: "Proses", advantages: "Mengapa {brand}", faq: "Tanya jawab", nav_cta: "Minta penawaran"}
+    ids: {services: "layanan", industries: "industri", process: "proses", contact: "kontak"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "Fakta operasional utama"
+    sections:
+      services: {kicker: "KEMAMPUAN", title: "Layanan untuk rantai pasok Anda", text: "Apa yang bisa kami jalankan untuk Anda, dengan lingkup dan tanggung jawab yang jelas sejak penawaran."}
+      industries: {kicker: "INDUSTRI", title: "Industri yang kami layani", text: "Setiap industri punya kebutuhan operasional berbeda: kami menangani kekhususan masing-masing sektor."}
+      process: {kicker: "CARA KAMI BEKERJA", title: "Proses empat langkah yang jelas", text: "Dari penilaian awal hingga perbaikan berkelanjutan, dengan satu penanggung jawab di setiap tahap."}
+      advantages: {kicker: "MENGAPA {brand}", title: "Keunggulan untuk pembeli dan tim operasi", text: "Hal-hal yang diperiksa tim pengadaan atau rantai pasok sebelum menandatangani perjanjian layanan."}
+      faq: {kicker: "TANYA JAWAB", title: "Pertanyaan yang sering diajukan", text: "Jawaban langsung untuk pembeli dan manajer logistik."}
+      contact: {kicker: "PENAWARAN", title: "Minta proposal layanan", text: "Bagikan jenis operasi, perkiraan volume, tujuan, dan frekuensi. Kami membalas dalam 24 jam kerja.", info_title: "Kontak langsung", info_text: "Anda juga dapat mengirim kebutuhan melalui email atau aplikasi pesan."}
+    services:
+      - {title: "Pergudangan dan distribusi", text: "Manajemen persediaan, pengambilan pesanan, dan pengiriman dengan kontrol lot yang terdokumentasi."}
+      - {title: "Transportasi dan koordinasi rute", text: "Koordinasi pengiriman barang dan pengantaran dengan pelacakan per tahap hingga tujuan yang disepakati."}
+      - {title: "Manufaktur kontrak", text: "Produksi berbasis proses sesuai spesifikasi pelanggan, dengan inspeksi dan pengemasan kit."}
+      - {title: "Manajemen rantai pasok", text: "Perencanaan pembelian, persediaan pengaman, dan koordinasi pemasok."}
+      - {title: "Dukungan teknis dan tindak lanjut", text: "Satu penanggung jawab untuk insiden, laporan kemajuan, dan perbaikan berkelanjutan."}
+    industries:
+      - {title: "Otomotif dan suku cadang", text: "Pengiriman just-in-time, penanganan suku cadang, dan pengurutan untuk lini produksi."}
+      - {title: "Elektronik", text: "Penanganan terlindungi ESD, kontrol lot, dan pemenuhan pesanan cepat."}
+      - {title: "Makanan dan minuman", text: "Penanganan barang cepat rusak, pengendalian suhu, dan ketertelusuran lot."}
+      - {title: "Farmasi dan kesehatan", text: "Prosedur terdokumentasi, kontrol persediaan, dan penanganan pasokan sensitif."}
+      - {title: "Ritel dan e-commerce", text: "Pengambilan pesanan, logistik balik, dan dukungan pada lonjakan permintaan."}
+      - {title: "Manufaktur industri", text: "Dukungan gudang, pengiriman ekspor, dan produksi kontrak."}
+    process:
+      - {title: "Penilaian", text: "Kami meninjau operasi Anda saat ini, hambatan, dan target layanan untuk menentukan cakupan."}
+      - {title: "Proposal dan implementasi", text: "Kami menetapkan proses, penanggung jawab, dan dokumentasi, lalu menyiapkan operasi sebelum mulai berjalan."}
+      - {title: "Operasi dan tindak lanjut", text: "Kami menjalankan operasi dengan laporan kemajuan dan indikator layanan yang disepakati dalam kontrak."}
+      - {title: "Perbaikan berkelanjutan", text: "Kami menyesuaikan rute, persediaan, dan prosedur berdasarkan hasil dan perubahan permintaan."}
+    advantages:
+      - {title: "Satu penanggung jawab dari awal hingga akhir", text: "Gudang, transportasi, dan produksi dikoordinasikan oleh tim yang sama, tanpa perantara."}
+      - {title: "Ketertelusuran per tahap", text: "Setiap pergerakan terdokumentasi: penerimaan, penyimpanan, produksi, dan pengiriman."}
+      - {title: "Balasan dalam 24 jam", text: "Penanggung jawab yang ditunjuk membalas dengan lingkup, waktu, dan asumsi sebelum memberi penawaran."}
+    faq:
+      - question: "Wilayah mana yang dicakup dan bagaimana waktu kirim dihitung?"
+        answer: "Cakupan dikonfirmasi per rute dalam penawaran. Waktu kirim pada strip fakta utama adalah standar; waktu tempuh spesifik dirinci berdasarkan asal dan tujuan."
+      - question: "Apakah Anda bisa menjalankan hanya sebagian rantai pasok kami?"
+        answer: "Ya. Anda dapat mengontrak satu layanan saja (gudang, distribusi, atau produksi) atau koordinasi penuh. Proposal menetapkan lingkup dan tanggung jawab."
+      - question: "Bagaimana Anda mengendalikan kualitas dan dokumentasi?"
+        answer: "Setiap proses memiliki prosedur dan inspeksi per lot atau tahap. Kami menyediakan catatan penerimaan, persediaan, pengiriman, dan dokumen ekspor sesuai tujuan."
+      - question: "Apa yang perlu Anda siapkan untuk membuat proposal?"
+        answer: "Produk atau barang, perkiraan volume, asal dan tujuan, frekuensi, serta kebutuhan penanganan khusus. Dengan itu kami mengirim lingkup dan asumsi dalam 24 jam."
+    form: {name: "Nama", email: "Email", message: "Kebutuhan layanan (jenis operasi, volume, asal/tujuan)", submit: "Kirim permintaan", note: "Kami menggunakan data Anda hanya untuk membalas penawaran ini."}
+    footer: "Logistik dan manufaktur · Balasan awal dalam 24 jam"
+    facts_labels: {lead_time: "Waktu kirim standar", capacity: "Kapasitas operasi", certification: "Kontrol kualitas", response: "Balasan awal"}
+    fact_fallbacks:
+      lead_time: {value: "Sesuai rute", label: "Waktu kirim dikonfirmasi dalam penawaran"}
+      capacity: {value: "{years}+ tahun", label: "Operasi logistik untuk {product}"}
+      certification: {value: "Kontrol proses", label: "Prosedur dan inspeksi di setiap tahap"}
+      response: {value: "24 jam", label: "Balasan awal untuk permintaan (target)"}
+  th:
+    template_id: template-c-logistics-th
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {product} สำหรับ {market} ดูบริการ อุตสาหกรรมที่ให้บริการ กระบวนการ ระยะเวลาส่งมอบ และขอใบเสนอราคา"
+    kicker: "โลจิสติกส์และรับจ้างผลิต · {years}+ ปี · {origin}"
+    hero_title: "{product} สำหรับ {market}"
+    hero_image_alt: "การดำเนินงานคลังสินค้าและโลจิสติกส์ของ {brand} ใน {origin}"
+    hero_text: "{brand} บริหารคลังสินค้า การกระจายสินค้า และการรับจ้างผลิตจาก {origin} ด้วยประสบการณ์ {years}+ ปี และมีผู้ประสานงานจุดเดียวสำหรับห่วงโซ่อุปทานของคุณ"
+    cta_primary: "ขอใบเสนอราคา"
+    cta_secondary: "ดูบริการ"
+    nav: {services: "บริการ", industries: "อุตสาหกรรม", process: "กระบวนการ", advantages: "ทำไมต้อง {brand}", faq: "คำถามที่พบบ่อย", nav_cta: "ขอใบเสนอราคา"}
+    ids: {services: "services", industries: "industries", process: "process", contact: "contact"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "ข้อมูลการดำเนินงานสำคัญ"
+    sections:
+      services: {kicker: "ความสามารถ", title: "บริการสำหรับห่วงโซ่อุปทานของคุณ", text: "สิ่งที่เราดำเนินการให้คุณได้ โดยมีขอบเขตและความรับผิดชอบที่ชัดเจนตั้งแต่ขั้นตอนเสนอราคา"}
+      industries: {kicker: "อุตสาหกรรม", title: "อุตสาหกรรมที่เราให้บริการ", text: "แต่ละอุตสาหกรรมมีความต้องการด้านการดำเนินงานต่างกัน เราจึงดูแลรายละเอียดเฉพาะของแต่ละ sector"}
+      process: {kicker: "วิธีการทำงานของเรา", title: "กระบวนการสี่ขั้นตอนที่ชัดเจน", text: "ตั้งแต่การประเมินเบื้องต้นจนถึงการปรับปรุงต่อเนื่อง โดยมีผู้รับผิดชอบชัดเจนในทุกขั้นตอน"}
+      advantages: {kicker: "ทำไมต้อง {brand}", title: "ข้อดีสำหรับผู้จัดซื้อและทีมปฏิบัติการ", text: "สิ่งที่ทีมจัดซื้อหรือทีมห่วงโซ่อุปทานตรวจสอบก่อนลงนามในสัญญาบริการ"}
+      faq: {kicker: "คำถามที่พบบ่อย", title: "คำถามที่พบบ่อย", text: "คำตอบตรงประเด็นสำหรับผู้จัดซื้อและผู้จัดการฝ่ายโลจิสติกส์"}
+      contact: {kicker: "ใบเสนอราคา", title: "ขอข้อเสนอบริการ", text: "แจ้งประเภทงาน ปริมาณโดยประมาณ ปลายทาง และความถี่ เราจะตอบกลับภายใน 24 ชั่วโมงทำการ", info_title: "ติดต่อโดยตรง", info_text: "คุณสามารถส่งความต้องการทางอีเมลหรือแอปพลิเคชันแชตได้เช่นกัน"}
+    services:
+      - {title: "คลังสินค้าและการกระจายสินค้า", text: "การจัดการสินค้าคงคลัง การหยิบสินค้าตามคำสั่งซื้อ และการจัดส่งพร้อมการควบคุมล็อตที่มีเอกสาร"}
+      - {title: "การขนส่งและประสานเส้นทาง", text: "การประสานงานขนส่งและจัดส่งพร้อมการติดตามเป็นรายขั้นตอนจนถึงปลายทางที่ตกลง"}
+      - {title: "การรับจ้างผลิต", text: "การผลิตตามกระบวนการตามข้อกำหนดของลูกค้า พร้อมการตรวจสอบและการจัดชุดสินค้า"}
+      - {title: "การจัดการห่วงโซ่อุปทาน", text: "การวางแผนจัดซื้อ สต็อกเพื่อความปลอดภัย และการประสานงานกับซัพพลายเออร์"}
+      - {title: "การสนับสนุนทางเทคนิคและการติดตามผล", text: "ผู้รับผิดชอบรายเดียวสำหรับเหตุขัดข้อง รายงานความคืบหน้า และการปรับปรุงต่อเนื่อง"}
+    industries:
+      - {title: "ยานยนต์และชิ้นส่วน", text: "การส่งมอบแบบทันเวลาพอดี การจัดการชิ้นส่วน และการจัดลำดับสำหรับสายการผลิต"}
+      - {title: "อิเล็กทรอนิกส์", text: "การจัดการป้องกันไฟฟ้าสถิต (ESD) การควบคุมล็อต และการเติมเต็มคำสั่งซื้ออย่างรวดเร็ว"}
+      - {title: "อาหารและเครื่องดื่ม", text: "การจัดการสินค้าเน่าเสียง่าย การควบคุมอุณหภูมิ และการตรวจสอบย้อนกลับล็อต"}
+      - {title: "ยาและเวชภัณฑ์", text: "ขั้นตอนที่มีเอกสาร การควบคุมสินค้าคงคลัง และการจัดการเวชภัณฑ์ที่ไวต่อสภาพ"}
+      - {title: "ค้าปลีกและอีคอมเมิร์ซ", text: "การหยิบสินค้าตามคำสั่งซื้อ โลจิสติกส์ย้อนกลับ และการรองรับช่วงความต้องการสูงสุด"}
+      - {title: "การผลิตภาคอุตสาหกรรม", text: "การสนับสนุนคลังสินค้า การจัดส่งเพื่อส่งออก และการผลิตแบบรับจ้าง"}
+    process:
+      - {title: "การประเมิน", text: "เราทบทวนการดำเนินงานปัจจุบัน จุดคอขวด และเป้าหมายการให้บริการเพื่อกำหนดขอบเขตงาน"}
+      - {title: "ข้อเสนอและการดำเนินการ", text: "เรากำหนดกระบวนการ ผู้รับผิดชอบ และเอกสาร แล้วเตรียมความพร้อมก่อนเริ่มดำเนินงาน"}
+      - {title: "การดำเนินงานและการติดตามผล", text: "เราดำเนินงานพร้อมรายงานความคืบหน้าและตัวชี้วัดการให้บริการตามที่ตกลงในสัญญา"}
+      - {title: "การปรับปรุงต่อเนื่อง", text: "เราปรับเส้นทาง สินค้าคงคลัง และขั้นตอนตามผลลัพธ์และการเปลี่ยนแปลงของความต้องการ"}
+    advantages:
+      - {title: "ผู้รับผิดชอบเดียวตั้งแต่ต้นจนจบ", text: "คลังสินค้า การขนส่ง และการผลิต ประสานโดยทีมเดียวกัน ไม่มีคนกลาง"}
+      - {title: "ตรวจสอบย้อนกลับได้ทุกขั้นตอน", text: "ทุกการเคลื่อนย้ายมีเอกสารบันทึก: การรับเข้า การจัดเก็บ การผลิต และการจัดส่ง"}
+      - {title: "ตอบกลับภายใน 24 ชั่วโมง", text: "ผู้รับผิดชอบที่ระบุชื่อจะตอบกลับพร้อมขอบเขต ระยะเวลา และสมมติฐานก่อนเสนอราคา"}
+    faq:
+      - question: "ให้บริการพื้นที่ใด และคำนวณระยะเวลาส่งมอบอย่างไร?"
+        answer: "พื้นที่ให้บริการยืนยันตามเส้นทางในใบเสนอราคา ระยะเวลาส่งมอบในแถบข้อมูลสำคัญเป็นค่ามาตรฐาน ส่วนระยะเวลาขนส่งเฉพาะจะระบุตามต้นทางและปลายทาง"
+      - question: "รับดูแลเพียงบางส่วนของห่วงโซ่อุปทานได้หรือไม่?"
+        answer: "ได้ คุณสามารถว่าจ้างบริการเดียว (คลังสินค้า การกระจายสินค้า หรือการผลิต) หรือให้เราประสานงานทั้งหมดก็ได้ ข้อเสนอจะระบุขอบเขตและความรับผิดชอบ"
+      - question: "ควบคุมคุณภาพและเอกสารอย่างไร?"
+        answer: "ทุกกระบวนการมีขั้นตอนและการตรวจสอบตามล็อตหรือตามขั้นตอน เราจัดทำบันทึกการรับเข้า สินค้าคงคลัง การจัดส่ง และเอกสารส่งออกตามปลายทาง"
+      - question: "ต้องเตรียมข้อมูลอะไรเพื่อรับข้อเสนอ?"
+        answer: "สินค้าหรือสิ่งของ ปริมาณโดยประมาณ ต้นทางและปลายทาง ความถี่ และข้อกำหนดการจัดการพิเศษ เมื่อได้รับข้อมูลเหล่านี้ เราจะส่งขอบเขตและสมมติฐานภายใน 24 ชั่วโมง"
+    form: {name: "ชื่อ", email: "อีเมล", message: "ความต้องการด้านบริการ (ประเภทงาน ปริมาณ ต้นทาง/ปลายทาง)", submit: "ส่งคำขอ", note: "เราใช้ข้อมูลของคุณเพื่อตอบกลับใบเสนอราคานี้เท่านั้น"}
+    footer: "โลจิสติกส์และการผลิต · ตอบกลับเบื้องต้นภายใน 24 ชั่วโมง"
+    facts_labels: {lead_time: "ระยะเวลาส่งมอบมาตรฐาน", capacity: "ศักยภาพการดำเนินงาน", certification: "การควบคุมคุณภาพ", response: "การตอบกลับเบื้องต้น"}
+    fact_fallbacks:
+      lead_time: {value: "ตามเส้นทาง", label: "ยืนยันระยะเวลาส่งมอบในใบเสนอราคา"}
+      capacity: {value: "{years}+ ปี", label: "การดำเนินงานโลจิสติกส์สำหรับ {product}"}
+      certification: {value: "การควบคุมกระบวนการ", label: "ขั้นตอนและการตรวจสอบในทุกขั้นตอน"}
+      response: {value: "24 ชั่วโมง", label: "การตอบกลับเบื้องต้นต่อคำขอ (เป้าหมาย)"}
+  ja:
+    template_id: template-c-logistics-ja
+    title: "{brand} | {product}"
+    meta_description: "{brand}：{market} 向けの {product}。サービス、対応業界、プロセス、納期の目安をご確認いただき、お見積もりをご依頼ください。"
+    kicker: "物流・受託製造 · {years}年以上 · {origin}"
+    hero_title: "{market} 向け {product}"
+    hero_image_alt: "{origin} における {brand} の物流・倉庫オペレーション"
+    hero_text: "{brand} は {origin} から倉庫保管、配送、受託製造を一貫して調整します。{years}年以上の経験と、サプライチェーン全体の窓口を一つにまとめた体制で対応します。"
+    cta_primary: "見積もりを依頼"
+    cta_secondary: "サービスを見る"
+    nav: {services: "サービス", industries: "対応業界", process: "プロセス", advantages: "{brand}が選ばれる理由", faq: "よくある質問", nav_cta: "見積もりを依頼"}
+    ids: {services: "services", industries: "industries", process: "process", contact: "contact"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "主要な運用情報"
+    sections:
+      services: {kicker: "対応分野", title: "サプライチェーン向けサービス", text: "お見積もりの段階から、業務範囲と責任分担を明確にしたうえで対応可能な内容をまとめています。"}
+      industries: {kicker: "業界", title: "対応業界", text: "業界ごとに運用要件は異なります。それぞれの業界特有の事情に合わせて対応します。"}
+      process: {kicker: "進め方", title: "4つの明確なステップ", text: "初回の課題整理から継続的な改善まで、各段階で担当者を定めて進めます。"}
+      advantages: {kicker: "{brand}が選ばれる理由", title: "購買担当者・運用担当者のためのメリット", text: "服務契約の締結前に、購買またはサプライチェーン担当者が確認するポイントです。"}
+      faq: {kicker: "よくある質問", title: "よくある質問", text: "購買担当者と物流担当者の方からよくいただく質問に、端的にお答えします。"}
+      contact: {kicker: "見積もり", title: "サービスのご提案を依頼する", text: "業務の種類、想定数量、仕向地、頻度をお知らせください。24営業時間以内にご返信します。", info_title: "直接のお問い合わせ", info_text: "メールやメッセージアプリからもご要望をお送りいただけます。"}
+    services:
+      - {title: "倉庫保管・配送", text: "在庫管理、注文ピッキング、ロット管理を文書化した出荷対応。"}
+      - {title: "輸送・ルート調整", text: "貨物の調整と、合意した仕向地までの段階ごとの追跡を伴う配送。"}
+      - {title: "受託製造", text: "お客様仕様に基づくプロセス型の生産。検査とセット組み立てにも対応します。"}
+      - {title: "サプライチェーン管理", text: "購買計画、安全在庫、サプライヤー調整。"}
+      - {title: "技術サポート・フォローアップ", text: "不具合対応、進捗報告、継続的改善を一人の担当者が一括して対応します。"}
+    industries:
+      - {title: "自動車・自動車部品", text: "ジャストインタイム納入、部品の取り扱い、生産ライン向けの順序立て。"}
+      - {title: "電子機器", text: "ESD対策された取り扱い、ロット管理、迅速な注文対応。"}
+      - {title: "食品・飲料", text: "生鮮品の取り扱い、温度管理、ロットのトレーサビリティ。"}
+      - {title: "医薬品・ヘルスケア", text: "文書化された手順、在庫管理、デリケートな供給品の取り扱い。"}
+      - {title: "小売・EC", text: "注文ピッキング、逆物流、需要ピーク時の対応強化。"}
+      - {title: "産業製造", text: "倉庫業務の支援、輸出出荷、受託生産。"}
+    process:
+      - {title: "課題整理", text: "現行の業務、ボトルネック、サービス目標を確認し、業務範囲を定めます。"}
+      - {title: "ご提案・導入準備", text: "プロセス、担当者、文書を定め、稼働開始前に運用体制を整えます。"}
+      - {title: "運用・フォローアップ", text: "契約で合意した進捗報告とサービス指標に沿って運用します。"}
+      - {title: "継続的改善", text: "結果と需要の変化に応じて、ルート、在庫、手順を見直します。"}
+    advantages:
+      - {title: "最初から最後まで一人の担当者", text: "倉庫、輸送、製造を同じチームで調整し、中間業者を挟みません。"}
+      - {title: "段階ごとのトレーサビリティ", text: "入荷、保管、生産、出荷のすべての移動を記録します。"}
+      - {title: "24時間以内に返信", text: "お見積もり前に、担当者が業務範囲・期間・前提条件を添えてご返信します。"}
+    faq:
+      - question: "対応エリアと納期はどのように決まりますか？"
+        answer: "対応エリアはお見積もりの中でルートごとに確認します。主要情報欄の納期は標準値であり、実際の輸送日数は出発地と仕向地に応じて詳細をお示しします。"
+      - question: "サプライチェーンの一部だけを委託できますか？"
+        answer: "はい。倉庫、配送、製造のいずれか一つのサービス、または全体の調整のみをご契約いただけます。業務範囲と責任分担はご提案書で定めます。"
+      - question: "品質と書類はどのように管理していますか？"
+        answer: "各工程に手順と、ロット単位または段階ごとの検査があります。入荷、在庫、出荷の記録と、仕向地に応じた輸出書類を用意します。"
+      - question: "ご提案に必要な情報は何ですか？"
+        answer: "製品または貨物、想定数量、出発地と仕向地、頻度、特殊な取り扱い要件をお知らせください。これらの情報を基に24時間以内に業務範囲と前提条件をお送りします。"
+    form: {name: "お名前", email: "メールアドレス", message: "ご依頼内容（業務の種類、数量、出発地／仕向地）", submit: "送信する", note: "ご入力いただいた情報は、本見積もりのご返信にのみ使用します。"}
+    footer: "物流・製造 · 初回返信は24時間以内"
+    facts_labels: {lead_time: "標準納期", capacity: "運用能力", certification: "品質管理", response: "初回返信"}
+    fact_fallbacks:
+      lead_time: {value: "ルートによる", label: "納期はお見積もりで確定"}
+      capacity: {value: "{years}年以上", label: "{product} の物流運用"}
+      certification: {value: "工程管理", label: "各段階での手順と検査"}
+      response: {value: "24時間", label: "お問い合わせへの初回返信（目安）"}
+  ko:
+    template_id: template-c-logistics-ko
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {market}용 {product}. 서비스, 취급 업종, 프로세스, 납기 안내를 확인하고 견적을 요청하세요."
+    kicker: "물류·위탁 생산 · {years}년 이상 · {origin}"
+    hero_title: "{market}용 {product}"
+    hero_image_alt: "{origin}에서 운영 중인 {brand} 물류·창고 현장"
+    hero_text: "{brand}는 {origin}에서 창고 보관, 유통, 위탁 생산을 통합 조율하며, {years}년 이상의 경험과 공급망 전반을 아우르는 단일 창구를 제공합니다."
+    cta_primary: "견적 요청"
+    cta_secondary: "서비스 보기"
+    nav: {services: "서비스", industries: "취급 업종", process: "프로세스", advantages: "{brand}를 선택하는 이유", faq: "자주 묻는 질문", nav_cta: "견적 요청"}
+    ids: {services: "services", industries: "industries", process: "process", contact: "contact"}
+    facts_strip_class: "stats stats-inline"
+    facts_aria: "주요 운영 정보"
+    sections:
+      services: {kicker: "역량", title: "공급망을 위한 서비스", text: "견적 단계부터 업무 범위와 책임 분담을 명확히 하여 수행할 수 있는 업무를 안내합니다."}
+      industries: {kicker: "업종", title: "취급 업종", text: "업종마다 운영 요구가 다릅니다. 각 업종의 특수성을 반영해 대응합니다."}
+      process: {kicker: "진행 방식", title: "명확한 4단계 프로세스", text: "초기 진단부터 지속적 개선까지 각 단계마다 담당자를 지정해 진행합니다."}
+      advantages: {kicker: "{brand}를 선택하는 이유", title: "구매 담당자와 운영팀을 위한 장점", text: "구매 또는 공급망 담당자가 서비스 계약 전에 확인하는 항목들입니다."}
+      faq: {kicker: "자주 묻는 질문", title: "자주 묻는 질문", text: "구매 담당자와 물류 관리자를 위한 간결한 답변입니다."}
+      contact: {kicker: "견적", title: "서비스 제안 요청", text: "운영 유형, 예상 물량, 도착지, 빈도를 알려주세요. 영업시간 기준 24시간 이내에 회신합니다.", info_title: "직접 문의", info_text: "이메일이나 메신저 앱으로도 요구 사항을 보내실 수 있습니다."}
+    services:
+      - {title: "창고 보관 및 유통", text: "재고 관리, 주문 피킹, 로트 관리가 문서화된 출고 대응."}
+      - {title: "운송 및 경로 조율", text: "화물과 배송을 조율하고 합의된 도착지까지 단계별로 추적합니다."}
+      - {title: "위탁 생산", text: "고객 사양에 맞춘 공정 기반 생산과 검사·키트 구성."}
+      - {title: "공급망 관리", text: "구매 계획, 안전 재고, 공급업체 조율."}
+      - {title: "기술 지원 및 사후 관리", text: "이슈 대응, 진행 보고, 지속적 개선을 한 명의 담당자가 총괄합니다."}
+    industries:
+      - {title: "자동차 및 부품", text: "적시 납품(JIT), 부품 취급, 생산 라인용 순서 배열."}
+      - {title: "전자제품", text: "ESD 보호 취급, 로트 관리, 신속한 주문 처리."}
+      - {title: "식품 및 음료", text: "신선 식품 취급, 온도 관리, 로트 이력 추적."}
+      - {title: "제약 및 헬스케어", text: "문서화된 절차, 재고 관리, 민감한 공급품 취급."}
+      - {title: "유통 및 이커머스", text: "주문 피킹, 역물류, 성수기 대응."}
+      - {title: "산업 제조", text: "창고 운영 지원, 수출 출하, 위탁 생산."}
+    process:
+      - {title: "진단", text: "현재 운영, 병목, 서비스 목표를 검토해 업무 범위를 산정합니다."}
+      - {title: "제안 및 실행 준비", text: "프로세스, 담당자, 문서를 정하고 운영 개시 전에 준비합니다."}
+      - {title: "운영 및 사후 관리", text: "계약에서 합의한 진행 보고와 서비스 지표에 따라 운영합니다."}
+      - {title: "지속적 개선", text: "결과와 수요 변화에 따라 경로, 재고, 절차를 조정합니다."}
+    advantages:
+      - {title: "처음부터 끝까지 단일 담당자", text: "창고, 운송, 생산을 같은 팀이 조율하며 중간 업체를 끼지 않습니다."}
+      - {title: "단계별 이력 추적", text: "입고, 보관, 생산, 출하의 모든 이동을 기록합니다."}
+      - {title: "24시간 이내 회신", text: "견적 전에 지정 담당자가 범위, 기간, 전제 조건을 포함해 회신합니다."}
+    faq:
+      - question: "어떤 지역을 담당하며 납기는 어떻게 산정되나요?"
+        answer: "담당 지역은 견적서에서 경로별로 확인합니다. 주요 정보란의 납기는 표준값이며, 실제 운송 기간은 출발지와 도착지에 따라 상세히 안내합니다."
+      - question: "공급망의 일부만 맡길 수 있나요?"
+        answer: "가능합니다. 창고, 유통, 생산 중 하나의 서비스만 계약하거나 전체 조율을 맡기실 수 있습니다. 업무 범위와 책임은 제안서에 정합니다."
+      - question: "품질과 문서는 어떻게 관리하나요?"
+        answer: "각 공정에 절차와 로트·단계별 검사가 있습니다. 입고, 재고, 출하 기록과 도착지에 따른 수출 서류를 제공합니다."
+      - question: "제안을 받으려면 무엇이 필요한가요?"
+        answer: "제품 또는 화물, 예상 물량, 출발지와 도착지, 빈도, 특수 취급 요건을 알려주세요. 해당 정보를 바탕으로 24시간 이내에 업무 범위와 전제 조건을 보내드립니다."
+    form: {name: "이름", email: "이메일", message: "서비스 요구 사항(운영 유형, 물량, 출발지/도착지)", submit: "요청 보내기", note: "입력하신 정보는 이 견적에 대한 회신 용도로만 사용합니다."}
+    footer: "물류 및 제조 · 24시간 이내 첫 회신"
+    facts_labels: {lead_time: "표준 납기", capacity: "운영 역량", certification: "품질 관리", response: "첫 회신"}
+    fact_fallbacks:
+      lead_time: {value: "경로 기준", label: "납기는 견적서에서 확정"}
+      capacity: {value: "{years}년 이상", label: "{product} 물류 운영"}
+      certification: {value: "공정 관리", label: "각 단계의 절차 및 검사"}
+      response: {value: "24시간", label: "요청에 대한 첫 회신(목표)"}

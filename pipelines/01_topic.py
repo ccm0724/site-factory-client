@@ -69,10 +69,11 @@ def main():
             lines.append(f"  {k}: {t.get(k, '')}")
         lines.append(f"  title_zh: \"{t.get('title_zh', '')}\"")
         lines.append(f"  title_native: \"{t.get('title_native', '')}\"")
-        if t.get("keyword_es"):
-            lines.append(f"  keyword_es: \"{t['keyword_es']}\"")
-        if t.get("keyword_vi"):
-            lines.append(f"  keyword_vi: \"{t['keyword_vi']}\"")
+        kw_keys = [k for k in t.keys() if str(k).startswith("keyword_") and t.get(k)]
+        if not kw_keys and t.get("keyword"):
+            kw_keys = ["keyword"]
+        for k in sorted(kw_keys):
+            lines.append(f"  {k}: \"{t[k]}\"")
         lines.append(f"  status: {st}")
         lines.append("")
     open(os.path.join(BASE, "content", "topics", "pool.yaml"), "w", encoding="utf-8").write("\n".join(lines))

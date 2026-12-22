@@ -52,6 +52,12 @@ import {
   registerSiteConfig,
   validateSiteId,
 } from "./lib/site_factory_core.mjs";
+import {
+  SUPPORTED_LANGS,
+  anchorsFor,
+  isRtl,
+  timezoneFor,
+} from "./lib/languages.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -368,6 +374,10 @@ function renderCss(primary, accent) {
   .svc.ind .num{background:rgba(18,120,190,.12);color:var(--deep2)}
   .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px}
   .step{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px 22px}
+  [dir="rtl"] body{font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+  [dir="rtl"] .hero .kicker,[dir="rtl"] .sec-head .kicker{letter-spacing:0}
+  [dir="rtl"] .prod ul li{padding:3px 20px 3px 0}
+  [dir="rtl"] .prod ul li::before{left:auto;right:2px}
   @media(max-width:640px){.hero h1{font-size:29px}.hero{padding:64px 0 80px}}
 `;
 }
@@ -381,7 +391,8 @@ export function renderSiteTemplate({ skeleton, lang, params, facts, primary = "#
   const escParams = Object.fromEntries(Object.entries(rawParams).map(([key, value]) => [key, escapeHtml(value)]));
   const text = (value) => fillPlaceholders(value, escParams);
   const sec = locale.sections || {};
-  const ids = { products: "productos", contact: "contacto", ...(locale.ids || {}) };
+  const ids = { ...anchorsFor(lang), ...(locale.ids || {}) };
+  const dirAttr = isRtl(lang) ? ' dir="rtl"' : "";
   const brand = rawParams.brand;
   const initials = String(brand).replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join("") || "SF";
   const title = text(locale.title);
@@ -642,7 +653,7 @@ ${faqItems}
   const bodyBlocks = activeLayout.map((type) => renderers[type]()).join("\n\n");
 
   const html = `<!DOCTYPE html>
-<html lang="${escapeHtml(lang)}">
+<html lang="${escapeHtml(lang)}"${dirAttr}>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -925,7 +936,7 @@ export async function scaffoldSite(options) {
       lang,
       domain: normalizedDomain,
       template: templateId,
-      timezone: lang.toLowerCase().startsWith("es") ? "America/Mexico_City" : "Asia/Ho_Chi_Minh",
+      timezone: timezoneFor(lang),
       sourceSite: `sites/${site}`,
       topicClusters: null,
     });
@@ -963,7 +974,7 @@ export async function scaffoldSite(options) {
         domain: normalizedDomain,
         lang,
         name: name || brand,
-        timezone: lang.toLowerCase().startsWith("es") ? "America/Mexico_City" : "Asia/Ho_Chi_Minh",
+        timezone: timezoneFor(lang),
         template: templateId,
         sourceSite: `sites/${site}`,
       });
@@ -981,8 +992,9 @@ async function main() {
   const args = parseArgs(process.argv.slice(2), ["json", "force", "help", "fill-missing", "list-industries"]);
   if (args.help) {
     console.log([
-      "用法: node scripts/scaffold_site.mjs --site <id> --domain <domain> --lang es-MX|vi-VN [--industry <id>|auto] --brand ... --product ... --market ... --origin ... --years ... --lead-time ... --capacity ... --certification ... --response ... [--fill-missing]",
+      "用法: node scripts/scaffold_site.mjs --site <id> --domain <domain> --lang <语言代码> [--industry <id>|auto] --brand ... --product ... --market ... --origin ... --years ... --lead-time ... --capacity ... --certification ... --response ... [--fill-missing]",
       "      node scripts/scaffold_site.mjs --list-industries [--json]     列出行业骨架、适用行业与区块架构",
+      `      支持的语言: ${SUPPORTED_LANGS.join(" / ")}`,
       "可选: --sector \"<行业描述>\"（配合 --industry auto 自动匹配骨架）、--layout hero,trust_strip,services,faq,contact（按站点覆盖区块顺序）、--hero-image img/banner1.jpg|auto（首屏主视觉底图：显式文件名必须存在于素材目录或 sites/<id>/img/；auto 使用 state/intake_report.json 从官网/上传资料里选出的最佳主视觉）、--assets-from content/materials/assets",
     ].join("\n"));
     return;

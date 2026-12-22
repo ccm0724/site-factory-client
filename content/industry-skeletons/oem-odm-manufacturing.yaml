@@ -7,10 +7,10 @@
 version: 2
 id: oem-odm-manufacturing
 name: "OEM/ODM manufacturing & private label (B2B)"
-description: "Hero → facts → catalog → customization services → process (sample to shipment) → advantages → FAQ → RFQ. Product-led factory with OEM/ODM customization story."
+description: "Hero → facts → catalog → customization services → process (sample to shipment) → advantages → FAQ → RFQ. Product-led factory with OEM/ODM customization story with 13 locales."
 pick_when: "OEM/ODM 代工、贴牌/自有品牌（private label）定制工厂：按图按样或基于现有产品改款生产，需要展示可定制项与打样到量产流程"
 keywords: [oem, odm, "oem/odm", "oem odm", "private label", "white label", "marca propia", "marca privada", "marca blanca", personalización, personalizacion, personalizado, personalizada, "custom manufacturing", "customized product", "fabricante oem", "thương hiệu riêng", "sản xuất oem", "sản xuất odm", "tùy chỉnh", "tuy chinh", "gia công thương hiệu riêng"]
-supported_langs: [es-MX, vi-VN]
+supported_langs: [en-US, es-MX, pt-BR, fr-FR, de-DE, ru-RU, ar-SA, tr-TR, id-ID, th-TH, vi-VN, ja-JP, ko-KR]
 # 区块顺序：先给产品目录，再讲 OEM/ODM 能改什么、打样到量产怎么做
 layout: [hero, trust_strip, catalog, services, process, advantages, faq, contact]
 locales:
@@ -209,3 +209,608 @@ locales:
       capacity: { value: "{years}+ năm", label: "Kinh nghiệm sản xuất {product}" }
       certification: { value: "Kiểm tra từng lô", label: "Kiểm soát chất lượng từng lô" }
       response: { value: "24 giờ", label: "Phản hồi kỹ thuật ban đầu (mục tiêu)" }
+  en:
+    template_id: template-c-oem-en
+    title: "{brand} | {product}"
+    meta_description: "{brand}: OEM/ODM manufacturer of {product} for {market}. Private label, custom packaging, samples and lot-by-lot quality control. Request a quote."
+    kicker: "OEM / ODM MANUFACTURING · {years}+ YEARS · {origin}"
+    hero_title: "{product} for {market}"
+    hero_image_alt: "{brand} manufacturing plant in {origin}"
+    hero_text: "{brand} designs and manufactures {product} in {origin} under your brand or private label (OEM/ODM): samples, lot-by-lot quality control and export documentation."
+    cta_primary: "Request a quote"
+    cta_secondary: "View products"
+    nav: {products: "Products", services: "Customization", process: "Process", advantages: "Why {brand}", faq: "FAQ", nav_cta: "Get a quote"}
+    ids: {products: "products", services: "services", process: "process", contact: "contact"}
+    facts_aria: "Key factory facts"
+    sections:
+      products: {kicker: "CATALOG", title: "Products and manufacturing lines", text: "Base products we can supply under your brand, with design or packaging adjustments for your market."}
+      services: {kicker: "OEM / ODM", title: "What we can customize", text: "From your idea or sample to repeatable production, with scope and responsibilities stated in the quote."}
+      process: {kicker: "HOW WE WORK", title: "From sample to shipment in four steps", text: "A clear process to develop and repeat your product, with defined deliverables at every stage."}
+      advantages: {kicker: "WHY {brand}", title: "Advantages for brands, importers and distributors", text: "What a buyer checks before trusting a factory with their brand."}
+      faq: {kicker: "FAQ", title: "Frequently asked questions", text: "Direct answers for brands, importers and purchasing teams."}
+      contact: {kicker: "QUOTE", title: "Request a manufacturing quote", text: "Tell us product, estimated quantity, destination market and required customization. We reply within 24 business hours.", info_title: "Direct factory contact", info_text: "You can also send your requirements by email or messaging app."}
+    services:
+      - {title: "Private label and custom packaging", text: "Production with your logo, label, instruction sheet and packaging to approved artwork or specification."}
+      - {title: "OEM: manufacturing to your design", text: "We manufacture from your drawings, sample or technical specification, keeping lot traceability."}
+      - {title: "ODM: turnkey development", text: "We start from an existing platform and adapt function, materials or finish to your market."}
+      - {title: "Samples and validation", text: "We prepare reference samples for approval before production; every adjustment is documented."}
+      - {title: "Quality control and inspection", text: "Review of materials, process and finished product with records per lot before packing."}
+      - {title: "Export documentation", text: "We prepare commercial invoice, packing list and applicable documents for destination and product."}
+    process:
+      - {title: "Consultation and requirements", text: "We review product, estimated volume, market and customization level to define the scope."}
+      - {title: "Sample and approval", text: "We send a sample or technical proposal; once you approve, the specification is fixed."}
+      - {title: "Production and control", text: "We manufacture in lots with in-process inspection and quality records."}
+      - {title: "Shipment and follow-up", text: "We pack, prepare documents and coordinate delivery under the term agreed in the quote."}
+    advantages:
+      - {title: "Direct factory, no middlemen", text: "Factory pricing and direct technical communication with the people making your product."}
+      - {title: "Stable specification across lots", text: "Every order is made to the same approved technical sheet with lot control."}
+      - {title: "Technical reply in 24 h", text: "One owner answers questions, lead times and assumptions before quoting."}
+    faq:
+      - question: "Do you make private label and custom packaging?"
+        answer: "Yes. We manufacture with your logo, label, instruction sheet and packaging to approved artwork or specification. Scope and customization costs are confirmed in the quote."
+      - question: "What is the minimum order and production lead time?"
+        answer: "The minimum depends on the product and customization level; standard lead time is shown in the key-facts strip. Both are confirmed in writing in the quote."
+      - question: "Can you manufacture from our sample or design?"
+        answer: "Yes. Share sample, drawings or technical specification and intended use; we reply with feasibility, adjustments and a proposal."
+      - question: "How do you keep quality consistent between lots?"
+        answer: "Each lot is made to the approved technical sheet and passes material, process and finished-product inspection with documented records."
+      - question: "Which export documents do you provide?"
+        answer: "We provide commercial invoice, packing list and origin or certificate documents as applicable to destination and product."
+    form: {name: "Name", email: "Email", message: "Product requirements (product, quantity, destination, customization)", submit: "Send request", note: "We use your data only to reply to this quote."}
+    footer: "OEM/ODM manufacturing · Technical reply in 24 h"
+    facts_labels: {lead_time: "Standard production lead time", capacity: "Plant capacity", certification: "Quality control", response: "Initial technical reply"}
+    fact_fallbacks:
+      lead_time: {value: "Per order", label: "Production lead time confirmed in the quote"}
+      capacity: {value: "{years}+ years", label: "Manufacturing experience with {product}"}
+      certification: {value: "Lot-by-lot control", label: "Quality inspection on every lot"}
+      response: {value: "24 h", label: "Initial technical reply (target)"}
+  pt:
+    template_id: template-c-oem-pt
+    title: "{brand} | {product}"
+    meta_description: "{brand}: fabricante OEM/ODM de {product} para {market}. Marca própria, embalagem personalizada, amostras e controle de qualidade por lote. Solicite uma cotação."
+    kicker: "FABRICAÇÃO OEM / ODM · {years}+ ANOS · {origin}"
+    hero_title: "{product} para {market}"
+    hero_image_alt: "Fábrica da {brand} em {origin}"
+    hero_text: "{brand} projeta e fabrica {product} em {origin} com a sua marca ou marca própria (OEM/ODM): amostras, controle de qualidade por lote e documentação de exportação."
+    cta_primary: "Solicitar cotação"
+    cta_secondary: "Ver produtos"
+    nav: {products: "Produtos", services: "Personalização", process: "Processo", advantages: "Por que {brand}", faq: "Perguntas", nav_cta: "Cotar"}
+    ids: {products: "produtos", services: "servicos", process: "processo", contact: "contato"}
+    facts_aria: "Dados principais da fábrica"
+    sections:
+      products: {kicker: "CATÁLOGO", title: "Produtos e linhas de fabricação", text: "Produtos base que podemos fornecer com a sua marca, ajustes de design ou embalagem para o seu mercado."}
+      services: {kicker: "OEM / ODM", title: "O que podemos personalizar", text: "Da sua ideia ou amostra à produção repetível, com escopo e responsabilidades definidos na cotação."}
+      process: {kicker: "COMO TRABALHAMOS", title: "Da amostra ao embarque em quatro etapas", text: "Um processo claro para desenvolver e repetir o seu produto, com entregáveis definidos em cada etapa."}
+      advantages: {kicker: "POR QUE {brand}", title: "Vantagens para marcas, importadores e distribuidores", text: "O que um comprador avalia antes de confiar a sua marca a uma fábrica."}
+      faq: {kicker: "PERGUNTAS", title: "Perguntas frequentes", text: "Respostas diretas para marcas, importadores e equipes de compras."}
+      contact: {kicker: "COTAÇÃO", title: "Solicite uma cotação de fabricação", text: "Informe produto, quantidade estimada, mercado de destino e personalização necessária. Respondemos em 24 h úteis.", info_title: "Contato direto com a fábrica", info_text: "Você também pode enviar a sua necessidade por e-mail ou aplicativo de mensagens."}
+    services:
+      - {title: "Marca própria e embalagem personalizada", text: "Produção com o seu logotipo, rótulo, manual e embalagem conforme arte ou especificação aprovada."}
+      - {title: "OEM: fabricação conforme o seu projeto", text: "Fabricamos a partir dos seus desenhos, amostra ou especificação técnica, mantendo a rastreabilidade por lote."}
+      - {title: "ODM: desenvolvimento chave na mão", text: "Partimos de uma plataforma existente e ajustamos função, materiais ou acabamento ao seu mercado."}
+      - {title: "Amostras e validação", text: "Preparamos amostras de referência para aprovação antes de produzir; cada ajuste fica documentado."}
+      - {title: "Controle de qualidade e inspeção", text: "Revisão de materiais, processo e produto acabado com registro por lote antes de embalar."}
+      - {title: "Documentação de exportação", text: "Preparamos fatura comercial, packing list e documentos aplicáveis conforme destino e produto."}
+    process:
+      - {title: "Consulta e requisitos", text: "Analisamos produto, volume estimado, mercado e nível de personalização para definir o escopo."}
+      - {title: "Amostra e aprovação", text: "Enviamos amostra ou proposta técnica; com a sua aprovação, a especificação fica definida."}
+      - {title: "Produção e controle", text: "Fabricamos em lotes com inspeção durante o processo e registro de qualidade."}
+      - {title: "Embarque e acompanhamento", text: "Embalagens, documentos e coordenação da entrega conforme o termo acordado na cotação."}
+    advantages:
+      - {title: "Fábrica direta, sem intermediários", text: "Preço de fábrica e comunicação técnica direta com quem produz o seu produto."}
+      - {title: "Especificação estável entre lotes", text: "Cada pedido segue a mesma ficha técnica aprovada, com controle por lote."}
+      - {title: "Resposta técnica em 24 h", text: "Um responsável responde dúvidas, prazos e premissas antes de cotar."}
+    faq:
+      - question: "Vocês trabalham com marca própria e embalagem personalizada?"
+        answer: "Sim. Fabricamos com o seu logotipo, rótulo, manual e embalagem conforme arte ou especificação aprovada. Escopo e custos de personalização são confirmados na cotação."
+      - question: "Qual é o pedido mínimo e o prazo de produção?"
+        answer: "O mínimo depende do produto e do nível de personalização; o prazo padrão está indicado na faixa de dados principais. Ambos são confirmados por escrito na cotação."
+      - question: "É possível fabricar a partir da nossa amostra ou projeto?"
+        answer: "Sim. Envie amostra, desenhos ou especificação técnica e o uso previsto; respondemos com viabilidade, ajustes e proposta."
+      - question: "Como garantem a qualidade entre lotes?"
+        answer: "Cada lote segue a ficha técnica aprovada e passa por inspeção de materiais, processo e produto acabado, com registros documentados."
+      - question: "Quais documentos de exportação vocês fornecem?"
+        answer: "Fornecemos fatura comercial, packing list e documentos de origem ou certificados aplicáveis conforme destino e produto."
+    form: {name: "Nome", email: "E-mail", message: "Requisitos do produto (produto, quantidade, destino, personalização)", submit: "Enviar solicitação", note: "Usamos os seus dados apenas para responder a esta cotação."}
+    footer: "Fabricação OEM/ODM · Resposta técnica em 24 h"
+    facts_labels: {lead_time: "Prazo padrão de produção", capacity: "Capacidade da fábrica", certification: "Controle de qualidade", response: "Resposta técnica inicial"}
+    fact_fallbacks:
+      lead_time: {value: "Conforme pedido", label: "Prazo de produção confirmado na cotação"}
+      capacity: {value: "{years}+ anos", label: "Experiência fabricando {product}"}
+      certification: {value: "Controle por lote", label: "Inspeção de qualidade em cada lote"}
+      response: {value: "24 h", label: "Resposta técnica inicial (meta)"}
+  fr:
+    template_id: template-c-oem-fr
+    title: "{brand} | {product}"
+    meta_description: "{brand} : fabricant OEM/ODM de {product} pour {market}. Marque propre, emballage personnalisé, échantillons et contrôle qualité lot par lot. Demandez un devis."
+    kicker: "FABRICATION OEM / ODM · {years}+ ANS · {origin}"
+    hero_title: "{product} pour {market}"
+    hero_image_alt: "Usine de fabrication {brand} à {origin}"
+    hero_text: "{brand} conçoit et fabrique {product} à {origin} sous votre marque ou en marque propre (OEM/ODM) : échantillons, contrôle qualité lot par lot et documents d'exportation."
+    cta_primary: "Demander un devis"
+    cta_secondary: "Voir les produits"
+    nav: {products: "Produits", services: "Personnalisation", process: "Processus", advantages: "Pourquoi {brand}", faq: "FAQ", nav_cta: "Devis"}
+    ids: {products: "produits", services: "services", process: "processus", contact: "contact"}
+    facts_aria: "Données clés de l'usine"
+    sections:
+      products: {kicker: "CATALOGUE", title: "Produits et lignes de fabrication", text: "Produits de base fournis sous votre marque, avec adaptations de design ou d'emballage pour votre marché."}
+      services: {kicker: "OEM / ODM", title: "Ce que nous pouvons personnaliser", text: "De votre idée ou échantillon à une production reproductible, avec périmètre et responsabilités précisés dans le devis."}
+      process: {kicker: "NOTRE MÉTHODE", title: "De l'échantillon à l'expédition en quatre étapes", text: "Un processus clair pour développer et reproduire votre produit, avec des livrables définis à chaque étape."}
+      advantages: {kicker: "POURQUOI {brand}", title: "Atouts pour les marques, importateurs et distributeurs", text: "Ce qu'un acheteur vérifie avant de confier sa marque à une usine."}
+      faq: {kicker: "FAQ", title: "Questions fréquentes", text: "Des réponses directes pour les marques, importateurs et équipes achats."}
+      contact: {kicker: "DEVIS", title: "Demandez un devis de fabrication", text: "Indiquez le produit, la quantité estimée, le marché de destination et la personnalisation souhaitée. Réponse sous 24 h ouvrées.", info_title: "Contact direct usine", info_text: "Vous pouvez aussi nous envoyer votre besoin par e-mail ou messagerie."}
+    services:
+      - {title: "Marque propre et emballage personnalisé", text: "Production avec votre logo, étiquette, notice et emballage selon le visuel ou la spécification approuvés."}
+      - {title: "OEM : fabrication selon votre conception", text: "Nous fabriquons à partir de vos plans, échantillon ou spécification technique, avec traçabilité par lot."}
+      - {title: "ODM : développement clé en main", text: "Nous partons d'une plateforme existante et adaptons fonctionnement, matériaux ou finition à votre marché."}
+      - {title: "Échantillons et validation", text: "Nous préparons des échantillons de référence à approuver avant production ; chaque ajustement est documenté."}
+      - {title: "Contrôle qualité et inspection", text: "Contrôle des matières, du processus et du produit fini, avec enregistrement par lot avant emballage."}
+      - {title: "Documents d'exportation", text: "Nous préparons facture commerciale, liste de colisage et documents applicables selon la destination et le produit."}
+    process:
+      - {title: "Échange et cahier des charges", text: "Nous examinons produit, volume estimé, marché et niveau de personnalisation pour définir le périmètre."}
+      - {title: "Échantillon et approbation", text: "Nous envoyons un échantillon ou une proposition technique ; votre accord fixe la spécification."}
+      - {title: "Production et contrôle", text: "Fabrication par lots avec inspection en cours de production et enregistrements qualité."}
+      - {title: "Expédition et suivi", text: "Emballage, préparation des documents et coordination de la livraison selon le terme convenu dans le devis."}
+    advantages:
+      - {title: "Usine directe, sans intermédiaires", text: "Prix usine et échanges techniques directs avec ceux qui fabriquent votre produit."}
+      - {title: "Spécification stable entre les lots", text: "Chaque commande suit la même fiche technique approuvée, avec contrôle par lot."}
+      - {title: "Réponse technique en 24 h", text: "Un interlocuteur répond aux questions, délais et hypothèses avant le devis."}
+    faq:
+      - question: "Travaillez-vous en marque propre et emballage personnalisé ?"
+        answer: "Oui. Nous fabriquons avec votre logo, étiquette, notice et emballage selon le visuel ou la spécification approuvés. Le périmètre et les coûts de personnalisation sont confirmés dans le devis."
+      - question: "Quel est le minimum de commande et le délai de production ?"
+        answer: "Le minimum dépend du produit et du niveau de personnalisation ; le délai standard figure dans la bande de données clés. Les deux sont confirmés par écrit dans le devis."
+      - question: "Pouvez-vous fabriquer à partir de notre échantillon ou plan ?"
+        answer: "Oui. Envoyez échantillon, plans ou spécification technique et usage prévu ; nous répondons avec faisabilité, ajustements et proposition."
+      - question: "Comment assurez-vous la qualité d'un lot à l'autre ?"
+        answer: "Chaque lot suit la fiche technique approuvée et passe un contrôle des matières, du processus et du produit fini, avec enregistrements documentés."
+      - question: "Quels documents d'exportation fournissez-vous ?"
+        answer: "Nous fournissons facture commerciale, liste de colisage et documents d'origine ou certificats applicables selon la destination et le produit."
+    form: {name: "Nom", email: "E-mail", message: "Besoins produit (produit, quantité, destination, personnalisation)", submit: "Envoyer la demande", note: "Nous utilisons vos données uniquement pour répondre à ce devis."}
+    footer: "Fabrication OEM/ODM · Réponse technique en 24 h"
+    facts_labels: {lead_time: "Délai de production standard", capacity: "Capacité de l'usine", certification: "Contrôle qualité", response: "Réponse technique initiale"}
+    fact_fallbacks:
+      lead_time: {value: "Selon commande", label: "Délai de production confirmé dans le devis"}
+      capacity: {value: "{years}+ ans", label: "Expérience de fabrication de {product}"}
+      certification: {value: "Contrôle par lot", label: "Inspection qualité sur chaque lot"}
+      response: {value: "24 h", label: "Réponse technique initiale (objectif)"}
+  de:
+    template_id: template-c-oem-de
+    title: "{brand} | {product}"
+    meta_description: "{brand}: OEM/ODM-Hersteller von {product} für {market}. Eigenmarke, individuelle Verpackung, Muster und Chargenprüfung. Angebot anfordern."
+    kicker: "OEM- / ODM-FERTIGUNG · {years}+ JAHRE · {origin}"
+    hero_title: "{product} für {market}"
+    hero_image_alt: "Fertigungsanlage von {brand} in {origin}"
+    hero_text: "{brand} entwickelt und fertigt {product} in {origin} unter Ihrer Marke oder Eigenmarke (OEM/ODM): Muster, Qualitätskontrolle je Charge und Exportdokumente."
+    cta_primary: "Angebot anfordern"
+    cta_secondary: "Produkte ansehen"
+    nav: {products: "Produkte", services: "Individualisierung", process: "Ablauf", advantages: "Warum {brand}", faq: "FAQ", nav_cta: "Angebot"}
+    ids: {products: "produkte", services: "leistungen", process: "ablauf", contact: "kontakt"}
+    facts_aria: "Wichtige Werksdaten"
+    sections:
+      products: {kicker: "KATALOG", title: "Produkte und Fertigungslinien", text: "Basisprodukte, die wir unter Ihrer Marke liefern können, mit Design- oder Verpackungsanpassungen für Ihren Markt."}
+      services: {kicker: "OEM / ODM", title: "Was wir individualisieren können", text: "Von Ihrer Idee oder Ihrem Muster bis zur reproduzierbaren Fertigung, mit Leistungsumfang und Verantwortlichkeiten im Angebot."}
+      process: {kicker: "SO ARBEITEN WIR", title: "Vom Muster zum Versand in vier Schritten", text: "Ein klarer Ablauf, um Ihr Produkt zu entwickeln und reproduzierbar zu fertigen, mit festgelegten Ergebnissen je Schritt."}
+      advantages: {kicker: "WARUM {brand}", title: "Vorteile für Marken, Importeure und Händler", text: "Was Einkäufer prüfen, bevor sie einer Fabrik ihre Marke anvertrauen."}
+      faq: {kicker: "FAQ", title: "Häufige Fragen", text: "Direkte Antworten für Marken, Importeure und Einkaufsteams."}
+      contact: {kicker: "ANGEBOT", title: "Fertigungsangebot anfordern", text: "Nennen Sie Produkt, geschätzte Menge, Zielmarkt und gewünschte Individualisierung. Wir antworten innerhalb von 24 Arbeitsstunden.", info_title: "Direkter Werkskontakt", info_text: "Sie können Ihre Anforderungen auch per E-Mail oder Messaging-App senden."}
+    services:
+      - {title: "Eigenmarke und individuelle Verpackung", text: "Fertigung mit Ihrem Logo, Etikett, Beipackzettel und Verpackung nach freigegebenem Artwork oder Spezifikation."}
+      - {title: "OEM: Fertigung nach Ihrem Entwurf", text: "Wir fertigen nach Ihren Zeichnungen, Ihrem Muster oder technischen Spezifikationen mit Chargenrückverfolgung."}
+      - {title: "ODM: schlüsselfertige Entwicklung", text: "Wir starten auf einer bestehenden Plattform und passen Funktion, Material oder Oberfläche an Ihren Markt an."}
+      - {title: "Muster und Freigabe", text: "Wir erstellen Referenzmuster zur Freigabe vor der Serie; jede Anpassung wird dokumentiert."}
+      - {title: "Qualitätskontrolle und Prüfung", text: "Prüfung von Material, Prozess und Fertigprodukt mit Aufzeichnungen je Charge vor dem Verpacken."}
+      - {title: "Exportdokumente", text: "Wir erstellen Handelsrechnung, Packliste und die je nach Zielmarkt und Produkt geltenden Dokumente."}
+    process:
+      - {title: "Beratung und Anforderungen", text: "Wir prüfen Produkt, geschätzte Menge, Markt und Individualisierungsgrad, um den Umfang festzulegen."}
+      - {title: "Muster und Freigabe", text: "Wir senden ein Muster oder technisches Angebot; nach Ihrer Freigabe wird die Spezifikation festgeschrieben."}
+      - {title: "Fertigung und Kontrolle", text: "Fertigung in Chargen mit Zwischenprüfung und Qualitätsaufzeichnungen."}
+      - {title: "Versand und Nachverfolgung", text: "Verpackung, Dokumente und Koordination der Lieferung nach der im Angebot vereinbarten Lieferklausel."}
+    advantages:
+      - {title: "Direkt vom Werk, ohne Zwischenhändler", text: "Werkspreise und direkte technische Abstimmung mit den Herstellern Ihres Produkts."}
+      - {title: "Stabile Spezifikation über alle Chargen", text: "Jede Bestellung folgt demselben freigegebenen technischen Datenblatt mit Chargenkontrolle."}
+      - {title: "Technische Antwort in 24 h", text: "Ein fester Ansprechpartner beantwortet Fragen, Zeiten und Annahmen vor dem Angebot."}
+    faq:
+      - question: "Fertigen Sie Eigenmarken und individuelle Verpackungen?"
+        answer: "Ja. Wir fertigen mit Ihrem Logo, Etikett, Beipackzettel und Verpackung nach freigegebenem Artwork oder Spezifikation. Umfang und Kosten der Individualisierung werden im Angebot bestätigt."
+      - question: "Wie hoch ist die Mindestmenge und welche Produktionszeit gilt?"
+        answer: "Die Mindestmenge hängt von Produkt und Individualisierungsgrad ab; die Standardzeit steht im Datenband. Beides wird im Angebot schriftlich bestätigt."
+      - question: "Können Sie nach unserem Muster oder Entwurf fertigen?"
+        answer: "Ja. Senden Sie Muster, Zeichnungen oder technische Spezifikation und Einsatzzweck; wir antworten mit Machbarkeit, Anpassungen und Vorschlag."
+      - question: "Wie sichern Sie gleichbleibende Qualität über die Chargen?"
+        answer: "Jede Charge wird nach dem freigegebenen technischen Datenblatt gefertigt und durchläuft Material-, Prozess- und Endprüfung mit dokumentierten Aufzeichnungen."
+      - question: "Welche Exportdokumente liefern Sie?"
+        answer: "Wir liefern Handelsrechnung, Packliste sowie Ursprungs- oder Zertifikatsdokumente, soweit für Zielmarkt und Produkt erforderlich."
+    form: {name: "Name", email: "E-Mail", message: "Produktanforderungen (Produkt, Menge, Zielmarkt, Individualisierung)", submit: "Anfrage senden", note: "Wir verwenden Ihre Daten nur zur Beantwortung dieses Angebots."}
+    footer: "OEM/ODM-Fertigung · Technische Antwort in 24 h"
+    facts_labels: {lead_time: "Standard-Produktionszeit", capacity: "Werkskapazität", certification: "Qualitätskontrolle", response: "Erste technische Antwort"}
+    fact_fallbacks:
+      lead_time: {value: "Je Auftrag", label: "Produktionszeit im Angebot bestätigt"}
+      capacity: {value: "{years}+ Jahre", label: "Fertigungserfahrung mit {product}"}
+      certification: {value: "Chargenkontrolle", label: "Qualitätsprüfung jeder Charge"}
+      response: {value: "24 h", label: "Erste technische Antwort (Ziel)"}
+  ru:
+    template_id: template-c-oem-ru
+    title: "{brand} | {product}"
+    meta_description: "{brand}: производитель OEM/ODM {product} для {market}. Собственная торговая марка, индивидуальная упаковка, образцы и контроль качества по партиям. Запросите предложение."
+    kicker: "ПРОИЗВОДСТВО OEM / ODM · {years}+ ЛЕТ · {origin}"
+    hero_title: "{product} для {market}"
+    hero_image_alt: "Производственный цех {brand} в {origin}"
+    hero_text: "{brand} разрабатывает и производит {product} в {origin} под вашей маркой или собственной торговой маркой (OEM/ODM): образцы, контроль качества по партиям и экспортная документация."
+    cta_primary: "Запросить предложение"
+    cta_secondary: "Смотреть продукцию"
+    nav: {products: "Продукция", services: "Кастомизация", process: "Процесс", advantages: "Почему {brand}", faq: "Вопросы", nav_cta: "Запросить цену"}
+    ids: {products: "produkty", services: "uslugi", process: "process", contact: "kontakty"}
+    facts_aria: "Ключевые данные производства"
+    sections:
+      products: {kicker: "КАТАЛОГ", title: "Продукция и производственные линии", text: "Базовые продукты, которые мы поставляем под вашей маркой, с адаптацией дизайна или упаковки под ваш рынок."}
+      services: {kicker: "OEM / ODM", title: "Что мы можем кастомизировать", text: "От вашей идеи или образца до воспроизводимого производства: объём работ и ответственность фиксируются в предложении."}
+      process: {kicker: "КАК МЫ РАБОТАЕМ", title: "От образца до отгрузки за четыре шага", text: "Понятный процесс разработки и повторяемого производства вашего продукта с конкретными результатами на каждом этапе."}
+      advantages: {kicker: "ПОЧЕМУ {brand}", title: "Преимущества для брендов, импортёров и дистрибьюторов", text: "То, что покупатель проверяет, прежде чем доверить заводу свой бренд."}
+      faq: {kicker: "ВОПРОСЫ", title: "Частые вопросы", text: "Прямые ответы для брендов, импортёров и отделов закупок."}
+      contact: {kicker: "ПРЕДЛОЖЕНИЕ", title: "Запросите производственное предложение", text: "Укажите продукт, ориентировочный объём, целевой рынок и требуемую кастомизацию. Ответим в течение 24 рабочих часов.", info_title: "Прямой контакт с заводом", info_text: "Вы также можете отправить запрос по электронной почте или в мессенджере."}
+    services:
+      - {title: "Собственная торговая марка и индивидуальная упаковка", text: "Производство с вашим логотипом, этикеткой, инструкцией и упаковкой по утверждённому макету или спецификации."}
+      - {title: "OEM: производство по вашему проекту", text: "Изготавливаем по вашим чертежам, образцу или технической спецификации с прослеживаемостью по партиям."}
+      - {title: "ODM: разработка под ключ", text: "Берём существующую платформу и адаптируем функции, материалы или отделку под ваш рынок."}
+      - {title: "Образцы и согласование", text: "Готовим эталонные образцы для утверждения до производства; каждое изменение документируется."}
+      - {title: "Контроль качества и инспекция", text: "Проверка материалов, процесса и готовой продукции с записями по каждой партии перед упаковкой."}
+      - {title: "Экспортная документация", text: "Готовим коммерческий инвойс, упаковочный лист и применимые документы по рынку и продукту."}
+    process:
+      - {title: "Консультация и требования", text: "Изучаем продукт, ориентировочный объём, рынок и уровень кастомизации, чтобы определить объём работ."}
+      - {title: "Образец и утверждение", text: "Отправляем образец или техническое предложение; после вашего одобрения спецификация фиксируется."}
+      - {title: "Производство и контроль", text: "Производим партиями с межоперационным контролем и записями качества."}
+      - {title: "Отгрузка и сопровождение", text: "Упаковываем, готовим документы и согласуем доставку на условиях, оговорённых в предложении."}
+    advantages:
+      - {title: "Прямо с завода, без посредников", text: "Заводская цена и прямая техническая связь с теми, кто производит ваш продукт."}
+      - {title: "Стабильная спецификация от партии к партии", text: "Каждый заказ изготавливается по одному утверждённому техлисту с контролем партий."}
+      - {title: "Технический ответ за 24 часа", text: "Один ответственный отвечает на вопросы, сроки и допущения до выставления цены."}
+    faq:
+      - question: "Работаете ли вы с собственной торговой маркой и индивидуальной упаковкой?"
+        answer: "Да. Производим с вашим логотипом, этикеткой, инструкцией и упаковкой по утверждённому макету или спецификации. Объём и стоимость кастомизации подтверждаются в предложении."
+      - question: "Каков минимальный заказ и срок производства?"
+        answer: "Минимум зависит от продукта и уровня кастомизации; стандартный срок указан в блоке ключевых данных. Оба параметра подтверждаются письменно в предложении."
+      - question: "Можете ли вы производить по нашему образцу или чертежу?"
+        answer: "Да. Пришлите образец, чертежи или техническую спецификацию и назначение; ответим с оценкой выполнимости, корректировками и предложением."
+      - question: "Как вы обеспечиваете стабильное качество между партиями?"
+        answer: "Каждая партия изготавливается по утверждённому техлисту и проходит проверку материалов, процесса и готовой продукции с документированными записями."
+      - question: "Какие экспортные документы вы предоставляете?"
+        answer: "Предоставляем коммерческий инвойс, упаковочный лист и документы о происхождении или сертификаты, применимые к рынку и продукту."
+    form: {name: "Имя", email: "Эл. почта", message: "Требования к продукту (продукт, количество, рынок, кастомизация)", submit: "Отправить запрос", note: "Мы используем ваши данные только для ответа на этот запрос."}
+    footer: "Производство OEM/ODM · Технический ответ за 24 ч"
+    facts_labels: {lead_time: "Стандартный срок производства", capacity: "Мощность завода", certification: "Контроль качества", response: "Первичный технический ответ"}
+    fact_fallbacks:
+      lead_time: {value: "По заказу", label: "Срок производства подтверждается в предложении"}
+      capacity: {value: "{years}+ лет", label: "Опыт производства {product}"}
+      certification: {value: "Контроль по партиям", label: "Проверка качества каждой партии"}
+      response: {value: "24 ч", label: "Первичный технический ответ (цель)"}
+  ar:
+    template_id: template-c-oem-ar
+    title: "{brand} | {product}"
+    meta_description: "{brand}: مصنع OEM/ODM لـ {product} لـ {market}. علامة خاصة، تغليف مخصص، عينات ورقابة جودة لكل دفعة. اطلب عرض سعر."
+    kicker: "تصنيع OEM / ODM · {years}+ سنوات · {origin}"
+    hero_title: "{product} لـ {market}"
+    hero_image_alt: "مصنع {brand} في {origin}"
+    hero_text: "{brand} تصمم وتصنع {product} في {origin} باسم علامتك أو كعلامة خاصة (OEM/ODM): عينات، رقابة جودة لكل دفعة، ومستندات تصدير."
+    cta_primary: "طلب عرض سعر"
+    cta_secondary: "عرض المنتجات"
+    nav: {products: "المنتجات", services: "التخصيص", process: "العملية", advantages: "لماذا {brand}", faq: "الأسئلة", nav_cta: "اطلب عرضاً"}
+    ids: {products: "products", services: "services", process: "process", contact: "contact"}
+    facts_aria: "أهم بيانات المصنع"
+    sections:
+      products: {kicker: "الكتالوج", title: "المنتجات وخطوط التصنيع", text: "منتجات أساسية يمكن توريدها بعلامتكم، مع تعديلات في التصميم أو التغليف بما يناسب سوقكم."}
+      services: {kicker: "OEM / ODM", title: "ما يمكننا تخصيصه", text: "من فكرتكم أو عينتكم إلى إنتاج قابل للتكرار، مع تحديد النطاق والمسؤوليات في عرض السعر."}
+      process: {kicker: "كيف نعمل", title: "من العينة إلى الشحن في أربع خطوات", text: "عملية واضحة لتطوير منتجكم وإعادة إنتاجه، بمخرجات محددة في كل مرحلة."}
+      advantages: {kicker: "لماذا {brand}", title: "مزايا للعلامات والمستوردين والموزعين", text: "ما يتحقق منه المشتري قبل أن يعهد بعلامته إلى مصنع."}
+      faq: {kicker: "الأسئلة", title: "الأسئلة الشائعة", text: "إجابات مباشرة للعلامات والمستوردين وفرق المشتريات."}
+      contact: {kicker: "عرض السعر", title: "اطلب عرض سعر تصنيع", text: "اذكروا المنتج والكمية التقديرية وسوق الوجهة والتخصيص المطلوب. نرد خلال 24 ساعة عمل.", info_title: "تواصل مباشر مع المصنع", info_text: "يمكنكم أيضاً إرسال متطلباتكم عبر البريد الإلكتروني أو تطبيق المراسلة."}
+    services:
+      - {title: "العلامة الخاصة والتغليف المخصص", text: "الإنتاج بشعاركم وملصقكم ونشرة الإرشادات والتغليف حسب التصميم أو المواصفات المعتمدة."}
+      - {title: "OEM: التصنيع حسب تصميمكم", text: "نصنع حسب رسوماتكم أو عينتكم أو مواصفاتكم الفنية، مع تتبع لكل دفعة."}
+      - {title: "ODM: تطوير متكامل", text: "نبدأ من منصة قائمة ونعدّل الوظائف أو المواد أو التشطيب بما يناسب سوقكم."}
+      - {title: "العينات والاعتماد", text: "نجهّز عينات مرجعية للاعتماد قبل الإنتاج، وكل تعديل يُوثَّق."}
+      - {title: "رقابة الجودة والفحص", text: "فحص المواد والعملية والمنتج النهائي مع سجلات لكل دفعة قبل التغليف."}
+      - {title: "مستندات التصدير", text: "نجهّز الفاتورة التجارية وقائمة التعبئة والمستندات المطبقة حسب الوجهة والمنتج."}
+    process:
+      - {title: "الاستشارة والمتطلبات", text: "نراجع المنتج والكمية التقديرية والسوق ومستوى التخصيص لتحديد النطاق."}
+      - {title: "العينة والاعتماد", text: "نرسل عينة أو عرضاً فنياً، وبعد اعتمادكم تُثبَّت المواصفات."}
+      - {title: "الإنتاج والرقابة", text: "ننتج على شكل دفعات مع فحص أثناء العملية وسجلات جودة."}
+      - {title: "الشحن والمتابعة", text: "نغلّف ونجهّز المستندات وننسّق التسليم حسب الشرط المتفق عليه في عرض السعر."}
+    advantages:
+      - {title: "مصنع مباشر بلا وسطاء", text: "سعر المصنع وتواصل فني مباشر مع من يصنع منتجكم."}
+      - {title: "مواصفات ثابتة بين الدفعات", text: "كل طلب يُصنع وفق البطاقة الفنية المعتمدة نفسها مع رقابة لكل دفعة."}
+      - {title: "رد فني خلال 24 ساعة", text: "مسؤول واحد يجيب عن الأسئلة والمهل والافتراضات قبل عرض السعر."}
+    faq:
+      - question: "هل تعملون بالعلامة الخاصة والتغليف المخصص؟"
+        answer: "نعم. نصنع بشعاركم وملصقكم ونشرة الإرشادات والتغليف حسب التصميم أو المواصفات المعتمدة. يُؤكَّد النطاق وتكاليف التخصيص في عرض السعر."
+      - question: "ما الحد الأدنى للطلب ومدة الإنتاج؟"
+        answer: "يعتمد الحد الأدنى على المنتج ومستوى التخصيص؛ والمدة القياسية مذكورة في شريط البيانات الرئيسية. يُؤكَّد الاثنان كتابياً في عرض السعر."
+      - question: "هل يمكنكم التصنيع من عينتنا أو تصميمنا؟"
+        answer: "نعم. شاركونا العينة أو الرسومات أو المواصفات الفنية والاستخدام المقصود؛ نرد بمدى الجدوى والتعديلات والمقترح."
+      - question: "كيف تضمنون ثبات الجودة بين الدفعات؟"
+        answer: "كل دفعة تُصنع وفق البطاقة الفنية المعتمدة وتخضع لفحص المواد والعملية والمنتج النهائي مع سجلات موثقة."
+      - question: "أي مستندات تصدير تقدمون؟"
+        answer: "نقدم الفاتورة التجارية وقائمة التعبئة ومستندات المنشأ أو الشهادات المطبقة حسب الوجهة والمنتج."
+    form: {name: "الاسم", email: "البريد الإلكتروني", message: "متطلبات المنتج (المنتج، الكمية، الوجهة، التخصيص)", submit: "إرسال الطلب", note: "نستخدم بياناتكم للرد على طلب عرض السعر هذا فقط."}
+    footer: "تصنيع OEM/ODM · رد فني خلال 24 ساعة"
+    facts_labels: {lead_time: "مدة الإنتاج القياسية", capacity: "طاقة المصنع", certification: "رقابة الجودة", response: "الرد الفني الأولي"}
+    fact_fallbacks:
+      lead_time: {value: "حسب الطلب", label: "تُؤكَّد مدة الإنتاج في عرض السعر"}
+      capacity: {value: "{years}+ سنوات", label: "خبرة في تصنيع {product}"}
+      certification: {value: "رقابة لكل دفعة", label: "فحص جودة لكل دفعة"}
+      response: {value: "24 ساعة", label: "الرد الفني الأولي (مستهدف)"}
+  tr:
+    template_id: template-c-oem-tr
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {market} için {product} OEM/ODM üreticisi. Kendi markanız, özel ambalaj, numuneler ve parti bazında kalite kontrolü. Teklif isteyin."
+    kicker: "OEM / ODM ÜRETİM · {years}+ YIL · {origin}"
+    hero_title: "{market} için {product}"
+    hero_image_alt: "{origin} konumundaki {brand} üretim tesisi"
+    hero_text: "{brand}, {product} ürününü {origin} konumunda sizin markanız veya özel markanız (OEM/ODM) altında tasarlar ve üretir: numuneler, parti bazında kalite kontrolü ve ihracat belgeleri."
+    cta_primary: "Teklif isteyin"
+    cta_secondary: "Ürünleri görün"
+    nav: {products: "Ürünler", services: "Özelleştirme", process: "Süreç", advantages: "Neden {brand}", faq: "SSS", nav_cta: "Teklif al"}
+    ids: {products: "urunler", services: "hizmetler", process: "surec", contact: "iletisim"}
+    facts_aria: "Tesisle ilgili temel bilgiler"
+    sections:
+      products: {kicker: "KATALOG", title: "Ürünler ve üretim hatları", text: "Pazarınıza göre tasarım veya ambalaj uyarlamalarıyla kendi markanız altında sunabileceğimiz temel ürünler."}
+      services: {kicker: "OEM / ODM", title: "Neleri özelleştirebiliriz", text: "Fikrinizden veya numunenizden tekrarlanabilir üretime kadar; kapsam ve sorumluluklar teklifte belirtilir."}
+      process: {kicker: "NASIL ÇALIŞIYORUZ", title: "Numuneden sevkiyata dört adım", text: "Ürününüzü geliştirmek ve tekrarlanabilir üretime almak için her aşamada net çıktıları olan bir süreç."}
+      advantages: {kicker: "NEDEN {brand}", title: "Markalar, ithalatçılar ve distribütörler için avantajlar", text: "Bir alıcının markasını bir tesise emanet etmeden önce kontrol ettiği noktalar."}
+      faq: {kicker: "SSS", title: "Sıkça sorulan sorular", text: "Markalar, ithalatçılar ve satın alma ekipleri için doğrudan yanıtlar."}
+      contact: {kicker: "TEKLİF", title: "Üretim teklifi isteyin", text: "Ürün, tahmini adet, hedef pazar ve gereken özelleştirmeyi belirtin. 24 iş saati içinde yanıtlıyoruz.", info_title: "Doğrudan fabrika iletişimi", info_text: "Taleplerinizi e-posta veya mesajlaşma uygulamasıyla da gönderebilirsiniz."}
+    services:
+      - {title: "Özel marka ve özel ambalaj", text: "Logonuz, etiketiniz, kullanım kılavuzunuz ve ambalajınızla onaylı tasarım veya şartnameye göre üretim."}
+      - {title: "OEM: tasarımınıza göre üretim", text: "Çizimleriniz, numuneniz veya teknik şartnamenize göre parti izlenebilirliğiyle üretim yaparız."}
+      - {title: "ODM: anahtar teslim geliştirme", text: "Mevcut bir platformdan başlar, işlev, malzeme veya yüzeyi pazarınıza göre uyarlarız."}
+      - {title: "Numune ve onay", text: "Üretim öncesi onay için referans numuneler hazırlarız; her değişiklik belgelenir."}
+      - {title: "Kalite kontrol ve denetim", text: "Ambalajdan önce malzeme, süreç ve mamul kontrolü, parti bazında kayıtlarla."}
+      - {title: "İhracat belgeleri", text: "Hedef ve ürüne göre ticari fatura, çeki listesi ve geçerli belgeleri hazırlarız."}
+    process:
+      - {title: "Görüşme ve gereksinimler", text: "Kapsamı belirlemek için ürünü, tahmini hacmi, pazarı ve özelleştirme düzeyini inceleriz."}
+      - {title: "Numune ve onay", text: "Numune veya teknik öneri göndeririz; onayınızla şartname netleşir."}
+      - {title: "Üretim ve kontrol", text: "Süreç içi denetim ve kalite kayıtlarıyla partiler halinde üretim."}
+      - {title: "Sevkiyat ve takip", text: "Teklifte kararlaştırılan teslim şekline göre ambalajlar, belgeleri hazırlar ve teslimi koordine ederiz."}
+    advantages:
+      - {title: "Aracısız doğrudan fabrika", text: "Fabrika fiyatı ve ürününüzü üreten ekiple doğrudan teknik iletişim."}
+      - {title: "Partiler arası istikrarlı şartname", text: "Her sipariş aynı onaylı teknik föye göre üretilir ve parti bazında kontrol edilir."}
+      - {title: "24 saat içinde teknik yanıt", text: "Teklif öncesi soruları, süreleri ve varsayımları tek bir sorumlu yanıtlar."}
+    faq:
+      - question: "Özel marka ve özel ambalaj yapıyor musunuz?"
+        answer: "Evet. Logonuz, etiketiniz, kullanım kılavuzunuz ve ambalajınızla onaylı tasarım veya şartnameye göre üretiyoruz. Kapsam ve özelleştirme maliyetleri teklifte onaylanır."
+      - question: "Minimum sipariş ve üretim süresi nedir?"
+        answer: "Minimum, ürüne ve özelleştirme düzeyine bağlıdır; standart süre temel bilgiler şeridinde belirtilir. İkisi de teklifte yazılı olarak onaylanır."
+      - question: "Numunemize veya tasarımınıza göre üretim yapabilir misiniz?"
+        answer: "Evet. Numune, çizim veya teknik şartname ile kullanım amacını paylaşın; fizibilite, uyarlamalar ve öneriyle yanıt veririz."
+      - question: "Partiler arasında kaliteyi nasıl sabit tutuyorsunuz?"
+        answer: "Her parti onaylı teknik föye göre üretilir; malzeme, süreç ve mamul denetiminden belgelenmiş kayıtlarla geçer."
+      - question: "Hangi ihracat belgelerini sağlıyorsunuz?"
+        answer: "Hedef ve ürüne göre ticari fatura, çeki listesi ve menşe veya sertifika belgeleri sağlıyoruz."
+    form: {name: "Ad", email: "E-posta", message: "Ürün gereksinimleri (ürün, adet, hedef pazar, özelleştirme)", submit: "Talep gönder", note: "Verilerinizi yalnızca bu teklifi yanıtlamak için kullanırız."}
+    footer: "OEM/ODM üretim · 24 saat içinde teknik yanıt"
+    facts_labels: {lead_time: "Standart üretim süresi", capacity: "Tesis kapasitesi", certification: "Kalite kontrol", response: "İlk teknik yanıt"}
+    fact_fallbacks:
+      lead_time: {value: "Siparişe göre", label: "Üretim süresi teklifte onaylanır"}
+      capacity: {value: "{years}+ yıl", label: "{product} üretim deneyimi"}
+      certification: {value: "Parti bazında kontrol", label: "Her partide kalite denetimi"}
+      response: {value: "24 saat", label: "İlk teknik yanıt (hedef)"}
+  id:
+    template_id: template-c-oem-id
+    title: "{brand} | {product}"
+    meta_description: "{brand}: produsen OEM/ODM {product} untuk {market}. Merek sendiri, kemasan khusus, sampel, dan kontrol kualitas per lot. Minta penawaran."
+    kicker: "MANUFAKTUR OEM / ODM · {years}+ TAHUN · {origin}"
+    hero_title: "{product} untuk {market}"
+    hero_image_alt: "Pabrik {brand} di {origin}"
+    hero_text: "{brand} merancang dan memproduksi {product} di {origin} dengan merek Anda atau merek sendiri (OEM/ODM): sampel, kontrol kualitas per lot, dan dokumen ekspor."
+    cta_primary: "Minta penawaran"
+    cta_secondary: "Lihat produk"
+    nav: {products: "Produk", services: "Kustomisasi", process: "Proses", advantages: "Mengapa {brand}", faq: "Tanya jawab", nav_cta: "Minta penawaran"}
+    ids: {products: "produk", services: "layanan", process: "proses", contact: "kontak"}
+    facts_aria: "Data utama pabrik"
+    sections:
+      products: {kicker: "KATALOG", title: "Produk dan lini produksi", text: "Produk dasar yang dapat kami pasok dengan merek Anda, beserta penyesuaian desain atau kemasan untuk pasar Anda."}
+      services: {kicker: "OEM / ODM", title: "Apa yang bisa kami kustomisasi", text: "Dari ide atau sampel Anda hingga produksi yang dapat diulang, dengan lingkup dan tanggung jawab yang tercantum dalam penawaran."}
+      process: {kicker: "CARA KAMI BEKERJA", title: "Dari sampel ke pengiriman dalam empat langkah", text: "Proses yang jelas untuk mengembangkan dan memproduksi ulang produk Anda, dengan hasil nyata di setiap tahap."}
+      advantages: {kicker: "MENGAPA {brand}", title: "Keunggulan untuk merek, importir, dan distributor", text: "Hal-hal yang diperiksa pembeli sebelum mempercayakan mereknya kepada pabrik."}
+      faq: {kicker: "TANYA JAWAB", title: "Pertanyaan yang sering diajukan", text: "Jawaban langsung untuk merek, importir, dan tim pengadaan."}
+      contact: {kicker: "PENAWARAN", title: "Minta penawaran produksi", text: "Sebutkan produk, perkiraan jumlah, pasar tujuan, dan kustomisasi yang dibutuhkan. Kami membalas dalam 24 jam kerja.", info_title: "Kontak langsung pabrik", info_text: "Anda juga dapat mengirim kebutuhan melalui email atau aplikasi pesan."}
+    services:
+      - {title: "Merek sendiri dan kemasan khusus", text: "Produksi dengan logo, label, lembar petunjuk, dan kemasan sesuai karya desain atau spesifikasi yang disetujui."}
+      - {title: "OEM: produksi sesuai desain Anda", text: "Kami memproduksi berdasarkan gambar, sampel, atau spesifikasi teknis Anda, dengan ketertelusuran per lot."}
+      - {title: "ODM: pengembangan turnkey", text: "Kami mulai dari platform yang ada dan menyesuaikan fungsi, material, atau finishing untuk pasar Anda."}
+      - {title: "Sampel dan persetujuan", text: "Kami menyiapkan sampel acuan untuk disetujui sebelum produksi; setiap penyesuaian terdokumentasi."}
+      - {title: "Kontrol dan inspeksi kualitas", text: "Pemeriksaan material, proses, dan produk jadi dengan catatan per lot sebelum dikemas."}
+      - {title: "Dokumen ekspor", text: "Kami menyiapkan faktur komersial, daftar kemas, dan dokumen yang berlaku sesuai tujuan dan produk."}
+    process:
+      - {title: "Konsultasi dan persyaratan", text: "Kami meninjau produk, perkiraan volume, pasar, dan tingkat kustomisasi untuk menentukan lingkup."}
+      - {title: "Sampel dan persetujuan", text: "Kami mengirim sampel atau proposal teknis; setelah Anda setujui, spesifikasi ditetapkan."}
+      - {title: "Produksi dan kontrol", text: "Kami memproduksi per lot dengan inspeksi dalam proses dan catatan kualitas."}
+      - {title: "Pengiriman dan tindak lanjut", text: "Kami mengemas, menyiapkan dokumen, dan mengoordinasikan pengiriman sesuai syarat yang disepakati dalam penawaran."}
+    advantages:
+      - {title: "Pabrik langsung, tanpa perantara", text: "Harga pabrik dan komunikasi teknis langsung dengan pihak yang membuat produk Anda."}
+      - {title: "Spesifikasi stabil antar lot", text: "Setiap pesanan dibuat sesuai lembar teknis yang sama dan disetujui, dengan kontrol per lot."}
+      - {title: "Balasan teknis dalam 24 jam", text: "Satu penanggung jawab menjawab pertanyaan, waktu, dan asumsi sebelum memberi penawaran."}
+    faq:
+      - question: "Apakah Anda membuat merek sendiri dan kemasan khusus?"
+        answer: "Ya. Kami memproduksi dengan logo, label, lembar petunjuk, dan kemasan sesuai karya desain atau spesifikasi yang disetujui. Lingkup dan biaya kustomisasi dikonfirmasi dalam penawaran."
+      - question: "Berapa pesanan minimum dan waktu produksi?"
+        answer: "Minimum tergantung produk dan tingkat kustomisasi; waktu standar tertera di strip data utama. Keduanya dikonfirmasi tertulis dalam penawaran."
+      - question: "Bisakah memproduksi dari sampel atau desain kami?"
+        answer: "Bisa. Kirimkan sampel, gambar, atau spesifikasi teknis beserta tujuan penggunaan; kami membalas dengan kelayakan, penyesuaian, dan usulan."
+      - question: "Bagaimana Anda menjaga kualitas antar lot?"
+        answer: "Setiap lot dibuat sesuai lembar teknis yang disetujui dan melewati inspeksi material, proses, dan produk jadi dengan catatan terdokumentasi."
+      - question: "Dokumen ekspor apa yang Anda berikan?"
+        answer: "Kami memberikan faktur komersial, daftar kemas, dan dokumen asal atau sertifikat yang berlaku sesuai tujuan dan produk."
+    form: {name: "Nama", email: "Email", message: "Kebutuhan produk (produk, jumlah, tujuan, kustomisasi)", submit: "Kirim permintaan", note: "Kami menggunakan data Anda hanya untuk membalas penawaran ini."}
+    footer: "Produksi OEM/ODM · Balasan teknis dalam 24 jam"
+    facts_labels: {lead_time: "Waktu produksi standar", capacity: "Kapasitas pabrik", certification: "Kontrol kualitas", response: "Balasan teknis awal"}
+    fact_fallbacks:
+      lead_time: {value: "Sesuai pesanan", label: "Waktu produksi dikonfirmasi dalam penawaran"}
+      capacity: {value: "{years}+ tahun", label: "Pengalaman memproduksi {product}"}
+      certification: {value: "Kontrol per lot", label: "Inspeksi kualitas setiap lot"}
+      response: {value: "24 jam", label: "Balasan teknis awal (target)"}
+  th:
+    template_id: template-c-oem-th
+    title: "{brand} | {product}"
+    meta_description: "{brand}: ผู้ผลิต OEM/ODM สำหรับ {product} ใน {market} ผลิตในแบรนด์ของคุณ ผลิตในแบรนด์ของตัวเอง บรรจุภัณฑ์เฉพาะ ตัวอย่าง และควบคุมคุณภาพทุกล็อต ขอใบเสนอราคา"
+    kicker: "การผลิต OEM / ODM · {years}+ ปี · {origin}"
+    hero_title: "{product} สำหรับ {market}"
+    hero_image_alt: "โรงงานผลิต {brand} ใน {origin}"
+    hero_text: "{brand} ออกแบบและผลิต {product} ใน {origin} ภายใต้แบรนด์ของคุณหรือแบรนด์ของเราเอง (OEM/ODM): ตัวอย่าง การควบคุมคุณภาพทุกล็อต และเอกสารการส่งออก"
+    cta_primary: "ขอใบเสนอราคา"
+    cta_secondary: "ดูสินค้า"
+    nav: {products: "สินค้า", services: "การปรับแต่ง", process: "กระบวนการ", advantages: "ทำไมต้อง {brand}", faq: "คำถามที่พบบ่อย", nav_cta: "ขอใบเสนอราคา"}
+    ids: {products: "products", services: "services", process: "process", contact: "contact"}
+    facts_aria: "ข้อมูลสำคัญของโรงงาน"
+    sections:
+      products: {kicker: "แคตตาล็อก", title: "สินค้าและสายการผลิต", text: "สินค้าพื้นฐานที่เราจัดหาให้ภายใต้แบรนด์ของคุณ พร้อมการปรับแต่งดีไซน์หรือบรรจุภัณฑ์ให้เหมาะกับตลาดของคุณ"}
+      services: {kicker: "OEM / ODM", title: "สิ่งที่เราปรับแต่งได้", text: "จากไอเดียหรือตัวอย่างของคุณจนถึงการผลิตซ้ำได้อย่างสม่ำเสมอ โดยระบุขอบเขตและความรับผิดชอบไว้ในใบเสนอราคา"}
+      process: {kicker: "วิธีการทำงานของเรา", title: "จากตัวอย่างถึงการจัดส่งในสี่ขั้นตอน", text: "กระบวนการที่ชัดเจนในการพัฒนาและผลิตสินค้าของคุณซ้ำได้ โดยมีผลงานที่ชัดเจนในทุกขั้นตอน"}
+      advantages: {kicker: "ทำไมต้อง {brand}", title: "ข้อดีสำหรับแบรนด์ ผู้นำเข้า และผู้จัดจำหน่าย", text: "สิ่งที่ผู้ซื้อตรวจสอบก่อนมอบแบรนด์ของตนให้กับโรงงาน"}
+      faq: {kicker: "คำถามที่พบบ่อย", title: "คำถามที่พบบ่อย", text: "คำตอบตรงประเด็นสำหรับแบรนด์ ผู้นำเข้า และฝ่ายจัดซื้อ"}
+      contact: {kicker: "ใบเสนอราคา", title: "ขอใบเสนอราคาการผลิต", text: "แจ้งสินค้า ปริมาณโดยประมาณ ตลาดปลายทาง และการปรับแต่งที่ต้องการ เราจะตอบกลับภายใน 24 ชั่วโมงทำการ", info_title: "ติดต่อโรงงานโดยตรง", info_text: "คุณสามารถส่งความต้องการทางอีเมลหรือแอปแชตได้เช่นกัน"}
+    services:
+      - {title: "แบรนด์ของตัวเองและบรรจุภัณฑ์เฉพาะ", text: "การผลิตพร้อมโลโก้ ฉลาก คู่มือการใช้งาน และบรรจุภัณฑ์ตามอาร์ตเวิร์กหรือข้อกำหนดที่อนุมัติ"}
+      - {title: "OEM: ผลิตตามดีไซน์ของคุณ", text: "เราผลิตตามแบบ ตัวอย่าง หรือข้อกำหนดทางเทคนิคของคุณ พร้อมการตรวจสอบย้อนกลับตามล็อต"}
+      - {title: "ODM: พัฒนาแบบครบวงจร", text: "เริ่มจากแพลตฟอร์มที่มีอยู่แล้วปรับฟังก์ชัน วัสดุ หรือผิวสำเร็จให้เหมาะกับตลาดของคุณ"}
+      - {title: "ตัวอย่างและการอนุมัติ", text: "เราเตรียมตัวอย่างอ้างอิงเพื่ออนุมัติก่อนผลิต ทุกการปรับแก้มีบันทึก"}
+      - {title: "ควบคุมและตรวจสอบคุณภาพ", text: "ตรวจสอบวัสดุ กระบวนการ และสินค้าสำเร็จรูป พร้อมบันทึกทุกล็อตก่อนบรรจุ"}
+      - {title: "เอกสารการส่งออก", text: "เราเตรียมใบแจ้งหนี้เชิงพาณิชย์ รายการบรรจุ และเอกสารที่เกี่ยวข้องตามปลายทางและสินค้า"}
+    process:
+      - {title: "ปรึกษาและความต้องการ", text: "เราทบทวนสินค้า ปริมาณโดยประมาณ ตลาด และระดับการปรับแต่งเพื่อกำหนดขอบเขต"}
+      - {title: "ตัวอย่างและการอนุมัติ", text: "เราส่งตัวอย่างหรือข้อเสนอทางเทคนิค เมื่อคุณอนุมัติ ข้อกำหนดจะถูกกำหนด"}
+      - {title: "การผลิตและการควบคุม", text: "เราผลิตเป็นล็อตพร้อมการตรวจสอบระหว่างกระบวนการและบันทึกคุณภาพ"}
+      - {title: "การจัดส่งและการติดตาม", text: "เราบรรจุ เตรียมเอกสาร และประสานการส่งมอบตามเงื่อนไขที่ตกลงในใบเสนอราคา"}
+    advantages:
+      - {title: "โรงงานโดยตรง ไม่ผ่านคนกลาง", text: "ราคาโรงงานและการสื่อสารทางเทคนิคโดยตรงกับผู้ผลิตสินค้าของคุณ"}
+      - {title: "ข้อกำหนดสม่ำเสมอทุกล็อต", text: "ทุกคำสั่งซื้อผลิตตามเอกสารทางเทคนิคที่อนุมัติฉบับเดียวกัน พร้อมการควบคุมทุกล็อต"}
+      - {title: "ตอบกลับทางเทคนิคภายใน 24 ชั่วโมง", text: "ผู้รับผิดชอบหนึ่งคนตอบคำถาม ระยะเวลา และสมมติฐานก่อนเสนอราคา"}
+    faq:
+      - question: "ผลิตแบบแบรนด์ของตัวเองและบรรจุภัณฑ์เฉพาะได้หรือไม่?"
+        answer: "ได้ เราผลิตพร้อมโลโก้ ฉลาก คู่มือการใช้งาน และบรรจุภัณฑ์ตามอาร์ตเวิร์กหรือข้อกำหนดที่อนุมัติ ขอบเขตและค่าใช้จ่ายในการปรับแต่งจะยืนยันในใบเสนอราคา"
+      - question: "ยอดสั่งซื้อขั้นต่ำและระยะเวลาผลิตเท่าไร?"
+        answer: "ขั้นต่ำขึ้นกับสินค้าและระดับการปรับแต่ง ระยะเวลามาตรฐานแสดงในแถบข้อมูลสำคัญ ทั้งสองจะยืนยันเป็นลายลักษณ์อักษรในใบเสนอราคา"
+      - question: "ผลิตจากตัวอย่างหรือดีไซน์ของเราได้ไหม?"
+        answer: "ได้ ส่งตัวอย่าง แบบ หรือข้อกำหนดทางเทคนิคพร้อมการใช้งานที่ตั้งใจ เราจะตอบกลับเรื่องความเป็นไปได้ การปรับแก้ และข้อเสนอ"
+      - question: "รับประกันคุณภาพระหว่างล็อตอย่างไร?"
+        answer: "แต่ละล็อตผลิตตามเอกสารทางเทคนิคที่อนุมัติ และผ่านการตรวจสอบวัสดุ กระบวนการ และสินค้าสำเร็จรูปพร้อมบันทึกครบถ้วน"
+      - question: "ให้เอกสารการส่งออกอะไรบ้าง?"
+        answer: "เราให้ใบแจ้งหนี้เชิงพาณิชย์ รายการบรรจุ และเอกสารแหล่งกำเนิดหรือใบรับรองที่เกี่ยวข้องตามปลายทางและสินค้า"
+    form: {name: "ชื่อ", email: "อีเมล", message: "ความต้องการสินค้า (สินค้า ปริมาณ ปลายทาง การปรับแต่ง)", submit: "ส่งคำขอ", note: "เราใช้ข้อมูลของคุณเพื่อตอบกลับใบเสนอราคานี้เท่านั้น"}
+    footer: "การผลิต OEM/ODM · ตอบกลับทางเทคนิคภายใน 24 ชั่วโมง"
+    facts_labels: {lead_time: "ระยะเวลาผลิตมาตรฐาน", capacity: "กำลังการผลิตของโรงงาน", certification: "การควบคุมคุณภาพ", response: "การตอบกลับทางเทคนิคเบื้องต้น"}
+    fact_fallbacks:
+      lead_time: {value: "ตามคำสั่งซื้อ", label: "ยืนยันระยะเวลาผลิตในใบเสนอราคา"}
+      capacity: {value: "{years}+ ปี", label: "ประสบการณ์ผลิต {product}"}
+      certification: {value: "ควบคุมทุกล็อต", label: "ตรวจสอบคุณภาพทุกล็อต"}
+      response: {value: "24 ชั่วโมง", label: "การตอบกลับทางเทคนิคเบื้องต้น (เป้าหมาย)"}
+  ja:
+    template_id: template-c-oem-ja
+    title: "{brand} | {product}"
+    meta_description: "{brand}：{market} 向け {product} の OEM/ODM メーカー。プライベートブランド、カスタム包装、サンプル、ロットごとの品質管理に対応。お見積もりをご依頼ください。"
+    kicker: "OEM / ODM 製造 · {years}年以上 · {origin}"
+    hero_title: "{market} 向け {product}"
+    hero_image_alt: "{origin} にある {brand} の製造工場"
+    hero_text: "{brand} は {origin} で {product} を、お客様のブランドまたは自社ブランド（OEM/ODM）で設計・製造します。サンプル、ロットごとの品質管理、輸出書類に対応します。"
+    cta_primary: "見積もりを依頼"
+    cta_secondary: "製品を見る"
+    nav: {products: "製品", services: "カスタマイズ", process: "プロセス", advantages: "{brand}が選ばれる理由", faq: "よくある質問", nav_cta: "見積もりを依頼"}
+    ids: {products: "products", services: "services", process: "process", contact: "contact"}
+    facts_aria: "工場の主要情報"
+    sections:
+      products: {kicker: "カタログ", title: "製品と製造ライン", text: "お客様のブランドで供給できる基本製品です。市場に合わせてデザインや包装を調整できます。"}
+      services: {kicker: "OEM / ODM", title: "カスタマイズできること", text: "アイデアやサンプルから量産可能な製造まで、業務範囲と責任分担をお見積もりで明記します。"}
+      process: {kicker: "進め方", title: "サンプルから出荷まで4つのステップ", text: "製品を開発して安定して量産するための明確なプロセスで、各段階の成果物を定義します。"}
+      advantages: {kicker: "{brand}が選ばれる理由", title: "ブランド・輸入業者・販売代理店のためのメリット", text: "自社ブランドを工場に委ねる前に、購買担当者が確認するポイントです。"}
+      faq: {kicker: "よくある質問", title: "よくある質問", text: "ブランド、輸入業者、購買部門の方向けの端的な回答です。"}
+      contact: {kicker: "見積もり", title: "製造のお見積もりを依頼する", text: "製品、想定数量、仕向市場、必要なカスタマイズをお知らせください。24営業時間以内にご返信します。", info_title: "工場への直接連絡", info_text: "メールやメッセージアプリからもご依頼内容をお送りいただけます。"}
+    services:
+      - {title: "プライベートブランドとカスタム包装", text: "承認済みのアートワークや仕様に基づき、ロゴ、ラベル、説明書、包装を備えて製造します。"}
+      - {title: "OEM：お客様の設計による製造", text: "図面、サンプル、技術仕様に基づいて製造し、ロットごとのトレーサビリティを保持します。"}
+      - {title: "ODM：一貫した開発", text: "既存のプラットフォームをベースに、機能、素材、仕上げを市場に合わせて調整します。"}
+      - {title: "サンプルと承認", text: "量産前に承認用の基準サンプルを用意します。調整内容はすべて記録します。"}
+      - {title: "品質管理と検査", text: "包装前に材料、工程、完成品を検査し、ロットごとに記録を残します。"}
+      - {title: "輸出書類", text: "仕向地と製品に応じて、商業送り状、梱包明細、該当する書類を準備します。"}
+    process:
+      - {title: "ご相談と要件確認", text: "製品、想定数量、市場、カスタマイズの程度を確認し、業務範囲を定めます。"}
+      - {title: "サンプルと承認", text: "サンプルまたは技術提案をお送りします。ご承認後、仕様を確定します。"}
+      - {title: "生産と管理", text: "工程内検査と品質記録を伴うロット生産を行います。"}
+      - {title: "出荷とフォローアップ", text: "お見積もりで合意した条件に従い、梱包、書類準備、納品調整を行います。"}
+    advantages:
+      - {title: "中間業者を挟まない直接工場", text: "工場価格と、製品を製造する現場との直接の技術的なやり取り。"}
+      - {title: "ロット間で安定した仕様", text: "すべての注文を同じ承認済み技術シートで製造し、ロットごとに管理します。"}
+      - {title: "24時間以内に技術回答", text: "お見積もり前に、担当者が疑問点、期間、前提条件を回答します。"}
+    faq:
+      - question: "プライベートブランドやカスタム包装に対応していますか？"
+        answer: "はい。承認済みのアートワークや仕様に基づき、ロゴ、ラベル、説明書、包装を備えて製造します。カスタマイズの範囲と費用はお見積もりで確認します。"
+      - question: "最小注文数量と生産期間はどのくらいですか？"
+        answer: "最小数量は製品とカスタマイズの程度によります。標準期間は主要情報欄に記載しています。いずれもお見積もりで書面により確認します。"
+      - question: "自社のサンプルや図面から製造できますか？"
+        answer: "はい。サンプル、図面、技術仕様と用途をお送りください。実現性、調整点、ご提案を回答します。"
+      - question: "ロット間の品質はどのように保証しますか？"
+        answer: "各ロットは承認済みの技術シートで製造し、材料・工程・完成品の検査を記録付きで実施します。"
+      - question: "どのような輸出書類を提供しますか？"
+        answer: "仕向地と製品に応じて、商業送り状、梱包明細、原産地証明や証明書類を提供します。"
+    form: {name: "お名前", email: "メールアドレス", message: "製品のご要件（製品、数量、仕向地、カスタマイズ）", submit: "送信する", note: "ご入力いただいた情報は、本お見積もりのご返信にのみ使用します。"}
+    footer: "OEM/ODM 製造 · 技術回答は24時間以内"
+    facts_labels: {lead_time: "標準生産期間", capacity: "工場能力", certification: "品質管理", response: "初回技術回答"}
+    fact_fallbacks:
+      lead_time: {value: "注文による", label: "生産期間はお見積もりで確定"}
+      capacity: {value: "{years}年以上", label: "{product} の製造経験"}
+      certification: {value: "ロット管理", label: "全ロットで品質検査"}
+      response: {value: "24時間", label: "初回技術回答（目安）"}
+  ko:
+    template_id: template-c-oem-ko
+    title: "{brand} | {product}"
+    meta_description: "{brand}: {market}용 {product} OEM/ODM 제조사. 자체 브랜드, 맞춤 포장, 샘플, 로트별 품질 관리. 견적을 요청하세요."
+    kicker: "OEM / ODM 제조 · {years}년 이상 · {origin}"
+    hero_title: "{market}용 {product}"
+    hero_image_alt: "{origin}에 있는 {brand} 제조 공장"
+    hero_text: "{brand}는 {origin}에서 {product}를 고객의 브랜드 또는 자체 브랜드(OEM/ODM)로 설계·생산합니다. 샘플, 로트별 품질 관리, 수출 서류를 지원합니다."
+    cta_primary: "견적 요청"
+    cta_secondary: "제품 보기"
+    nav: {products: "제품", services: "맞춤 제작", process: "프로세스", advantages: "{brand}를 선택하는 이유", faq: "자주 묻는 질문", nav_cta: "견적 요청"}
+    ids: {products: "products", services: "services", process: "process", contact: "contact"}
+    facts_aria: "공장 주요 정보"
+    sections:
+      products: {kicker: "카탈로그", title: "제품 및 생산 라인", text: "고객의 브랜드로 공급할 수 있는 기본 제품이며, 시장에 맞게 디자인이나 포장을 조정할 수 있습니다."}
+      services: {kicker: "OEM / ODM", title: "맞춤 제작이 가능한 항목", text: "아이디어나 샘플부터 반복 가능한 생산까지, 업무 범위와 책임을 견적서에 명시합니다."}
+      process: {kicker: "진행 방식", title: "샘플부터 출하까지 4단계", text: "제품을 개발하고 안정적으로 반복 생산하기 위한 명확한 프로세스로, 각 단계의 산출물을 정의합니다."}
+      advantages: {kicker: "{brand}를 선택하는 이유", title: "브랜드·수입사·유통사를 위한 장점", text: "브랜드를 공장에 맡기기 전에 구매 담당자가 확인하는 항목입니다."}
+      faq: {kicker: "자주 묻는 질문", title: "자주 묻는 질문", text: "브랜드, 수입사, 구매팀을 위한 간결한 답변입니다."}
+      contact: {kicker: "견적", title: "제조 견적 요청", text: "제품, 예상 수량, 목표 시장, 필요한 맞춤 제작을 알려주세요. 영업시간 기준 24시간 이내에 회신합니다.", info_title: "공장 직접 문의", info_text: "이메일이나 메신저 앱으로도 요구 사항을 보내실 수 있습니다."}
+    services:
+      - {title: "자체 브랜드 및 맞춤 포장", text: "승인된 아트워크나 사양에 따라 로고, 라벨, 설명서, 포장을 갖추어 생산합니다."}
+      - {title: "OEM: 고객 설계에 따른 생산", text: "도면, 샘플, 기술 사양에 따라 생산하며 로트별 이력을 유지합니다."}
+      - {title: "ODM: 일괄 개발", text: "기존 플랫폼에서 시작해 기능, 소재, 마감을 시장에 맞게 조정합니다."}
+      - {title: "샘플 및 승인", text: "양산 전 승인용 기준 샘플을 준비하며 모든 조정 사항을 기록합니다."}
+      - {title: "품질 관리 및 검사", text: "포장 전 자재, 공정, 완제품을 검사하고 로트별 기록을 남깁니다."}
+      - {title: "수출 서류", text: "도착지와 제품에 따라 상업 송장, 포장 명세서, 해당 서류를 준비합니다."}
+    process:
+      - {title: "상담 및 요구 사항", text: "제품, 예상 물량, 시장, 맞춤 제작 수준을 검토해 업무 범위를 정합니다."}
+      - {title: "샘플 및 승인", text: "샘플 또는 기술 제안을 보내드리며, 승인 후 사양을 확정합니다."}
+      - {title: "생산 및 관리", text: "공정 중 검사와 품질 기록을 포함해 로트 단위로 생산합니다."}
+      - {title: "출하 및 사후 관리", text: "견적서에서 합의한 조건에 따라 포장, 서류 준비, 납품 조율을 진행합니다."}
+    advantages:
+      - {title: "중간 업체 없는 직접 공장", text: "공장 가격과 제품을 만드는 현장과의 직접적인 기술 소통."}
+      - {title: "로트 간 안정적인 사양", text: "모든 주문을 동일한 승인 기술서로 생산하고 로트별로 관리합니다."}
+      - {title: "24시간 이내 기술 회신", text: "견적 전에 담당자가 문의, 기간, 전제 조건을 답변합니다."}
+    faq:
+      - question: "자체 브랜드와 맞춤 포장이 가능한가요?"
+        answer: "가능합니다. 승인된 아트워크나 사양에 따라 로고, 라벨, 설명서, 포장을 갖추어 생산합니다. 맞춤 제작 범위와 비용은 견적서에서 확인합니다."
+      - question: "최소 주문 수량과 생산 기간은 어떻게 되나요?"
+        answer: "최소 수량은 제품과 맞춤 제작 수준에 따라 다릅니다. 표준 기간은 주요 정보란에 표시되어 있습니다. 두 사항 모두 견적서에 서면으로 확인합니다."
+      - question: "저희 샘플이나 도면으로 제작할 수 있나요?"
+        answer: "가능합니다. 샘플, 도면, 기술 사양과 용도를 보내주시면 실현 가능성, 조정 사항, 제안을 회신해 드립니다."
+      - question: "로트 간 품질은 어떻게 보장하나요?"
+        answer: "각 로트는 승인된 기술서에 따라 생산하며, 자재·공정·완제품 검사를 기록과 함께 실시합니다."
+      - question: "어떤 수출 서류를 제공하나요?"
+        answer: "도착지와 제품에 따라 상업 송장, 포장 명세서, 원산지 증명 또는 인증서류를 제공합니다."
+    form: {name: "이름", email: "이메일", message: "제품 요구 사항(제품, 수량, 도착지, 맞춤 제작)", submit: "요청 보내기", note: "입력하신 정보는 이 견적에 대한 회신 용도로만 사용합니다."}
+    footer: "OEM/ODM 제조 · 24시간 이내 기술 회신"
+    facts_labels: {lead_time: "표준 생산 기간", capacity: "공장 생산 능력", certification: "품질 관리", response: "첫 기술 회신"}
+    fact_fallbacks:
+      lead_time: {value: "주문 기준", label: "생산 기간은 견적서에서 확정"}
+      capacity: {value: "{years}년 이상", label: "{product} 제조 경험"}
+      certification: {value: "로트별 관리", label: "모든 로트 품질 검사"}
+      response: {value: "24시간", label: "첫 기술 회신(목표)"}

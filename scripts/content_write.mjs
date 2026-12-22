@@ -28,6 +28,7 @@ import { validateArticle } from "./lib/content_evidence.mjs";
 import { resolveGeminiConfig, geminiAsk, extractJson } from "./lib/gemini.mjs";
 import { buildFacts, loadFacts, factsPath } from "./content_facts.mjs";
 import { parseAlertTargets, sendToTarget } from "./notify.mjs";
+import { anchorsFor, langPrefix, nameZh, uiFor } from "./lib/languages.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -174,8 +175,15 @@ function existingTopics(topics, site) {
   return topics.filter((t) => t.site === site);
 }
 
-function topicKeyword(topic) {
-  return cleanLine(topic?.keyword_es || topic?.keyword_vi || topic?.keyword || "");
+function topicKeyword(topic, lang = "") {
+  if (lang) {
+    const pref = cleanLine(topic?.[`keyword_${langPrefix(lang)}`]);
+    if (pref) return pref;
+  }
+  const any = topic && typeof topic === "object"
+    ? Object.keys(topic).filter((k) => k.startsWith("keyword_")).map((k) => cleanLine(topic[k])).find(Boolean)
+    : "";
+  return any || cleanLine(topic?.keyword_es || topic?.keyword_vi || topic?.keyword || "");
 }
 
 /** Choose topic: from pool, explicit args, or LLM proposal from facts. */
@@ -203,16 +211,16 @@ async function resolveTopic({ root, site, lang, config, topics, args, factsDoc, 
     if (!hit) {
       throw new Error(`选题池里找不到「${wanted}」。可选：${poolTopics.map((t) => `${t.id}(${t.status})`).join(", ") || "无"}`);
     }
-    return { topic: { ...hit, keyword: topicKeyword(hit) }, fromPool: true, proposed: false };
+    return { topic: { ...hit, keyword: topicKeyword(hit, lang) }, fromPool: true, proposed: false };
   }
 
   // auto: pick available/planned from pool first
   const queued = poolTopics.filter((t) => t.status === "available" || t.status === "planned");
-  if (queued.length) return { topic: { ...queued[0], keyword: topicKeyword(queued[0]) }, fromPool: true, proposed: false };
+  if (queued.length) return { topic: { ...queued[0], keyword: topicKeyword(queued[0], lang) }, fromPool: true, proposed: false };
 
   // nothing queued → propose a fresh topic from facts (never overlaps existing)
-  const base = String(lang).split("-")[0];
-  const kwField = base === "vi" ? "keyword_vi" : "keyword_es";
+  const base = String(lang).split("-")[0].toLowerCase();
+  const kwField = `keyword_${base}`;
   const brandForTitle = factsDoc.brand || "Brand";
   const titleBudget = Math.max(30, 70 - (` | ${brandForTitle}`.length));
   const system = "你是 B2B 工业制造企业出海独立站的 SEO 选题编辑。只输出 JSON 对象，不要解释。";
@@ -266,9 +274,9 @@ async function updatePool(root, topics, topic, { append = false, kwField = "keyw
       title_zh: prev.title_zh || topic.title_zh || topic.title_native,
       title_native: prev.title_native || topic.title_native,
     };
-    if (prev.keyword_es) cleaned.keyword_es = prev.keyword_es;
-    if (prev.keyword_vi) cleaned.keyword_vi = prev.keyword_vi;
-    if (!cleaned.keyword_es && !cleaned.keyword_vi) cleaned[kwField] = topic.keyword;
+    const kwKeys = Object.keys(prev).filter((k) => k.startsWith("keyword_"));
+    for (const key of kwKeys) if (cleanLine(prev[key])) cleaned[key] = prev[key];
+    if (!kwKeys.some((k) => cleanLine(cleaned[k]))) cleaned[kwField] = topic.keyword;
     cleaned.status = "drafted";
     topics[idx] = cleaned;
   } else {
@@ -325,7 +333,7 @@ function articlePrompt({ site, lang, brand, domain, topic, facts, glossaryTerms,
   const rules = [
     `语言：用 ${lang} 写作，读者是目标市场的工程师/采购/运维负责人。正文 900–1300 词（英文/西语按空格分词）。`,
     `开头第一段（40–70 词）直接回答标题里的问题，并原样包含目标关键词「${topic.keyword}」。`,
-    `结构：至少 4 个 "## " 二级标题（可用问题式）；必须有一个 FAQ 小节，标题对 ${lang} 用 "## Preguntas frecuentes"（或等价的“常见问题”），其下至少 3 个 "### " 问句小标题 + 答案。`,
+    `结构：至少 4 个 "## " 二级标题（可用问题式）；必须有一个 FAQ 小节，标题必须写成 "## ${uiFor(lang).faq_heading || "FAQ"}"，其下至少 3 个 "### " 问句小标题 + 答案。`,
     `至少包含 1 个 Markdown 表格（| 列 | 列 |）和至少 1 个 "- " 无序列表；正文至少 1 个站内链接，只能从这些地址里选：${links.map((l) => `[文字](${l})`).join("、")}。`,
     '只使用这些 Markdown 语法：## / ### 标题、普通段落、**加粗**、"- " 无序列表、| 表格 |、[文字](/站内链接)。禁止：H1、####、有序列表（1. 2.）、斜体（单个 *）、代码块 ```、HTML 标签、图片、任何外链 http(s)://。',
     "【事实红线】所有数字（含百分比、年份、温度、尺寸、流量、能耗、价格）、认证（ISO/NSF/CE 等）、客户名、案例、业绩、市场数量都必须来自 facts 原文；不能换算、相加、四舍五入或引申新数字；facts 没提的就定性描述，不要补数字。",
@@ -453,7 +461,7 @@ async function maybeReviewArticle({
   }
   info.model = String(env.REVIEW_MODEL || "gem-3.5-flash").trim();
   const reviewConfig = { ...config, model: info.model };
-  const langName = String(lang).startsWith("vi") ? "越南语" : "西班牙语";
+  const langName = nameZh(lang);
   const factText = (facts || []).map((f) => String(f?.text || "")).join("\n");
   const system = `你是资深的 B2B 工业内容审校，精通${langName}与工业设备行业。审校文章时只关注：1) 术语误用或明显的直译腔；2) 不自然/别扭的表达；3) 与事实库矛盾的说法；4) 明显的语法错误。不要重写全文，不要吹毛求疵（个人风格偏好不算问题）。输出严格 JSON（不要解释）：{"verdict":"pass"或"fix","issues":[{"severity":"major"或"minor","type":"term|fact|unnatural|grammar","quote":"原文摘句","suggestion":"修改建议"}],"summary":"一句话总结"}。没有需要修改的就 verdict=pass。`;
   const user = `【事实库】\n${factText || "（无）"}\n\n【文章（${langName}）】\n${candidate.body}`;
@@ -549,7 +557,7 @@ export async function writeArticle({
     const visible = sites === "*" || (Array.isArray(sites) && (sites.includes("*") || sites.includes(site)));
     if (visible && product.sku) links.push(`/products/${product.sku}/`);
   }
-  links.push(lang.toLowerCase().startsWith("es") ? "/#contacto" : "/#lienhe", "/");
+  links.push(`/#${anchorsFor(lang).contact}`, "/");
 
   // 1) Facts library
   let factsDoc = refreshFacts ? null : await loadFacts(root, site);
@@ -576,7 +584,7 @@ export async function writeArticle({
   });
   const t = resolved.topic;
   t.title_native = cleanLine(t.title_native || t.title || title);
-  t.keyword = topicKeyword(t);
+  t.keyword = topicKeyword(t, lang);
   if (!t.slug) t.slug = slugify(t.title_native) || `post-${Date.now().toString(36)}`;
   if (existing.some((e) => e.slug === t.slug)) throw new Error(`slug 已存在：${t.slug}`);
   say(`选题：${t.id || "(临时)"} · ${t.slug} · 关键词「${t.keyword}」`);
@@ -660,8 +668,8 @@ export async function writeArticle({
 
   let poolInfo = { updated: false, appended: false };
   if (publish) {
-    const base = String(lang).split("-")[0];
-    const kwField = base === "vi" ? "keyword_vi" : "keyword_es";
+    const base = String(lang).split("-")[0].toLowerCase();
+    const kwField = `keyword_${base}`;
     if (!t.id) t.id = nextTopicId(topics, site, lang);
     const existsInPool = topics.some((x) => x.id === t.id);
     await updatePool(root, topics, t, { append: !existsInPool, kwField });

@@ -5,10 +5,10 @@
 version: 1
 id: industrial-equipment
 name: "Industrial equipment & contract manufacturing (B2B)"
-description: "Hero → trust strip → catalog → advantages → FAQ → RFQ. Generic manufacturer skeleton with two locales."
+description: "Hero → trust strip → catalog → advantages → FAQ → RFQ. Generic manufacturer skeleton with 13 locales."
 pick_when: "泵/阀/过滤/包装机械/建材/五金等工厂直供工业品：需要产品目录、参数卡与工厂事实条的制造型企业"
 keywords: [pump, pumps, valve, valves, filter, filters, bomba, bombas, válvula, válvulas, filtro, filtros, may bom, máy bơm, van, lọc, equipment, equipos, maquinaria, machinery, industrial equipment, spare parts, repuestos, phụ tùng, oem parts, packaging machine, máy móc, thiết bị công nghiệp, membrana, membrane, mbr]
-supported_langs: [es-MX, vi-VN]
+supported_langs: [en-US, es-MX, pt-BR, fr-FR, de-DE, ru-RU, ar-SA, tr-TR, id-ID, th-TH, vi-VN, ja-JP, ko-KR]
 # 行业默认区块顺序：scaffold_site.mjs 按此顺序渲染，可按站点用 --layout 覆盖
 layout: [hero, trust_strip, catalog, advantages, faq, contact]
 locales:
@@ -139,3 +139,446 @@ locales:
       capacity: { value: "{years}+ năm", label: "Kinh nghiệm sản xuất {product}" }
       certification: { value: "Kiểm tra từng lô", label: "Kiểm soát chất lượng từng lô" }
       response: { value: "24 giờ", label: "Phản hồi kỹ thuật ban đầu (mục tiêu)" }
+
+  en:
+    template_id: template-c-industrial-en
+    title: "{brand} | {product}"
+    meta_description: "Manufacturer of {product} for {market}. See production lead times, plant capacity, quality certifications and request a technical quote."
+    kicker: "MANUFACTURER · {years}+ YEARS · {origin}"
+    hero_title: "{product} for {market}"
+    hero_image_alt: "{brand} plant manufacturing {product} in {origin}"
+    hero_text: "{brand} manufactures {product} in {origin}. {years}+ years of experience, direct factory contact and a technical reply within 24 h."
+    cta_primary: "Request a quote"
+    cta_secondary: "View products"
+    nav: {products: "Products", advantages: "Advantages", faq: "FAQ", nav_cta: "Get a quote"}
+    ids: {products: "products", contact: "contact"}
+    sections:
+      products: {kicker: "CATALOG", title: "Products and solutions", text: "Clear specifications for technical buyers. Each product links to its data sheet with parameters and applications."}
+      advantages: {kicker: "WHY {brand}", title: "Advantages for industrial buyers", text: "What a procurement team checks before requesting a quote."}
+      faq: {kicker: "FAQ", title: "Frequently asked questions", text: "Direct answers for buyers and engineering teams."}
+      contact: {kicker: "QUOTE", title: "Request a technical quote", text: "Share the product, quantity, application and destination market. We reply within 24 business hours.", info_title: "Direct factory contact", info_text: "You can also send us specifications by email or messaging app."}
+    advantages:
+      - title: "Own factory, direct pricing"
+        text: "No middlemen: quality control and traceability from raw material to shipment."
+      - title: "Defined delivery schedule"
+        text: "We confirm the production calendar and export documents before accepting the order."
+      - title: "24 h technical support"
+        text: "An engineer replies with an initial proposal and selection data for your application."
+    faq:
+      - question: "What is the production and delivery lead time?"
+        answer: "Standard production time is shown in the key-facts strip; ocean transit is quoted by destination port."
+      - question: "Can you manufacture to our specification?"
+        answer: "Yes. Share drawings, applicable standards and estimated volume; we reply with feasibility and a technical proposal."
+      - question: "Which certificates and export documents do you provide?"
+        answer: "We provide a certificate of quality, packing list, commercial invoice and certificates of origin according to destination."
+    form: {name: "Name", email: "Email", message: "Project requirements (product, quantity, destination)", submit: "Send request", note: "We use your data only to reply to this quote."}
+    footer: "Industrial manufacturer · Technical reply within 24 h"
+    facts_aria: "Key factory facts"
+    facts_labels: {lead_time: "Standard production lead time", capacity: "Plant capacity", certification: "Quality certification", response: "Initial technical response"}
+    fact_fallbacks:
+      lead_time: {value: "Per order", label: "Production lead time confirmed in the quote"}
+      capacity: {value: "{years}+ years", label: "Experience manufacturing {product}"}
+      certification: {value: "Lot control", label: "Quality inspection on every lot"}
+      response: {value: "24 h", label: "Initial technical response (target time)"}
+  pt:
+    template_id: template-c-industrial-pt
+    title: "{brand} | {product}"
+    meta_description: "Fabricante de {product} para {market}. Consulte prazos de produção, capacidade fabril, certificações de qualidade e solicite uma cotação técnica."
+    kicker: "FABRICANTE · {years}+ ANOS · {origin}"
+    hero_title: "{product} para {market}"
+    hero_image_alt: "Fábrica da {brand} produzindo {product} em {origin}"
+    hero_text: "{brand} fabrica {product} em {origin}. Experiência de {years}+ anos, atendimento direto de fábrica e resposta técnica em até 24 h."
+    cta_primary: "Solicitar cotação"
+    cta_secondary: "Ver produtos"
+    nav: {products: "Produtos", advantages: "Vantagens", faq: "Perguntas", nav_cta: "Cotar"}
+    ids: {products: "produtos", contact: "contato"}
+    sections:
+      products: {kicker: "CATÁLOGO", title: "Produtos e soluções", text: "Especificações claras para compradores técnicos. Cada produto leva à sua ficha com parâmetros e aplicações."}
+      advantages: {kicker: "POR QUE {brand}", title: "Vantagens para compradores industriais", text: "O que a equipe de compras verifica antes de pedir uma cotação."}
+      faq: {kicker: "FAQ", title: "Perguntas frequentes", text: "Respostas diretas para compradores e equipes de engenharia."}
+      contact: {kicker: "COTAÇÃO", title: "Solicite uma cotação técnica", text: "Informe produto, quantidade, aplicação e mercado de destino. Respondemos em até 24 h úteis.", info_title: "Contato direto da fábrica", info_text: "Você também pode enviar especificações por e-mail ou mensagem."}
+    advantages:
+      - title: "Fábrica própria, preço direto"
+        text: "Sem intermediários: controle de qualidade e rastreabilidade da matéria-prima ao embarque."
+      - title: "Prazo de entrega definido"
+        text: "Confirmamos o calendário de produção e a documentação de exportação antes de aceitar o pedido."
+      - title: "Suporte técnico em 24 h"
+        text: "Um engenheiro responde com proposta inicial e dados de seleção para a sua aplicação."
+    faq:
+      - question: "Qual é o prazo de produção e entrega?"
+        answer: "O prazo padrão de produção é o indicado na faixa de dados principais; o frete marítimo é cotado conforme o porto de destino."
+      - question: "Vocês fabricam conforme a nossa especificação?"
+        answer: "Sim. Envie desenhos, normas aplicáveis e volume estimado; respondemos com viabilidade e proposta técnica."
+      - question: "Quais certificados e documentos de exportação são fornecidos?"
+        answer: "Fornecemos certificado de qualidade, packing list, fatura comercial e certificados de origem conforme o destino."
+    form: {name: "Nome", email: "E-mail", message: "Requisitos do projeto (produto, quantidade, destino)", submit: "Enviar solicitação", note: "Usamos seus dados apenas para responder a esta cotação."}
+    footer: "Fabricante industrial · Resposta técnica em até 24 h"
+    facts_aria: "Dados principais da fábrica"
+    facts_labels: {lead_time: "Prazo padrão de produção", capacity: "Capacidade fabril", certification: "Certificação de qualidade", response: "Resposta técnica inicial"}
+    fact_fallbacks:
+      lead_time: {value: "Conforme pedido", label: "Prazo de produção confirmado na cotação"}
+      capacity: {value: "{years}+ anos", label: "Experiência fabricando {product}"}
+      certification: {value: "Controle por lote", label: "Inspeção de qualidade em cada lote"}
+      response: {value: "24 h", label: "Resposta técnica inicial (meta)"}
+  fr:
+    template_id: template-c-industrial-fr
+    title: "{brand} | {product}"
+    meta_description: "Fabricant de {product} pour {market}. Délais de production, capacité d'usine, certifications qualité et demande de devis technique."
+    kicker: "FABRICANT · {years}+ ANS · {origin}"
+    hero_title: "{product} pour {market}"
+    hero_image_alt: "Usine {brand} fabriquant {product} à {origin}"
+    hero_text: "{brand} fabrique {product} à {origin}. {years}+ ans d'expérience, contact direct avec l'usine et réponse technique sous 24 h."
+    cta_primary: "Demander un devis"
+    cta_secondary: "Voir les produits"
+    nav: {products: "Produits", advantages: "Atouts", faq: "Questions", nav_cta: "Devis"}
+    ids: {products: "produits", contact: "contact"}
+    sections:
+      products: {kicker: "CATALOGUE", title: "Produits et solutions", text: "Des spécifications claires pour les acheteurs techniques. Chaque produit mène à sa fiche avec paramètres et applications."}
+      advantages: {kicker: "POURQUOI {brand}", title: "Atouts pour les acheteurs industriels", text: "Ce que vérifie un service achats avant de demander un devis."}
+      faq: {kicker: "FAQ", title: "Questions fréquentes", text: "Des réponses directes pour les acheteurs et les bureaux d'études."}
+      contact: {kicker: "DEVIS", title: "Demandez un devis technique", text: "Indiquez le produit, la quantité, l'application et le marché de destination. Réponse sous 24 h ouvrées.", info_title: "Contact direct usine", info_text: "Vous pouvez aussi nous envoyer vos spécifications par e-mail ou messagerie."}
+    advantages:
+      - title: "Usine en propre, prix direct"
+        text: "Sans intermédiaires : contrôle qualité et traçabilité de la matière première à l'expédition."
+      - title: "Délai de livraison défini"
+        text: "Nous confirmons le calendrier de production et les documents d'export avant d'accepter la commande."
+      - title: "Support technique 24 h"
+        text: "Un ingénieur répond avec une proposition initiale et les données de sélection pour votre application."
+    faq:
+      - question: "Quels sont les délais de production et de livraison ?"
+        answer: "Le délai standard de production figure dans la bande de données clés ; le fret maritime est chiffré selon le port de destination."
+      - question: "Pouvez-vous fabriquer selon notre spécification ?"
+        answer: "Oui. Transmettez plans, normes applicables et volume estimé ; nous répondons avec une étude de faisabilité et une proposition technique."
+      - question: "Quels certificats et documents d'export fournissez-vous ?"
+        answer: "Nous fournissons un certificat de qualité, la liste de colisage, la facture commerciale et les certificats d'origine selon la destination."
+    form: {name: "Nom", email: "E-mail", message: "Besoins du projet (produit, quantité, destination)", submit: "Envoyer la demande", note: "Nous utilisons vos données uniquement pour répondre à ce devis."}
+    footer: "Fabricant industriel · Réponse technique sous 24 h"
+    facts_aria: "Données clés de l'usine"
+    facts_labels: {lead_time: "Délai standard de production", capacity: "Capacité de l'usine", certification: "Certification qualité", response: "Réponse technique initiale"}
+    fact_fallbacks:
+      lead_time: {value: "Selon commande", label: "Délai de production confirmé dans le devis"}
+      capacity: {value: "{years}+ ans", label: "Expérience de fabrication de {product}"}
+      certification: {value: "Contrôle par lot", label: "Inspection qualité sur chaque lot"}
+      response: {value: "24 h", label: "Réponse technique initiale (objectif)"}
+  de:
+    template_id: template-c-industrial-de
+    title: "{brand} | {product}"
+    meta_description: "Hersteller von {product} für {market}. Produktionszeiten, Werkskapazität, Qualitätszertifikate und technisches Angebot anfordern."
+    kicker: "HERSTELLER · {years}+ JAHRE · {origin}"
+    hero_title: "{product} für {market}"
+    hero_image_alt: "Werk von {brand} fertigt {product} in {origin}"
+    hero_text: "{brand} fertigt {product} in {origin}. {years}+ Jahre Erfahrung, direkter Fabrikkontakt und technische Antwort innerhalb von 24 h."
+    cta_primary: "Angebot anfordern"
+    cta_secondary: "Produkte ansehen"
+    nav: {products: "Produkte", advantages: "Vorteile", faq: "FAQ", nav_cta: "Angebot"}
+    ids: {products: "produkte", contact: "kontakt"}
+    sections:
+      products: {kicker: "KATALOG", title: "Produkte und Lösungen", text: "Klare Spezifikationen für technische Einkäufer. Jedes Produkt führt zu seinem Datenblatt mit Parametern und Anwendungen."}
+      advantages: {kicker: "WARUM {brand}", title: "Vorteile für industrielle Einkäufer", text: "Was der Einkauf prüft, bevor er ein Angebot anfordert."}
+      faq: {kicker: "FAQ", title: "Häufige Fragen", text: "Direkte Antworten für Einkäufer und Ingenieurteams."}
+      contact: {kicker: "ANGEBOT", title: "Technisches Angebot anfordern", text: "Nennen Sie Produkt, Menge, Anwendung und Zielmarkt. Wir antworten innerhalb von 24 Arbeitsstunden.", info_title: "Direkter Fabrikkontakt", info_text: "Sie können uns Spezifikationen auch per E-Mail oder Messenger senden."}
+    advantages:
+      - title: "Eigenes Werk, direkter Preis"
+        text: "Keine Zwischenhändler: Qualitätskontrolle und Rückverfolgbarkeit vom Rohstoff bis zum Versand."
+      - title: "Definierter Lieferplan"
+        text: "Wir bestätigen Produktionskalender und Exportdokumente, bevor wir den Auftrag annehmen."
+      - title: "Technischer Support 24 h"
+        text: "Ein Ingenieur antwortet mit Erstvorschlag und Auslegungsdaten für Ihre Anwendung."
+    faq:
+      - question: "Wie lang sind Produktions- und Lieferzeiten?"
+        answer: "Die Standardproduktionszeit steht in der Faktenleiste; die Seefracht wird je nach Zielhafen angeboten."
+      - question: "Können Sie nach unserer Spezifikation fertigen?"
+        answer: "Ja. Senden Sie Zeichnungen, geltende Normen und geschätzte Menge; wir antworten mit Machbarkeit und technischem Vorschlag."
+      - question: "Welche Zertifikate und Exportdokumente liefern Sie?"
+        answer: "Wir liefern Qualitätszertifikat, Packliste, Handelsrechnung und Ursprungszeugnisse je nach Bestimmungsland."
+    form: {name: "Name", email: "E-Mail", message: "Projektanforderungen (Produkt, Menge, Bestimmungsort)", submit: "Anfrage senden", note: "Wir nutzen Ihre Daten nur zur Beantwortung dieser Anfrage."}
+    footer: "Industriehersteller · Technische Antwort innerhalb von 24 h"
+    facts_aria: "Wichtige Werksdaten"
+    facts_labels: {lead_time: "Standard-Produktionszeit", capacity: "Werkskapazität", certification: "Qualitätszertifizierung", response: "Erste technische Antwort"}
+    fact_fallbacks:
+      lead_time: {value: "Je Auftrag", label: "Produktionszeit im Angebot bestätigt"}
+      capacity: {value: "{years}+ Jahre", label: "Erfahrung in der Fertigung von {product}"}
+      certification: {value: "Loskontrolle", label: "Qualitätsprüfung jeder Charge"}
+      response: {value: "24 h", label: "Erste technische Antwort (Zielzeit)"}
+
+  ru:
+    template_id: template-c-industrial-ru
+    title: "{brand} | {product}"
+    meta_description: "Производитель {product} для {market}. Сроки производства, мощность завода, сертификаты качества и запрос технического предложения."
+    kicker: "ПРОИЗВОДИТЕЛЬ · {years}+ ЛЕТ · {origin}"
+    hero_title: "{product} для {market}"
+    hero_image_alt: "Завод {brand} производит {product} в {origin}"
+    hero_text: "{brand} производит {product} в {origin}. Опыт {years}+ лет, прямой контакт с заводом и технический ответ в течение 24 ч."
+    cta_primary: "Запросить предложение"
+    cta_secondary: "Смотреть продукцию"
+    nav: {products: "Продукция", advantages: "Преимущества", faq: "Вопросы", nav_cta: "Запрос"}
+    ids: {products: "produkty", contact: "kontakty"}
+    sections:
+      products: {kicker: "КАТАЛОГ", title: "Продукция и решения", text: "Понятные характеристики для технических закупщиков. Каждый продукт ведёт на страницу с параметрами и областями применения."}
+      advantages: {kicker: "ПОЧЕМУ {brand}", title: "Преимущества для промышленных закупщиков", text: "То, что проверяет отдел закупок перед запросом предложения."}
+      faq: {kicker: "FAQ", title: "Часто задаваемые вопросы", text: "Прямые ответы для закупщиков и инженерных служб."}
+      contact: {kicker: "ЗАПРОС", title: "Запросите техническое предложение", text: "Укажите продукт, количество, применение и рынок назначения. Ответим в течение 24 рабочих часов.", info_title: "Прямой контакт с заводом", info_text: "Спецификации также можно отправить по электронной почте или в мессенджере."}
+    advantages:
+      - title: "Собственный завод, прямая цена"
+        text: "Без посредников: контроль качества и прослеживаемость от сырья до отгрузки."
+      - title: "Понятные сроки поставки"
+        text: "Мы согласуем график производства и экспортные документы до подтверждения заказа."
+      - title: "Техподдержка 24 ч"
+        text: "Инженер отвечает с предварительным предложением и данными для подбора под вашу задачу."
+    faq:
+      - question: "Каковы сроки производства и поставки?"
+        answer: "Стандартный срок производства указан в блоке ключевых данных; морская доставка рассчитывается по порту назначения."
+      - question: "Можете изготовить по нашей спецификации?"
+        answer: "Да. Пришлите чертежи, применимые стандарты и предполагаемый объём; мы ответим с оценкой выполнимости и техническим предложением."
+      - question: "Какие сертификаты и экспортные документы вы предоставляете?"
+        answer: "Мы предоставляем сертификат качества, упаковочный лист, коммерческий счёт и сертификаты происхождения по требованиям страны назначения."
+    form: {name: "Имя", email: "Эл. почта", message: "Требования проекта (продукт, количество, направление)", submit: "Отправить запрос", note: "Используем ваши данные только для ответа на этот запрос."}
+    footer: "Промышленный производитель · Технический ответ в течение 24 ч"
+    facts_aria: "Ключевые данные завода"
+    facts_labels: {lead_time: "Стандартный срок производства", capacity: "Мощность завода", certification: "Сертификат качества", response: "Первичный технический ответ"}
+    fact_fallbacks:
+      lead_time: {value: "По заказу", label: "Срок производства подтверждается в предложении"}
+      capacity: {value: "{years}+ лет", label: "Опыт производства {product}"}
+      certification: {value: "Контроль партии", label: "Проверка качества каждой партии"}
+      response: {value: "24 ч", label: "Первичный технический ответ (целевое время)"}
+  ar:
+    template_id: template-c-industrial-ar
+    title: "{brand} | {product}"
+    meta_description: "مصنع {product} لـ {market}. تعرّف على مدة الإنتاج، وطاقة المصنع، وشهادات الجودة، واطلب عرض سعر فني."
+    kicker: "مصنع · {years}+ عامًا · {origin}"
+    hero_title: "{product} لـ {market}"
+    hero_image_alt: "مصنع {brand} ينتج {product} في {origin}"
+    hero_text: "{brand} يصنع {product} في {origin}. خبرة {years}+ عامًا، وتواصل مباشر مع المصنع، ورد فني خلال 24 ساعة."
+    cta_primary: "اطلب عرض سعر"
+    cta_secondary: "عرض المنتجات"
+    nav: {products: "المنتجات", advantages: "المزايا", faq: "الأسئلة", nav_cta: "اطلب عرضًا"}
+    ids: {products: "products", contact: "contact"}
+    sections:
+      products: {kicker: "الكتالوج", title: "المنتجات والحلول", text: "مواصفات واضحة للمشترين الفنيين. كل منتج يرتبط بصفحة بياناته مع المعايير والتطبيقات."}
+      advantages: {kicker: "لماذا {brand}", title: "مزايا لمشتري القطاع الصناعي", text: "ما يتحقق منه قسم المشتريات قبل طلب عرض السعر."}
+      faq: {kicker: "الأسئلة الشائعة", title: "الأسئلة الشائعة", text: "إجابات مباشرة للمشترين والفرق الهندسية."}
+      contact: {kicker: "عرض سعر", title: "اطلب عرض سعر فني", text: "اذكر المنتج والكمية والتطبيق وسوق الوجهة. نرد خلال 24 ساعة عمل.", info_title: "تواصل مباشر مع المصنع", info_text: "يمكنك أيضًا إرسال المواصفات عبر البريد الإلكتروني أو تطبيق المراسلة."}
+    advantages:
+      - title: "مصنع خاص وسعر مباشر"
+        text: "بدون وسطاء: رقابة على الجودة وتتبع من المادة الخام حتى الشحن."
+      - title: "جدول تسليم واضح"
+        text: "نؤكد جدول الإنتاج ومستندات التصدير قبل قبول الطلب."
+      - title: "دعم فني خلال 24 ساعة"
+        text: "يرد مهندس بمرئية أولية وبيانات اختيار مناسبة لتطبيقك."
+    faq:
+      - question: "ما هي مدة الإنتاج والتسليم؟"
+        answer: "مدة الإنتاج القياسية مذكورة في شريط البيانات الرئيسية؛ ويُسعّر النقل البحري حسب ميناء الوجهة."
+      - question: "هل تصنعون وفق مواصفاتنا؟"
+        answer: "نعم. أرسل الرسومات والمعايير المعمول بها والكمية المتوقعة؛ نرد بدراسة الجدوى وعرض فني."
+      - question: "ما الشهادات ومستندات التصدير التي تقدمونها؟"
+        answer: "نقدم شهادة جودة وقائمة تعبئة وفتورة تجارية وشهادات منشأ حسب بلد الوجهة."
+    form: {name: "الاسم", email: "البريد الإلكتروني", message: "متطلبات المشروع (المنتج، الكمية، الوجهة)", submit: "إرسال الطلب", note: "نستخدم بياناتك فقط للرد على طلب العرض هذا."}
+    footer: "مصنع صناعي · رد فني خلال 24 ساعة"
+    facts_aria: "بيانات المصنع الرئيسية"
+    facts_labels: {lead_time: "مدة الإنتاج القياسية", capacity: "طاقة المصنع", certification: "شهادة الجودة", response: "الرد الفني الأولي"}
+    fact_fallbacks:
+      lead_time: {value: "حسب الطلب", label: "مدة الإنتاج مؤكدة في عرض السعر"}
+      capacity: {value: "{years}+ عامًا", label: "خبرة في تصنيع {product}"}
+      certification: {value: "رقابة لكل دفعة", label: "فحص جودة لكل دفعة"}
+      response: {value: "24 ساعة", label: "الرد الفني الأولي (الوقت المستهدف)"}
+  tr:
+    template_id: template-c-industrial-tr
+    title: "{brand} | {product}"
+    meta_description: "{product} için üretici: {market}. Üretim süreleri, fabrika kapasitesi, kalite sertifikaları ve teknik teklif talebi."
+    kicker: "ÜRETİCİ · {years}+ YIL · {origin}"
+    hero_title: "{market} için {product}"
+    hero_image_alt: "{brand} fabrikası {origin} bölgesinde {product} üretiyor"
+    hero_text: "{brand}, {origin} bölgesinde {product} üretir. {years}+ yıl deneyim, doğrudan fabrika iletişimi ve 24 saat içinde teknik yanıt."
+    cta_primary: "Teklif isteyin"
+    cta_secondary: "Ürünleri görün"
+    nav: {products: "Ürünler", advantages: "Avantajlar", faq: "Sorular", nav_cta: "Teklif"}
+    ids: {products: "urunler", contact: "iletisim"}
+    sections:
+      products: {kicker: "KATALOG", title: "Ürünler ve çözümler", text: "Teknik alıcılar için net özellikler. Her ürün, parametreler ve uygulamalarla veri sayfasına bağlanır."}
+      advantages: {kicker: "NEDEN {brand}", title: "Endüstriyel alıcılar için avantajlar", text: "Satın alma ekibinin teklif istemeden önce kontrol ettikleri."}
+      faq: {kicker: "FAQ", title: "Sıkça sorulan sorular", text: "Alıcılar ve mühendislik ekipleri için doğrudan yanıtlar."}
+      contact: {kicker: "TEKLİF", title: "Teknik teklif isteyin", text: "Ürün, miktar, uygulama ve hedef pazarı belirtin. 24 iş saati içinde yanıt veriyoruz.", info_title: "Doğrudan fabrika iletişimi", info_text: "Özellikleri e-posta veya mesajlaşma uygulamasıyla da gönderebilirsiniz."}
+    advantages:
+      - title: "Kendi fabrikamız, doğrudan fiyat"
+        text: "Aracı yok: hammaddeden sevkiyata kadar kalite kontrolü ve izlenebilirlik."
+      - title: "Net teslim takvimi"
+        text: "Siparişi kabul etmeden önce üretim takvimini ve ihracat belgelerini onaylıyoruz."
+      - title: "24 saat teknik destek"
+        text: "Bir mühendis, uygulamanız için ilk öneri ve seçim verileriyle yanıt verir."
+    faq:
+      - question: "Üretim ve teslim süresi nedir?"
+        answer: "Standart üretim süresi temel veri şeridinde belirtilir; deniz taşıması varış limanına göre fiyatlanır."
+      - question: "Bizim spesifikasyonumuza göre üretebilir misiniz?"
+        answer: "Evet. Teknik resimleri, geçerli standartları ve tahmini hacmi paylaşın; uygulanabilirlik ve teknik öneriyle yanıt veririz."
+      - question: "Hangi sertifika ve ihracat belgelerini sağlıyorsunuz?"
+        answer: "Hedef ülkeye göre kalite sertifikası, çeki listesi, ticari fatura ve menşe şahadetnamesi sağlıyoruz."
+    form: {name: "Ad", email: "E-posta", message: "Proje gereksinimleri (ürün, miktar, hedef)", submit: "Talep gönder", note: "Verilerinizi yalnızca bu teklife yanıt vermek için kullanırız."}
+    footer: "Endüstriyel üretici · 24 saat içinde teknik yanıt"
+    facts_aria: "Temel fabrika verileri"
+    facts_labels: {lead_time: "Standart üretim süresi", capacity: "Fabrika kapasitesi", certification: "Kalite sertifikası", response: "İlk teknik yanıt"}
+    fact_fallbacks:
+      lead_time: {value: "Siparişe göre", label: "Üretim süresi teklifte onaylanır"}
+      capacity: {value: "{years}+ yıl", label: "{product} üretim deneyimi"}
+      certification: {value: "Parti kontrolü", label: "Her partide kalite kontrolü"}
+      response: {value: "24 saat", label: "İlk teknik yanıt (hedef süre)"}
+
+  id:
+    template_id: template-c-industrial-id
+    title: "{brand} | {product}"
+    meta_description: "Produsen {product} untuk {market}. Lihat waktu produksi, kapasitas pabrik, sertifikasi mutu, dan minta penawaran teknis."
+    kicker: "PRODUSEN · {years}+ TAHUN · {origin}"
+    hero_title: "{product} untuk {market}"
+    hero_image_alt: "Pabrik {brand} memproduksi {product} di {origin}"
+    hero_text: "{brand} memproduksi {product} di {origin}. Pengalaman {years}+ tahun, komunikasi langsung dengan pabrik, dan balasan teknis dalam 24 jam."
+    cta_primary: "Minta penawaran"
+    cta_secondary: "Lihat produk"
+    nav: {products: "Produk", advantages: "Keunggulan", faq: "Tanya jawab", nav_cta: "Minta penawaran"}
+    ids: {products: "produk", contact: "kontak"}
+    sections:
+      products: {kicker: "KATALOG", title: "Produk dan solusi", text: "Spesifikasi jelas untuk pembeli teknis. Setiap produk menuju halaman data dengan parameter dan aplikasi."}
+      advantages: {kicker: "MENGAPA {brand}", title: "Keunggulan untuk pembeli industri", text: "Hal yang diperiksa tim pengadaan sebelum meminta penawaran."}
+      faq: {kicker: "FAQ", title: "Pertanyaan yang sering diajukan", text: "Jawaban langsung untuk pembeli dan tim teknik."}
+      contact: {kicker: "PENAWARAN", title: "Minta penawaran teknis", text: "Sebutkan produk, jumlah, aplikasi, dan pasar tujuan. Kami membalas dalam 24 jam kerja.", info_title: "Kontak langsung pabrik", info_text: "Anda juga dapat mengirim spesifikasi melalui email atau aplikasi pesan."}
+    advantages:
+      - title: "Pabrik sendiri, harga langsung"
+        text: "Tanpa perantara: kontrol mutu dan ketertelusuran dari bahan baku hingga pengiriman."
+      - title: "Jadwal pengiriman yang jelas"
+        text: "Kami mengonfirmasi jadwal produksi dan dokumen ekspor sebelum menerima pesanan."
+      - title: "Dukungan teknis 24 jam"
+        text: "Insinyur membalas dengan usulan awal dan data pemilihan untuk aplikasi Anda."
+    faq:
+      - question: "Berapa waktu produksi dan pengiriman?"
+        answer: "Waktu produksi standar tercantum pada bilah data utama; ongkos laut dihitung sesuai pelabuhan tujuan."
+      - question: "Bisakah diproduksi sesuai spesifikasi kami?"
+        answer: "Bisa. Kirim gambar teknik, standar yang berlaku, dan perkiraan volume; kami membalas dengan kelayakan dan usulan teknis."
+      - question: "Sertifikat dan dokumen ekspor apa yang disediakan?"
+        answer: "Kami menyediakan sertifikat mutu, packing list, faktur komersial, dan sertifikat asal sesuai negara tujuan."
+    form: {name: "Nama", email: "Email", message: "Kebutuhan proyek (produk, jumlah, tujuan)", submit: "Kirim permintaan", note: "Data Anda hanya digunakan untuk membalas penawaran ini."}
+    footer: "Produsen industri · Balasan teknis dalam 24 jam"
+    facts_aria: "Data utama pabrik"
+    facts_labels: {lead_time: "Waktu produksi standar", capacity: "Kapasitas pabrik", certification: "Sertifikasi mutu", response: "Balasan teknis awal"}
+    fact_fallbacks:
+      lead_time: {value: "Sesuai pesanan", label: "Waktu produksi dikonfirmasi dalam penawaran"}
+      capacity: {value: "{years}+ tahun", label: "Pengalaman memproduksi {product}"}
+      certification: {value: "Kontrol per lot", label: "Inspeksi mutu setiap lot"}
+      response: {value: "24 jam", label: "Balasan teknis awal (target waktu)"}
+  th:
+    template_id: template-c-industrial-th
+    title: "{brand} | {product}"
+    meta_description: "ผู้ผลิต {product} สำหรับ {market} ดูระยะเวลาการผลิต กำลังการผลิตของโรงงาน ใบรับรองคุณภาพ และขอใบเสนอราคาทางเทคนิคได้ทันที"
+    kicker: "ผู้ผลิต · {years}+ ปี · {origin}"
+    hero_title: "{product} สำหรับ {market}"
+    hero_image_alt: "โรงงาน {brand} ผลิต {product} ใน {origin}"
+    hero_text: "{brand} ผลิต {product} ใน {origin} ประสบการณ์ {years}+ ปี ติดต่อโรงงานโดยตรง และตอบกลับทางเทคนิคภายใน 24 ชม."
+    cta_primary: "ขอใบเสนอราคา"
+    cta_secondary: "ดูสินค้า"
+    nav: {products: "สินค้า", advantages: "ข้อดี", faq: "คำถาม", nav_cta: "ขอราคา"}
+    ids: {products: "products", contact: "contact"}
+    sections:
+      products: {kicker: "แคตตาล็อก", title: "สินค้าและโซลูชัน", text: "ข้อมูลจำเพาะชัดเจนสำหรับผู้ซื้อด้านเทคนิค สินค้าแต่ละรายการมีหน้าเอกสารข้อมูลพร้อมพารามิเตอร์และการใช้งาน"}
+      advantages: {kicker: "ทำไมต้อง {brand}", title: "ข้อดีสำหรับผู้ซื้อในอุตสาหกรรม", text: "สิ่งที่ฝ่ายจัดซื้อตรวจสอบก่อนขอใบเสนอราคา"}
+      faq: {kicker: "คำถามที่พบบ่อย", title: "คำถามที่พบบ่อย", text: "คำตอบตรงประเด็นสำหรับผู้ซื้อและทีมวิศวกรรม"}
+      contact: {kicker: "ขอใบเสนอราคา", title: "ขอใบเสนอราคาทางเทคนิค", text: "ระบุสินค้า จำนวน การใช้งาน และตลาดปลายทาง เราตอบกลับภายใน 24 ชั่วโมงทำการ", info_title: "ติดต่อโรงงานโดยตรง", info_text: "คุณสามารถส่งข้อมูลจำเพาะทางอีเมลหรือแอปแชทได้เช่นกัน"}
+    advantages:
+      - title: "โรงงานของเราเอง ราคาตรงจากผู้ผลิต"
+        text: "ไม่มีคนกลาง ควบคุมคุณภาพและตรวจสอบย้อนกลับได้ตั้งแต่วัตถุดิบจนถึงการจัดส่ง"
+      - title: "กำหนดเวลาส่งมอบชัดเจน"
+        text: "เรายืนยันตารางการผลิตและเอกสารส่งออกก่อนรับคำสั่งซื้อ"
+      - title: "สนับสนุนทางเทคนิค 24 ชม."
+        text: "วิศวกรตอบกลับพร้อมข้อเสนอเบื้องต้นและข้อมูลการเลือกใช้สำหรับงานของคุณ"
+    faq:
+      - question: "ระยะเวลาการผลิตและส่งมอบคือเท่าไร?"
+        answer: "ระยะเวลาผลิตมาตรฐานแสดงอยู่ในแถบข้อมูลหลัก ค่าขนส่งทางเรือคิดตามท่าเรือปลายทาง"
+      - question: "ผลิตตามข้อกำหนดของเราได้หรือไม่?"
+        answer: "ได้ ส่งแบบวิศวกรรม มาตรฐานที่เกี่ยวข้อง และปริมาณโดยประมาณมาให้เรา แล้วเราจะตอบกลับเรื่องความเป็นไปได้และข้อเสนอทางเทคนิค"
+      - question: "มีใบรับรองและเอกสารส่งออกอะไรบ้าง?"
+        answer: "เราให้ใบรับรองคุณภาพ รายการบรรจุ ใบแจ้งหนี้การค้า และใบรับรองถิ่นกำเนิดตามประเทศปลายทาง"
+    form: {name: "ชื่อ", email: "อีเมล", message: "ความต้องการของโครงการ (สินค้า จำนวน ปลายทาง)", submit: "ส่งคำขอ", note: "เราใช้ข้อมูลของคุณเพื่อตอบกลับใบเสนอราคานี้เท่านั้น"}
+    footer: "ผู้ผลิตอุตสาหกรรม · ตอบกลับทางเทคนิคภายใน 24 ชม."
+    facts_aria: "ข้อมูลสำคัญของโรงงาน"
+    facts_labels: {lead_time: "ระยะเวลาผลิตมาตรฐาน", capacity: "กำลังการผลิต", certification: "ใบรับรองคุณภาพ", response: "การตอบกลับทางเทคนิคครั้งแรก"}
+    fact_fallbacks:
+      lead_time: {value: "ตามคำสั่งซื้อ", label: "ยืนยันระยะเวลาผลิตในใบเสนอราคา"}
+      capacity: {value: "{years}+ ปี", label: "ประสบการณ์ผลิต {product}"}
+      certification: {value: "ควบคุมทุก Lot", label: "ตรวจสอบคุณภาพทุกครั้งที่ผลิต"}
+      response: {value: "24 ชม.", label: "การตอบกลับทางเทคนิคครั้งแรก (เป้าหมาย)"}
+  ja:
+    template_id: template-c-industrial-ja
+    title: "{brand} | {product}"
+    meta_description: "{market}向けの{product}メーカー。生産リードタイム、工場の生産能力、品質認証をご確認のうえ、技術見積もりをご依頼ください。"
+    kicker: "メーカー · {years}+ 年の実績 · {origin}"
+    hero_title: "{market}向けの{product}"
+    hero_image_alt: "{brand} の工場で {product} を製造している様子（{origin}）"
+    hero_text: "{brand} は {origin} で {product} を製造しています。{years}+ 年の実績、工場との直接窓口、24時間以内の技術回答に対応します。"
+    cta_primary: "見積もりを依頼"
+    cta_secondary: "製品を見る"
+    nav: {products: "製品", advantages: "強み", faq: "よくある質問", nav_cta: "見積もり"}
+    ids: {products: "products", contact: "contact"}
+    sections:
+      products: {kicker: "カタログ", title: "製品とソリューション", text: "技術購買担当者向けに明確な仕様を提示。各製品はパラメーターと用途を掲載したデータシートへリンクします。"}
+      advantages: {kicker: "{brand} が選ばれる理由", title: "産業購買担当者向けのメリット", text: "購買部門が見積もり依頼前に確認するポイントです。"}
+      faq: {kicker: "よくある質問", title: "よくある質問", text: "購買担当者と設計・技術部門の疑問に直接お答えします。"}
+      contact: {kicker: "見積もり", title: "技術見積もりをご依頼ください", text: "製品、数量、用途、販売先市場をご記入ください。24営業時間以内にご返答します。", info_title: "工場への直接連絡", info_text: "仕様書はメールまたはメッセージアプリでもお送りいただけます。"}
+    advantages:
+      - title: "自社工場で直接価格"
+        text: "中間業者なし。原材料から出荷まで品質管理とトレーサビリティを確保します。"
+      - title: "納期を明確に提示"
+        text: "ご注文確定前に生産日程と輸出書類を確認します。"
+      - title: "24時間の技術サポート"
+        text: "技術者が用途に合わせた初期提案と選定データを回答します。"
+    faq:
+      - question: "生産と納品のリードタイムはどのくらいですか？"
+        answer: "標準生産期間は主要データ欄に記載しています。海上輸送費は仕向港に応じてお見積もりします。"
+      - question: "当社の仕様で製造できますか？"
+        answer: "はい。図面、適用規格、想定数量をお送りください。実現性と技術提案をご回答します。"
+      - question: "どのような認証や輸出書類を提供していますか？"
+        answer: "品質証明書、パッキングリスト、商業送り状、仕向国に応じた原産地証明書を提供します。"
+    form: {name: "お名前", email: "メールアドレス", message: "ご要件（製品、数量、仕向地）", submit: "送信する", note: "入力情報は本見積もりの回答にのみ使用します。"}
+    footer: "産業機器メーカー · 24時間以内に技術回答"
+    facts_aria: "工場の主要データ"
+    facts_labels: {lead_time: "標準生産リードタイム", capacity: "工場生産能力", certification: "品質認証", response: "一次技術回答"}
+    fact_fallbacks:
+      lead_time: {value: "受注ごと", label: "生産リードタイムは見積もりで確定"}
+      capacity: {value: "{years}+ 年", label: "{product} の製造実績"}
+      certification: {value: "ロット管理", label: "全ロットで品質検査"}
+      response: {value: "24時間", label: "一次技術回答（目標時間）"}
+  ko:
+    template_id: template-c-industrial-ko
+    title: "{brand} | {product}"
+    meta_description: "{market}용 {product} 제조사. 생산 리드타임, 공장 생산능력, 품질 인증을 확인하고 기술 견적을 요청하세요."
+    kicker: "제조사 · {years}+ 년 · {origin}"
+    hero_title: "{market}용 {product}"
+    hero_image_alt: "{brand} 공장에서 {product}를 생산하는 모습 ({origin})"
+    hero_text: "{brand}는 {origin}에서 {product}를 생산합니다. {years}+ 년 경험, 공장과의 직접 소통, 24시간 이내 기술 답변을 제공합니다."
+    cta_primary: "견적 요청"
+    cta_secondary: "제품 보기"
+    nav: {products: "제품", advantages: "강점", faq: "자주 묻는 질문", nav_cta: "견적"}
+    ids: {products: "products", contact: "contact"}
+    sections:
+      products: {kicker: "카탈로그", title: "제품 및 솔루션", text: "기술 구매자를 위한 명확한 사양. 각 제품은 파라미터와 적용 분야를 담은 데이터시트로 연결됩니다."}
+      advantages: {kicker: "{brand}가 선택받는 이유", title: "산업 구매자를 위한 강점", text: "구매팀이 견적을 요청하기 전에 확인하는 항목입니다."}
+      faq: {kicker: "자주 묻는 질문", title: "자주 묻는 질문", text: "구매 담당자와 엔지니어링 팀을 위한 직접적인 답변."}
+      contact: {kicker: "견적", title: "기술 견적을 요청하세요", text: "제품, 수량, 적용 분야, 목표 시장을 알려주세요. 영업시간 기준 24시간 이내에 답변합니다.", info_title: "공장 직접 연락", info_text: "사양서는 이메일이나 메신저로도 보내실 수 있습니다."}
+    advantages:
+      - title: "자체 공장, 직접 가격"
+        text: "중간상 없이 원자재부터 출하까지 품질 관리와 추적성을 보장합니다."
+      - title: "명확한 납기 일정"
+        text: "주문을 확정하기 전에 생산 일정과 수출 서류를 확인합니다."
+      - title: "24시간 기술 지원"
+        text: "엔지니어가 용도에 맞는 초기 제안과 선정 데이터를 답변합니다."
+    faq:
+      - question: "생산과 납품 리드타임은 얼마나 되나요?"
+        answer: "표준 생산 기간은 주요 데이터 영역에 표시되며, 해상 운송비는 도착 항구에 따라 견적합니다."
+      - question: "저희 사양에 맞춰 제작할 수 있나요?"
+        answer: "네. 도면, 적용 표준, 예상 물량을 보내주시면 실행 가능성과 기술 제안으로 답변합니다."
+      - question: "어떤 인증과 수출 서류를 제공하나요?"
+        answer: "도착 국가에 따라 품질 증명서, 패킹리스트, 상업 송장, 원산지 증명서를 제공합니다."
+    form: {name: "이름", email: "이메일", message: "프로젝트 요구사항 (제품, 수량, 도착지)", submit: "요청 보내기", note: "입력하신 정보는 이 견적 답변에만 사용합니다."}
+    footer: "산업용 제조사 · 24시간 이내 기술 답변"
+    facts_aria: "공장 주요 데이터"
+    facts_labels: {lead_time: "표준 생산 리드타임", capacity: "공장 생산능력", certification: "품질 인증", response: "1차 기술 답변"}
+    fact_fallbacks:
+      lead_time: {value: "주문별 확인", label: "생산 리드타임은 견적에서 확정"}
+      capacity: {value: "{years}+ 년", label: "{product} 제조 경험"}
+      certification: {value: "로트 관리", label: "모든 로트 품질 검사"}
+      response: {value: "24시간", label: "1차 기술 답변 (목표 시간)"}

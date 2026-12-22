@@ -16,6 +16,7 @@ import os, re, sys, json, shutil, datetime as dt
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(BASE, "pipelines"))
 from lib_yaml import load_yaml
+from lib_langs import word_count as lang_word_count
 
 MIN_WORDS = 550   # 模拟版门槛（正式版 900+，按语言调整）
 
@@ -73,14 +74,14 @@ def main():
             if slug and slug in seen_slugs:
                 issues.append(f"slug 重复：{seen_slugs[slug]}")
             body = _body(text)
-            wc = len(body.split())
+            lang = fm.get("lang", "")
+            wc = lang_word_count(body, lang)
             if wc < MIN_WORDS:
                 issues.append(f"字数不足：{wc} < {MIN_WORDS}")
             if fm.get("needs_llm") in ("true", "True"):
                 issues.append("needs_llm=true（骨架稿，未经 LLM 成文）")
 
             # --- L3 术语表校验（本语言必须出现至少 2 个锚定术语，且不许出现英文直译错误形态）---
-            lang = fm.get("lang", "")
             hits = 0
             for t in terms:
                 native = t.get(lang, "")

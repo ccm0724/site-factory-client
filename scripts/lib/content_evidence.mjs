@@ -10,7 +10,13 @@
  *   6) 术语表：命中 content/glossary.yaml 的本地语言术语数量（对齐 03_qa.py min_terms）
  */
 
+import { FAQ_HEADING_WORDS, wordCount as langWordCount } from "./languages.mjs";
+
 const NUMBER_RE = /\d+(?:[., \u00a0\u202f]\d+)*/g;
+const FAQ_WORDS_RE = [...new Set([...FAQ_HEADING_WORDS, "preguntas"])]
+  .sort((a, b) => b.length - a.length)
+  .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  .join("|");
 const CERT_RES = [
   /\bISO\s*\d{3,5}(?::\d{4})?/g,
   /\b(?:NSF(?:\/ANSI)?(?:\s*\d+)?|WRAS|SGS|TÜV|TUV|RoHS|REACH|AWWA(?:\s*[A-Z]?\d+)?|ASME|FDA|CE|UL|EN\s*\d{2,5}|GB\/T\s*\d+)\b/g,
@@ -106,18 +112,20 @@ export function isSubstantiveSentence(sentence) {
   const s = String(sentence || "").trim();
   if (s.length < 40 || s.length > 240) return false;
   const words = s.split(/\s+/).filter(Boolean);
-  if (words.length < 7 || words.length > 46) return false;
-  if (!/[a-zA-ZÀ-ÿ\u00c0-\u024f]/.test(s)) return false;
+  // 空格分词的语言按词数判断；日语/泰语/韩语等不按空格分词，一个句子可能只有 1–2 个"词"，改看字符长度
+  if (words.length > 1) {
+    if (words.length < 7 || words.length > 46) return false;
+  } else if (s.length < 24 || s.length > 120) {
+    return false;
+  }
+  if (!/\p{L}/u.test(s)) return false;
   if (/^\s*(?:inicio|home|productos|productos y servicios|nosotros|contacto|menú|menu|inicio productos)\b/i.test(s) && !/\d/.test(s)) return false;
   // Sentences with numbers/specs are usually the valuable ones; long prose without numbers is also ok.
   return /\d/.test(s) || s.length >= 90;
 }
 
-function wordCount(text) {
-  return String(text || "")
-    .replace(/[#>*`|\[\]()]/g, " ")
-    .split(/\s+/)
-    .filter((w) => /[0-9a-zA-ZÀ-ÿ\u00c0-\u024f]/.test(w)).length;
+function wordCount(text, lang = "") {
+  return langWordCount(text, lang);
 }
 
 export function countGlossaryHits(text, glossaryTerms = []) {
@@ -185,7 +193,7 @@ export function validateArticle({
   if (d && (d.length < 100 || d.length > 160)) add("description_length", `description ${d.length} 字符（要求 100–160）`);
   if (!b) add("body_missing", "正文为空");
 
-  const words = wordCount(b);
+  const words = wordCount(b, lang);
   if (words < minWords) add("too_short", `正文 ${words} 词，少于下限 ${minWords}`);
   if (words > maxWords) add("too_long", `正文 ${words} 词，超过上限 ${maxWords}`);
 
@@ -205,11 +213,11 @@ export function validateArticle({
   if (h2Count < 3) add("h2_too_few", `## 二级标题只有 ${h2Count} 个（要求 ≥3）`);
 
   // FAQ section: heading + ≥3 ### questions
-  const faqRe = /^##\s+.*(?:preguntas frecuentes|preguntas|faq|câu hỏi thường gặp).*$/im;
+  const faqRe = new RegExp(`^##\\s+.*(?:${FAQ_WORDS_RE}).*$`, "im");
   const faqMatch = b.match(faqRe);
   let faqQuestions = 0;
   if (!faqMatch) {
-    add("faq_missing", "缺少 FAQ 小节（如 ## Preguntas frecuentes / ## Câu hỏi thường gặp）");
+    add("faq_missing", "缺少 FAQ 小节（如 ## Preguntas frecuentes / ## Câu hỏi thường gặp / ## Frequently asked questions）");
   } else {
     const rest = b.slice((faqMatch.index || 0) + faqMatch[0].length);
     const nextH2 = rest.search(/^##\s+/m);

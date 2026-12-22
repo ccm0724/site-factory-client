@@ -20,22 +20,24 @@ import { fileURLToPath } from "node:url";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { normalizeLanguageEntries } from "./add_language.mjs";
 import { resolveGeminiConfig } from "./lib/gemini.mjs";
+import {
+  SUPPORTED_LANGS,
+  languageName,
+  marketFallback,
+  patternsFor,
+  timezoneFor,
+  uiFor,
+} from "./lib/languages.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
 const IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]);
-const SUPPORTED_LANGS = ["es-MX", "vi-VN"];
 const SITE_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PROJECT_RE = /^[a-z0-9][a-z0-9-]{1,52}$/;
 const SKU_RE = /^[a-z0-9][a-z0-9-]*$/;
 const PRODUCT_STATUSES = new Set(["active", "hidden", "discontinued"]);
 const DOMAIN_RE = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const LABELS = {
-  es: { cta: "Solicitar cotización →", timezone: "America/Mexico_City" },
-  vi: { cta: "Yêu cầu báo giá →", timezone: "Asia/Ho_Chi_Minh" },
-};
 
 /** 内置行业骨架 id 从 content/industry-skeletons/*.yaml 动态读取（新增骨架无需再改校验代码）。 */
 const FALLBACK_INDUSTRIES = ["industrial-equipment", "logistics-manufacturing"];
@@ -140,8 +142,8 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
   if (!name) add("site.name 还没填：站点/公司展示名（当地语言或英文）");
 
   const lang = text(site.lang);
-  if (!lang) add(`site.lang 还没填：选 es-MX（西语-墨西哥）或 vi-VN（越语-越南）`);
-  else if (!SUPPORTED_LANGS.includes(lang)) add(`site.lang 目前只支持 ${SUPPORTED_LANGS.join(" 或 ")}，收到 "${lang}"`);
+  if (!lang) add(`site.lang 还没填：选一个目标语言代码（如 es-MX、vi-VN、en-US、pt-BR 等，支持 ${SUPPORTED_LANGS.length} 种）`);
+  else if (!SUPPORTED_LANGS.includes(lang)) add(`site.lang 目前只支持以下 ${SUPPORTED_LANGS.length} 种语言：${SUPPORTED_LANGS.join(" / ")}，收到 "${lang}"`);
 
   // 可选：site.languages —— 单域名多语言子目录（Gemini 自动生成文案）
   const languageCheck = normalizeLanguageEntries(site.languages);
@@ -297,12 +299,14 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
     })),
     glossary: glossary
       .filter((g) => g && typeof g === "object" && text(g.anchor))
-      .map((g) => ({
-        anchor: text(g.anchor),
-        en: text(g.en) || text(g.anchor),
-        ...(text(g["es-MX"]) ? { "es-MX": text(g["es-MX"]) } : {}),
-        ...(text(g["vi-VN"]) ? { "vi-VN": text(g["vi-VN"]) } : {}),
-      })),
+      .map((g) => {
+        const row = { anchor: text(g.anchor), en: text(g.en) || text(g.anchor) };
+        for (const key of Object.keys(g)) {
+          if (key === "anchor" || key === "en") continue;
+          if (text(g[key])) row[key] = text(g[key]);
+        }
+        return row;
+      }),
   };
   return { errors, warnings, clean };
 }
@@ -353,7 +357,7 @@ export function checkEnv(env = process.env) {
 }
 
 function labelForLang(lang) {
-  return lang.toLowerCase().startsWith("es") ? LABELS.es : LABELS.vi;
+  return { cta: uiFor(lang).cta || "Solicitar cotización →", timezone: timezoneFor(lang) };
 }
 
 function buildGlossaryTerms(clean) {
@@ -416,28 +420,8 @@ async function buildProfile(clean) {
   };
 }
 
-const TERM_PATTERNS = {
-  es: (market) => [
-    { id: "proveedor", template: "proveedor de {entity}", intent: "transactional", page_type: "product", funnel: "bottom" },
-    { id: "fabricante", template: "fabricante de {entity}", intent: "transactional", page_type: "product", funnel: "bottom" },
-    { id: "aplicacion", template: `{entity} para ${market}`, intent: "commercial", page_type: "article", funnel: "middle" },
-    { id: "como-elegir", template: "cómo elegir {entity}", intent: "informational", page_type: "article", funnel: "top" },
-    { id: "precio", template: "precio de {entity}", intent: "transactional", page_type: "article", funnel: "middle" },
-    { id: "mantenimiento", template: "mantenimiento de {entity}", intent: "informational", page_type: "article", funnel: "top" },
-  ],
-  vi: (market) => [
-    { id: "nha-cung-cap", template: "nhà cung cấp {entity}", intent: "transactional", page_type: "product", funnel: "bottom" },
-    { id: "nha-san-xuat", template: "nhà sản xuất {entity}", intent: "transactional", page_type: "product", funnel: "bottom" },
-    { id: "ung-dung", template: `{entity} cho ${market}`, intent: "commercial", page_type: "article", funnel: "middle" },
-    { id: "cach-chon", template: "cách chọn {entity}", intent: "informational", page_type: "article", funnel: "top" },
-    { id: "bao-gia", template: "báo giá {entity}", intent: "transactional", page_type: "article", funnel: "middle" },
-    { id: "bao-tri", template: "bảo trì {entity}", intent: "informational", page_type: "article", funnel: "top" },
-  ],
-};
-
 export function buildTerminology(clean, terms) {
   const lang = clean.site.lang;
-  const isEs = lang.toLowerCase().startsWith("es");
   const base = (t, idx) => {
     const source = t.en || t.anchor || t.term || "";
     const slug = String(source).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -450,15 +434,21 @@ export function buildTerminology(clean, terms) {
     type: "product",
     tags: idx === 0 ? ["core", "product"] : ["product"],
   }));
-  const market = clean.site.market || (isEs ? "aplicaciones industriales" : "ứng dụng công nghiệp");
+  const market = clean.site.market || marketFallback(lang);
   return {
     version: 1,
     updated: new Date().toISOString().slice(0, 10),
     locales: {
       [lang]: {
-        language_name: isEs ? "Español (México)" : "Tiếng Việt (Việt Nam)",
+        language_name: languageName(lang),
         entities,
-        patterns: (isEs ? TERM_PATTERNS.es : TERM_PATTERNS.vi)(market),
+        patterns: patternsFor(lang).map((p) => ({
+          id: p.id,
+          template: p.template.replace(/\{market\}/g, market),
+          intent: p.intent,
+          page_type: p.page_type,
+          funnel: p.funnel,
+        })),
       },
     },
   };

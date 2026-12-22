@@ -28,6 +28,7 @@ import urllib.request, urllib.error
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(BASE, "pipelines"))
 from lib_yaml import load_yaml
+from lib_langs import lang_display, lang_zh
 
 
 # ---------- env ----------
@@ -91,7 +92,7 @@ def translate_chain(zh_text, lang, purpose="seo-article"):
     """主入口。返回 ledger dict。"""
     started = dt.datetime.now().isoformat(timespec="seconds")
     gb = glossary_block(lang)
-    lang_name = {"es-MX": "墨西哥西班牙语", "vi-VN": "越南语"}.get(lang, lang)
+    lang_name = f"{lang_zh(lang)}（{lang_display(lang)}）" if lang else lang
 
     # A 道：翻译
     a_sys = f"你是资深 B2B 工业内容译者。把中文译成{lang_name}，保留 markdown 结构、缩写（MBR/PVDF/PTFE）、数字与单位。\n{gb}"

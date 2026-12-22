@@ -36,7 +36,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 1. **连接 GitHub 授权**：客户点按钮 → 弹出设备码 → 客户在 GitHub 输入 8 位码确认授权（这一步必须客户本人点确认）。
 2. **填公司信息 + 事实 + 产品 + 上传图片**：
    - 事实 4 项（交期、产能/业绩、认证、响应时间）必须真实；没有的不要编，让客户给真实值。
-   - 至少 2 个产品、每条至少 1 条真实规格/卖点；语言用目标市场语言（es-MX 西语 / vi-VN 越语）。
+   - 至少 2 个产品、每条至少 1 条真实规格/卖点；语言用目标市场语言（支持 13 种：es-MX 西语 / vi-VN 越语 / en-US 英语 / pt-BR 葡语 / fr-FR 法语 / de-DE 德语 / ru-RU 俄语 / ar-SA 阿语 / tr-TR 土耳其语 / id-ID 印尼语 / th-TH 泰语 / ja-JP 日语 / ko-KR 韩语）。
    - 至少 1 张横版实拍图（宽 ≥1200px、高 ≥480px、≥16KB，上传到开通页的图片区，页面会自动传进仓库 `content/materials/`）。
 3. **Cloudflare**：客户已点「连接 Cloudflare 授权」就跳过；否则按场景 2 接管建 Token。
 4. **DeepSeek Key**：客户自己到 platform.deepseek.com 充值并创建 Key（付费，不能代充），粘贴进开通页。
@@ -109,7 +109,7 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 2. 把客户的资料放进 `content/materials/`（GitHub 网页 Add file → Upload files；PPTX/公司介绍/产品册/PDF/图片都放这里）。PDF 支持文字版（Word/PPT 导出的）；扫描件/图片版 PDF 或旧版 `.doc/.xls/.ppt` 抽不了文字，提醒客户另存为 `.pptx/.docx/.xlsx/.txt` 或补一份文字版；PPTX/PDF 里的大图会自动被抽出来当主视觉/产品图候选。
 3. 客户只填两项（改 `client.config.yaml` 后提交，或触发工作流时填在输入框里）：
    - `website_url`：客户官网（没有可不填）
-   - `site.lang`：目标语言 `es-MX`（墨西哥西语）或 `vi-VN`（越南语）
+   - `site.lang`：目标语言代码，13 选一：`es-MX`（墨西哥西语）、`vi-VN`（越南语）、`en-US`（英语-美国）、`pt-BR`（葡语-巴西）、`fr-FR`（法语）、`de-DE`（德语）、`ru-RU`（俄语）、`ar-SA`（阿语-沙特/海湾）、`tr-TR`（土耳其语）、`id-ID`（印尼语）、`th-TH`（泰语）、`ja-JP`（日语）、`ko-KR`（韩语）
 4. 打开客户仓库 → Actions → **auto onboard** → Run workflow（`website_url` / `lang` 可留空，留空会用上一步里的配置；Agent 也可以用 `gh workflow run auto-onboard.yml -f website_url=... -f lang=es-MX`）。
 5. 等约 1–3 分钟，看运行 Summary，或读仓库里的 `state/onboard_missing.md`（机器读 `state/onboard_plan.json`）：
    - **配置齐全**：工作流已自动触发 `client setup`，再等 5–8 分钟网站上线（日志会给网站地址/后台地址）。

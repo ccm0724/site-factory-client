@@ -12,6 +12,7 @@ import sys
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE / "pipelines"))
 from lib_yaml import load_yaml
+from lib_langs import ui as lang_ui
 from lib_sites import (
     ConfigError,
     plan_groups,
@@ -226,22 +227,14 @@ def write_llms(dst, sid, lang, site, filenames):
     products = product_urls(BASE / "content" / "catalog.yaml", sid)
     brand = _brand_name()
     tagline = _profile_tagline(lang)
-    if lang.lower().startswith("es"):
-        lines = [
-            f"# {brand}",
-            "",
-            f"> {tagline or 'Catálogo de productos, guías técnicas y recursos para compradores.'}",
-            "",
-            "## Productos",
-        ]
-    else:
-        lines = [
-            f"# {brand}",
-            "",
-            f"> {tagline or 'Danh mục sản phẩm, hướng dẫn kỹ thuật và tài nguyên cho khách hàng.'}",
-            "",
-            "## Sản phẩm",
-        ]
+    ui = lang_ui(lang)
+    lines = [
+        f"# {brand}",
+        "",
+        f"> {tagline or ui.get('llms_tagline') or 'Product catalog, technical guides and resources for buyers.'}",
+        "",
+        f"## {ui.get('llms_products') or 'Products'}",
+    ]
     product_names = {
         sku: item.get("i18n", {}).get(lang, {}).get("name", sku)
         for sku, item in products.items()
@@ -270,7 +263,7 @@ def write_llms_full(dst, sid, lang, site, filenames):
     """A deterministic, fact-dense context bundle for AI crawlers."""
     products = product_urls(BASE / "content" / "catalog.yaml", sid)
     brand = _brand_name()
-    suffix = "Resumen completo" if lang.lower().startswith("es") else "Toàn bộ nội dung"
+    suffix = lang_ui(lang).get("llms_full_suffix") or "Complete summary"
     lines = [
         f"# {brand} — {suffix}",
         "",
@@ -549,7 +542,7 @@ def enrich_articles(dst, sid, site, filenames):
 
 
 def breadcrumb_json(site, name, url):
-    home_label = "Inicio" if site["lang"].lower().startswith("es") else "Trang chủ"
+    home_label = lang_ui(site["lang"]).get("home_label") or "Home"
     return {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",

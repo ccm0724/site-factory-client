@@ -24,9 +24,10 @@ import { fileURLToPath } from "node:url";
 import { parse as parseYaml, parseDocument, isMap } from "yaml";
 import { parseArgs } from "./lib/site_factory_core.mjs";
 import { collectIntake, DEFAULT_ROOT, MATERIALS_SUBDIR } from "./intake_profile.mjs";
+import { SUPPORTED_LANGS as REGISTRY_LANGS, getLanguage, languageName, nameZh, suffixFor, uiFor } from "./lib/languages.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
-export const SUPPORTED_LANGS = ["es-MX", "vi-VN"];
+export const SUPPORTED_LANGS = REGISTRY_LANGS;
 export const SITE_ID_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 export const PROJECT_RE = /^[a-z0-9](?:[a-z0-9-]{1,51}[a-z0-9])$/;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -88,7 +89,7 @@ function slugifyAscii(value, fallback = "") {
 export function deriveSiteId(host, lang = "") {
   const label = String(host || "").toLowerCase().replace(/^www\./, "").split(".")[0] || "";
   let base = slugifyAscii(label, "site").slice(0, 30);
-  const suffix = lang === "es-MX" ? "mx" : lang === "vi-VN" ? "vn" : "";
+  const suffix = suffixFor(lang);
   let id = suffix ? `${base}-${suffix}` : base;
   if (id.length < 3) id = `${id}-site`;
   id = id.replace(/-+$/g, "");
@@ -114,7 +115,7 @@ export function deriveBrand(name) {
 }
 
 function ctaFor(lang) {
-  return lang === "vi-VN" ? "Yêu cầu báo giá →" : "Solicitar cotización →";
+  return uiFor(lang).cta || "Solicitar cotización →";
 }
 
 /* ------------------------------------------------------------------ */
@@ -186,7 +187,8 @@ export function buildCorpusForLlm(texts = {}) {
 }
 
 export function buildLlmPrompt({ lang, corpus }) {
-  const targetLang = lang || "es-MX";
+  const targetLang = (getLanguage(lang) || getLanguage("es-MX"));
+  const targetLabel = `${targetLang.name_zh} ${targetLang.locale_name}`;
   const system = [
     "你是外贸独立站资料整理助手。只根据用户提供的「官网与业务资料原文」提取建站配置，严禁编造。",
     "只输出一个 JSON 对象（不要 markdown 代码块、不要解释）。结构：",
@@ -210,11 +212,11 @@ export function buildLlmPrompt({ lang, corpus }) {
     `规则：`,
     `- 每个字段的 evidence 必须从原文逐字复制（连续片段，不能改写、不能加省略号）；找不到原文依据的字段直接不输出（不要输出 null 或猜测）。`,
     `- 数字、型号、认证编号、年限、交期、产能、响应时间必须来自原文；原文没有的不要写。`,
-    `- 所有 value 用 ${targetLang} 书写（原文是其他语言时翻译成 ${targetLang}，数字/型号/认证保持原样）；evidence 保持原文语言。`,
+    `- 所有 value 用 ${targetLabel}（语言代码 ${targetLang.code}）书写（原文是其他语言时翻译成该语言，数字/型号/认证保持原样）；evidence 保持原文语言。`,
     "- products 提取 2–6 个真实产品，每个给 1–4 条 bullets（保留原文数字/参数）；没有产品信息就不输出 products。",
     "- strengths 最多 4 条，只写原文明确提到的优势。",
   ].join("\n");
-  const user = `目标语言：${targetLang}\n\n【官网与业务资料原文】\n${corpus}`;
+  const user = `目标语言：${targetLabel}（${targetLang.code}）\n\n【官网与业务资料原文】\n${corpus}`;
   return { system, user };
 }
 
@@ -728,7 +730,7 @@ export async function buildOnboardPlan(options = {}) {
     missing.push({ field: "site.id", label: "站点代号", question: "站点代号（小写字母/数字/连字符，3–40 位，如 acme-mx）", how: HOW_CONFIG });
   }
   if (!SUPPORTED_LANGS.includes(text(valueOf("site.lang")))) {
-    missing.push({ field: "site.lang", label: "目标语言", question: `目标语言：${SUPPORTED_LANGS.join(" 或 ")}`, how: HOW_CONFIG });
+    missing.push({ field: "site.lang", label: "目标语言", question: `目标语言：${SUPPORTED_LANGS.join(" / ")}`, how: HOW_CONFIG });
   }
   for (const [field, label, question, how] of MISSING_DEFS) {
     const raw = valueOf(field);
@@ -1015,7 +1017,7 @@ function parseOnboardCli(argv) {
 const HELP = [
   "用法: node scripts/onboard_intake.mjs [--url <官网>]... [选项]",
   "  --url <url>            客户官网（可重复；缺省时读 client.config.yaml 的 website_url）",
-  "  --lang <es-MX|vi-VN>   目标语言（缺省读 client.config.yaml 的 site.lang）",
+  "  --lang <语言代码>      目标语言（如 es-MX / vi-VN / en-US …, 支持 " + SUPPORTED_LANGS.join(" / ") + "；缺省读 client.config.yaml 的 site.lang）",
   "  --site <id>            站点代号（缺省读 client.config.yaml 的 site.id，否则按域名自动生成）",
   "  --materials <dir>      资料目录（默认 content/materials）",
   "  --offline              不访问网络（只拆解本地资料；测试用）",

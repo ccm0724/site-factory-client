@@ -100,7 +100,7 @@ test("validateConfig: 空配置会用中文逐条说清缺什么，不抛异常"
 test("validateConfig: 格式不对时给出可照着改的提示", () => {
   const cfg = validConfig();
   cfg.site.id = "Acme_MX"; // 大写+下划线
-  cfg.site.lang = "fr-FR";
+  cfg.site.lang = "xx-XX";
   cfg.site.domain = "not a domain";
   cfg.site.project = "-bad";
   cfg.site.years = 0;
@@ -110,7 +110,7 @@ test("validateConfig: 格式不对时给出可照着改的提示", () => {
   const { errors } = validateConfig(cfg, { root: "/tmp/client", images: ["hero.jpg"] });
   const all = errors.join("\n");
   assert.match(all, /site\.id 格式不对/);
-  assert.match(all, /只支持 es-MX 或 vi-VN/);
+  assert.match(all, /目前只支持以下 \d+ 种语言/);
   assert.match(all, /site\.domain 格式不对/);
   assert.match(all, /site\.project 格式不对/);
   assert.match(all, /site\.years 必须是大于 0 的数字/);
@@ -249,11 +249,11 @@ test("validateConfig: site.languages 校验（支持语言/重复/与主语言�
   assert.equal(ok.clean.site.language_review, false);
 
   const bad = validateConfig(
-    { ...cfg, site: { ...cfg.site, languages: ["fr-FR", "vi-VN", { lang: "vi-VN", base_path: "/bad path/" }, "es-MX"] } },
+    { ...cfg, site: { ...cfg.site, languages: ["xx-XX", "vi-VN", { lang: "vi-VN", base_path: "/bad path/" }, "es-MX"] } },
     { root: process.cwd(), images: [] },
   );
   const joined = bad.errors.join("；");
-  assert.match(joined, /fr-FR/);
+  assert.match(joined, /xx-XX/);
   assert.match(joined, /重复配置/);
   assert.match(joined, /与默认语言/);
   assert.match(joined, /base_path|子目录|格式不对/);

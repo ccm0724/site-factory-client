@@ -301,11 +301,15 @@ def select_review(entries, cfg, published, last_weekly_week=None, now=None):
 
 
 # ---------- 审校 / 修复 / 回译 ----------
-LANG_NAMES = {"es-MX": "墨西哥西班牙语", "vi-VN": "越南语", "es": "西班牙语", "vi": "越南语"}
+from lib_langs import get_lang, lang_display, lang_zh
 
 
 def lang_name(lang):
-    return LANG_NAMES.get(lang or "", lang or "目标语言")
+    if not lang:
+        return "目标语言"
+    if get_lang(lang):
+        return f"{lang_zh(lang)}（{lang_display(lang)}）"
+    return lang
 
 
 REVIEW_SYSTEM = (

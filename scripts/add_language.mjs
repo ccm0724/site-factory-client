@@ -44,21 +44,18 @@ import { extractJson, geminiAsk, resolveGeminiConfig } from "./lib/gemini.mjs";
 import { auditSkeletonHtml } from "./audit_skeleton.mjs";
 import { listIndustrySkeletons, matchIndustry, scaffoldSite } from "./scaffold_site.mjs";
 import { buildFacts } from "./content_facts.mjs";
+import { SUPPORTED_LANGS, marketHint, timezoneFor } from "./lib/languages.mjs";
+
+export { SUPPORTED_LANGS };
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
 
-export const SUPPORTED_LANGS = ["es-MX", "vi-VN"];
 const SITE_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const BASE_PATH_RE = /^\/(?:[a-z0-9][a-z0-9-]*\/)+$/;
 const VALID_INTENTS = ["transactional", "commercial", "informational"];
 const VALID_PAGE_TYPES = ["home", "product", "article", "tool", "faq"];
 const VALID_FUNNELS = ["top", "middle", "bottom"];
-
-const TARGET_HINTS = {
-  "es-MX": "墨西哥市场（西班牙语 Español de México）",
-  "vi-VN": "越南市场（越南语 Tiếng Việt）",
-};
 
 export const LANGUAGE_SYSTEM_PROMPT = `你是一位资深工业 B2B 本地化专家 + 多语言 SEO 关键词研究员。你的任务：把客户现有站点的产品、术语和文案，从主语言本地化到目标语言市场，并且只输出一个严格合法的 JSON 对象。
 
@@ -343,7 +340,7 @@ export function buildLanguagePrompt(source) {
       : {}),
   };
   const payload = {
-    target_language: { lang: source.lang, market: TARGET_HINTS[source.lang] || source.lang },
+    target_language: { lang: source.lang, market: marketHint(source.lang) || source.lang },
     primary_language: source.primaryLang,
     output_schema: schema,
     source: {
@@ -667,7 +664,7 @@ export async function applyLanguagePack({ root, primarySite, client, target, pac
     domain: asText(primarySite.domain) || asText(client?.site?.domain),
     base_path: target.base_path,
     template: asText(primarySite.template) || "template-auto",
-    timezone: lang.toLowerCase().startsWith("es") ? "America/Mexico_City" : "Asia/Ho_Chi_Minh",
+    timezone: timezoneFor(lang),
     publish_window: asText(primarySite.publish_window) || "09:00-11:00",
     topic_clusters: Array.isArray(primarySite.topic_clusters) && primarySite.topic_clusters.length
       ? primarySite.topic_clusters
