@@ -1,16 +1,21 @@
 /**
  * content_evidence.mjs — 内容工厂的确定性校验层（纯函数，无 IO / 无网络）
  *
- * 目标：AI 写稿只能引用「事实库」里有的内容。发布前对稿件做机器可查的校验：
- *   1) 数字锚定：标题/描述/正文里的每个数字都必须能在事实库原文找到（含千分位/小数写法归一）
- *   2) 认证锚定：ISO/NSF/CE/FDA 等认证词必须出现在事实库
- *   3) 结构：字数、H2 数量、FAQ 小节、标题层级不跳级（对齐 pipelines/03_qa.py）
- *   4) 语法：只用 04_build.py 的极简 markdown 支持的语法（##/###、粗体、- 列表、表格、站内链接）
- *   5) 关键词：出现在标题或开头 300 字内
- *   6) 术语表：命中 content/glossary.yaml 的本地语言术语数量（对齐 03_qa.py min_terms）
+ * 目标：AI 写稿只能引用「事实库」里有的内容，同时不让文章长成千篇一律的模板。
+ *   硬拦截（ok=false）：
+ *     1) 数字锚定：标题/描述/正文里的每个数字都必须能在事实库原文找到（含千分位/小数写法归一）
+ *     2) 认证锚定：ISO/NSF/CE/FDA 等认证词必须出现在事实库
+ *     3) 基本结构：字数在宽范围内、至少 2 个 H2、标题层级不跳级（FAQ/表格/列表都不再强制）
+ *     4) 语法：只用 04_build.py 的极简 markdown 支持的语法（##/###、粗体、- 列表、表格、站内链接）
+ *     5) 关键词：出现在标题、描述或开头 600 字符内
+ *     6) 术语表：命中 content/glossary.yaml 的本地语言术语数量（对齐 03_qa.py min_terms）
+ *     7) 查重：与已有文章近似度超过阈值（默认 0.42）→ too_similar，换角度重写而不是换关键词
+ *   提醒（不拦截，style.warnings / style.score）：AI 套话、段落节奏过匀、短断言开头、编号标题堆叠、
+ *     模板式总结/CTA、关键词堆砌等；写稿脚本用它在发布前让模型润色一轮。
  */
 
 import { FAQ_HEADING_WORDS, wordCount as langWordCount } from "./languages.mjs";
+import { analyzeStyle, findMostSimilar } from "./content_style.mjs";
 
 const NUMBER_RE = /\d+(?:[., \u00a0\u202f]\d+)*/g;
 const FAQ_WORDS_RE = [...new Set([...FAQ_HEADING_WORDS, "preguntas"])]
@@ -157,9 +162,16 @@ function snippet(text, match) {
  * @param {string[]} [input.glossaryTerms]
  * @param {number} [input.minGlossary=5]
  * @param {number} [input.maxTitleLen=58]
- * @param {number} [input.minWords=800]
- * @param {number} [input.maxWords=1600]
+ * @param {number} [input.minWords=500]  宽范围下限（各个体裁的软建议字数在 content_style.mjs）
+ * @param {number} [input.maxWords=2400]
+ * @param {number} [input.minH2=2]
  * @param {boolean} [input.requireInternalLink=true]
+ * @param {boolean} [input.requireFaq=false]  FAQ 改为可选；只有确实需要时才要求
+ * @param {number} [input.keywordLeadChars=600]
+ * @param {Array<{slug:string,title:string,body:string}>} [input.existingArticles]
+ * @param {number} [input.maxSimilarity=0.42]  与已有文章的 Jaccard 相似度上限
+ * @param {boolean} [input.styleCheck=true]
+ * @param {boolean} [input.strictStyle=false]  true 时把 high 级文风提醒也当成硬错误（默认只提醒）
  */
 export function validateArticle({
   title = "",
@@ -172,9 +184,16 @@ export function validateArticle({
   glossaryTerms = [],
   minGlossary = 5,
   maxTitleLen = 58,
-  minWords = 800,
-  maxWords = 1600,
+  minWords = 500,
+  maxWords = 2400,
+  minH2 = 2,
   requireInternalLink = true,
+  requireFaq = false,
+  keywordLeadChars = 600,
+  existingArticles = [],
+  maxSimilarity = 0.42,
+  styleCheck = true,
+  strictStyle = false,
 } = {}) {
   const issues = [];
   const add = (code, detail) => issues.push({ code, detail });
@@ -210,31 +229,31 @@ export function validateArticle({
   }
   const h2Count = headingLines.filter((h) => h.level === 2).length;
   const h3Count = headingLines.filter((h) => h.level === 3).length;
-  if (h2Count < 3) add("h2_too_few", `## 二级标题只有 ${h2Count} 个（要求 ≥3）`);
+  if (h2Count < minH2) add("h2_too_few", `## 二级标题只有 ${h2Count} 个（至少 ${minH2} 个用来分段）`);
 
-  // FAQ section: heading + ≥3 ### questions
+  // FAQ section: optional; when present just count ### questions for stats / style, no rigid quota
   const faqRe = new RegExp(`^##\\s+.*(?:${FAQ_WORDS_RE}).*$`, "im");
   const faqMatch = b.match(faqRe);
   let faqQuestions = 0;
   if (!faqMatch) {
-    add("faq_missing", "缺少 FAQ 小节（如 ## Preguntas frecuentes / ## Câu hỏi thường gặp / ## Frequently asked questions）");
+    if (requireFaq) add("faq_missing", "缺少 FAQ 小节（requireFaq=true）");
   } else {
     const rest = b.slice((faqMatch.index || 0) + faqMatch[0].length);
     const nextH2 = rest.search(/^##\s+/m);
     const section = nextH2 >= 0 ? rest.slice(0, nextH2) : rest;
     faqQuestions = (section.match(/^###\s+/gm) || []).length;
-    if (faqQuestions < 3) add("faq_too_few", `FAQ 小节内 ### 问题只有 ${faqQuestions} 个（要求 ≥3）`);
+    if (requireFaq && faqQuestions < 2) add("faq_too_few", `FAQ 小节内 ### 问题只有 ${faqQuestions} 个（至少 2 个）`);
   }
 
-  // Keyword in title or lead paragraph
+  // Keyword in title / description / opening (window configurable; no longer forced into first paragraph)
   const kw = String(keyword || "").replace(/\s+/g, " ").trim();
   let keywordHits = 0;
   if (kw) {
     const lowerBody = b.toLowerCase();
     const lowerKw = kw.toLowerCase();
     keywordHits = lowerBody.split(lowerKw).length - 1;
-    const lead = `${t} ${d} ${b.slice(0, 320)}`.toLowerCase();
-    if (!lead.includes(lowerKw)) add("keyword_not_in_lead", `目标关键词「${kw}」未出现在标题/描述/开头 320 字符内`);
+    const lead = `${t} ${d} ${b.slice(0, Math.max(120, keywordLeadChars))}`.toLowerCase();
+    if (!lead.includes(lowerKw)) add("keyword_not_in_lead", `目标关键词「${kw}」未出现在标题/描述/开头 ${keywordLeadChars} 字符内`);
   } else {
     add("keyword_missing", "缺少关键词");
   }
@@ -297,9 +316,30 @@ export function validateArticle({
     add("glossary_terms_missing", `术语表只命中 ${glossaryHits} 个（要求 ≥${minGlossary}），请自然使用给定术语`);
   }
 
+  // Cross-article similarity: block near-duplicate rewrites (keyword respin) rather than letting them through
+  let similarityMax = null;
+  if (existingArticles && existingArticles.length && maxSimilarity > 0) {
+    const similar = findMostSimilar(b, existingArticles);
+    if (similar) {
+      similarityMax = Number(similar.score.toFixed(3));
+      if (similar.score >= maxSimilarity) {
+        add("too_similar", `与已有文章「${similar.slug || similar.title || "?"}」相似度 ${(similar.score * 100).toFixed(0)}%（阈值 ${(maxSimilarity * 100).toFixed(0)}%）：请换一个切入角度/读者问题重写，并尽量用没用过的事实，不要换关键词重写`);
+      }
+    }
+  }
+
+  // Style layer: advisory only (warnings + score); only callers that pass strictStyle=true turn them into issues
+  const style = styleCheck === false ? null : analyzeStyle(b, { lang, keyword: kw });
+  if (style && strictStyle) {
+    for (const w of style.warnings) {
+      if (w.severity === "high") add("style_warning", `文风提醒：${w.detail}`);
+    }
+  }
+
   return {
     ok: issues.length === 0,
     issues,
+    style: style || { score: 100, warnings: [], metrics: {} },
     stats: {
       words,
       title_len: t.length,
@@ -312,6 +352,8 @@ export function validateArticle({
       glossary_hits: glossaryHits,
       internal_links: internalLinks.length,
       used_numbers: ungrounded.length,
+      style_score: style ? style.score : null,
+      similarity_max: similarityMax,
     },
   };
 }

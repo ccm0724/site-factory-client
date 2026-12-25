@@ -314,10 +314,12 @@ def lang_name(lang):
 
 REVIEW_SYSTEM = (
     "你是资深的 B2B 工业内容审校，精通{lang}与工业设备行业，熟悉当地工程师和采购的表达习惯。"
-    "审校文章时只关注四类问题：1) 术语误用或明显的直译腔；2) 不自然/别扭的表达；"
-    "3) 与事实库矛盾的说法；4) 明显的语法错误。不要重写全文，不要吹毛求疵（个人风格偏好不算问题）。"
+    "审校文章时只关注五类问题：1) 术语误用或明显的直译腔；2) 不自然/别扭的表达；"
+    "3) 与事实库矛盾的说法；4) 明显的语法错误；5) 明显的模板腔/AI 套话（空泛套话、机械排比、"
+    "「不是…而是…」反复出现、每段都是同一节奏、编号小标题堆叠、公式化总结段或推销式 CTA 收尾——"
+    "只标记读起来像批量生成模板的地方）。不要重写全文，不要吹毛求疵（普通风格偏好不算问题）。"
     '输出严格 JSON（不要解释）：{{"verdict":"pass"或"fix","issues":[{{"severity":"major"或"minor",'
-    '"type":"term|fact|unnatural|grammar","quote":"原文摘句","suggestion":"修改建议"}}],"summary":"一句话总结"}}。'
+    '"type":"term|fact|unnatural|grammar|template","quote":"原文摘句","suggestion":"修改建议"}}],"summary":"一句话总结"}}。'
     "没有需要修改的就 verdict=pass。"
 )
 
@@ -343,7 +345,7 @@ def fix_article(cfg, lang, body, issues, facts_corpus):
         lines.append(f"{i}. [{issue.get('severity', 'minor')}/{issue.get('type', '')}] "
                      f"原句：{issue.get('quote', '')} → 建议：{issue.get('suggestion', '')}")
     system = (f"你是{lang_name(lang)}的 B2B 工业内容编辑。只修复审校列出的问题，其余内容一字不动；"
-              "数字与认证只能沿用原稿或事实库，不得新造；保持 markdown 结构与篇幅。"
+              "数字与认证只能沿用原稿或事实库，不得新造；保持 markdown 结构与篇幅；修改后的表达自然平实，不要引入套话。"
               "只输出修复后的完整正文（markdown），不要解释、不要代码围栏。")
     user = (f"【事实库】\n{facts_corpus or '（无）'}\n\n【文章】\n{body}\n\n【问题清单】\n" + "\n".join(lines))
     out = chat(cfg, cfg["fix_model"], system, user, max_tokens=8192, temperature=0.2)
