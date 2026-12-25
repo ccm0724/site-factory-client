@@ -717,6 +717,59 @@ export function factsYamlBlock({
     lines.push(`        source: ${q(autoFilled.has(key) ? "auto-fill neutral placeholder (needs_review) via scaffold_site.mjs" : source)}`);
     lines.push(`        verified_at: ${q(verifiedAt)}`);
   }
+  // 信任台账模板（注释）：填好并去掉 # 后，04_build 才会渲染四页信任页并解除 preview noindex。
+  // 注意：管线内置 YAML 解析器只支持块状写法（不支持 {a: b} 行内映射）。
+  lines.push("    # trust:");
+  lines.push("    #   entity:");
+  lines.push('    #     legal_name: "法定公司名"');
+  lines.push('    #     founded: "成立年份"');
+  lines.push('    #     location: "城市/国家"');
+  lines.push('    #     address: "详细地址"');
+  lines.push('    #     markets: "主要市场"');
+  lines.push("    #   contacts:");
+  lines.push('    #     phone: "+86 ..."');
+  lines.push('    #     whatsapp: "+86 ..."');
+  lines.push('    #     email: "sales@真实域名"');
+  lines.push('    #     hours: "营业时间"');
+  lines.push('    #     sla: "响应时效"');
+  lines.push("    #   certifications:");
+  lines.push('    #     - name: "ISO 9001"');
+  lines.push('    #       number: "证书编号"');
+  lines.push('    #       issuer: "发证机构"');
+  lines.push('    #       scope: "认证范围"');
+  lines.push('    #       valid_until: "YYYY-MM-DD"');
+  lines.push('    #       scan: "docs/cert-iso9001.pdf"');
+  lines.push("    #   factory:");
+  lines.push('    #     capacity: "月产能"');
+  lines.push('    #     lines: "产线数量"');
+  lines.push('    #     location: "工厂地址"');
+  lines.push("    #     photos:");
+  lines.push('    #       - src: "img/factory-1.jpg"');
+  lines.push('    #         caption: "车间"');
+  lines.push('    #     video: "video/factory.mp4"');
+  lines.push("    #   warranty:");
+  lines.push('    #     period: "质保期"');
+  lines.push('    #     coverage: "质保范围"');
+  lines.push('    #     exclusions: "不保范围"');
+  lines.push("    #   cases:");
+  lines.push('    #     - country: "国家"');
+  lines.push('    #       industry: "行业"');
+  lines.push('    #       capacity_m3d: "处理量"');
+  lines.push('    #       process: "工艺"');
+  lines.push('    #       result: "结果"');
+  lines.push('    #       year: "年份"');
+  lines.push("    #   testing:");
+  lines.push('    #     - title: "检测/试验"');
+  lines.push('    #       summary: "结果摘要"');
+  lines.push('    #       year: "年份"');
+  lines.push("    #   quality_notes:");
+  lines.push('    #     - "质检/出厂检验做法"');
+  lines.push("    #   team:");
+  lines.push('    #     - name: "姓名"');
+  lines.push('    #       role: "职责"');
+  lines.push("    #   same_as:");
+  lines.push('    #     - "https://… 官方主页/社媒/展会页"');
+  lines.push('    #   last_verified: "YYYY-MM-DD"');
   return lines.join("\n") + "\n";
 }
 

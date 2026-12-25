@@ -147,6 +147,7 @@ def main():
             "Article date/byline structured data",
             "social sharing metadata",
             "internal reference integrity",
+            "trust ledger completeness + trust pages + noindex gate",
             "regression-blocking visibility score",
         ],
     }
@@ -246,7 +247,94 @@ def audit_site(site, routes, all_sites=None, routes_by_site=None):
             expected_urls.add(site_url(item, peer_route))
     audit_sitemap(result, group_dir, domain, expected_urls)
     audit_geo_assets(result, dist, domain, group_dir, site=site)
+    audit_trust(result, site, dist)
     return result, page_results
+
+
+TRUST_ROUTES = ("/about/", "/quality/", "/cases/", "/factory/")
+
+
+def audit_trust(result, site, dist):
+    """Trust ledger gate: demo only reports, preview stays PENDING (noindex),
+    live fails the audit until the ledger is complete and no placeholder remains."""
+    from lib_trust import evaluate_trust
+
+    ev = evaluate_trust(site, BASE, dist)
+    mode = ev["mode"]
+    notes = []
+    if ev["missing"]:
+        notes.append("missing: " + ",".join(ev["missing"][:6]))
+    if ev["expired"]:
+        notes.append("expired: " + ",".join(ev["expired"][:3]))
+    if ev["expiring_soon"]:
+        notes.append("expiring soon: " + ",".join(ev["expiring_soon"][:3]))
+    if ev["placeholder_count"]:
+        sample = "; ".join(
+            f"{hit['file']}:{hit['kind']}" for hit in ev["placeholders"][:3]
+        )
+        notes.append(f"placeholders: {ev['placeholder_count']} ({sample})")
+    detail = " | ".join(notes)
+    complete_detail = (
+        f"{ev['cert_count']} certs, {ev['case_count']} cases, "
+        f"{ev['testing_count']} test records, {ev['photo_count']} photos, "
+        f"verified {ev['last_verified']}"
+    )
+    if mode == "live":
+        state = "PASS" if ev["complete"] else "FAIL"
+        evidence = detail or complete_detail
+    elif mode == "demo":
+        state = "PENDING"
+        evidence = ("demo site (no index gate) | " + detail) if detail else "demo site | " + complete_detail
+    else:
+        state = "PASS" if ev["complete"] else "PENDING"
+        evidence = detail or complete_detail
+    add_check(result, "trust-ledger", f"Trust ledger ({mode})", state, 20, "Trust", evidence=evidence)
+
+    routes_present = {page["route"] for page in result["pages"]}
+    missing_pages = [route for route in TRUST_ROUTES if route not in routes_present]
+    expected_types = {
+        "/about/": "AboutPage",
+        "/quality/": "WebPage",
+        "/cases/": "CollectionPage",
+        "/factory/": "CollectionPage",
+    }
+    bad_schema = [
+        page["route"] for page in result["pages"]
+        if page["route"] in expected_types and expected_types[page["route"]] not in page["structured_data_types"]
+    ]
+    pages_ok = not missing_pages and not bad_schema
+    add_check(
+        result,
+        "trust-pages",
+        "Trust pages (/about/ /quality/ /cases/ /factory/) built from ledger with schema",
+        "PASS" if pages_ok else "FAIL",
+        8,
+        "Trust",
+        evidence=(
+            f"missing: {', '.join(missing_pages)}; schema: {', '.join(bad_schema)}"
+            if not pages_ok else "4/4 trust pages with structured data"
+        ),
+    )
+
+    if mode == "preview" and not ev["complete"]:
+        leaked = []
+        total = 0
+        for path in sorted(dist.rglob("*.html")):
+            if path.name == "404.html" or (path.name.startswith("google") and path.name.endswith(".html")):
+                continue
+            total += 1
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if not re.search(r'<meta\s+name=["\']robots["\']', text, re.I):
+                leaked.append(path.relative_to(dist).as_posix())
+        add_check(
+            result,
+            "trust-noindex",
+            "Incomplete preview site is set to noindex",
+            "PASS" if not leaked else "FAIL",
+            10,
+            "Trust",
+            evidence=",".join(leaked[:5]) if leaked else f"{total}/{total} pages noindex",
+        )
 
 
 def page_title_from_html(html):
@@ -421,7 +509,11 @@ def local_llms_target(group_dir, url):
 
 
 def is_article_route(route):
-    return route not in ("/", "/404", "/404.html") and not route.startswith(("/products/", "/tools/"))
+    return (
+        route not in ("/", "/404", "/404.html")
+        and route not in TRUST_ROUTES
+        and not route.startswith(("/products/", "/tools/"))
+    )
 
 
 def content_routes(result):
@@ -606,10 +698,11 @@ def render_html(report):
     rows = []
     for site in report["sites"]:
         color = "#12b287" if site["score"] >= report["threshold"] else "#d64545"
-        failed = [x for x in site["checks"] if x["status"] != "PASS"]
+        failed = [x for x in site["checks"] if x["status"] in ("FAIL", "WARN")]
+        pending = [x for x in site["checks"] if x["status"] == "PENDING"]
         rows.append(
             f"<tr><td><b>{site['site']}</b></td><td style='color:{color};font-weight:700'>{site['score']}</td>"
-            f"<td>{site['grade']}</td><td>{len(failed)}</td></tr>"
+            f"<td>{site['grade']}</td><td>{len(failed)} fail/warn · {len(pending)} pending</td></tr>"
         )
     return f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <title>SEO/GEO Visibility Report</title><style>

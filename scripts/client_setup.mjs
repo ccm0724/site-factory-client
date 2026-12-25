@@ -683,6 +683,7 @@ export async function runClientSetup(options = {}) {
     template: "template-auto",
     timezone: defaults.timezone,
     publish_window: "09:00-11:00",
+    trust_mode: "preview",
     topic_clusters: [clean.site.product, clean.site.sector].filter(Boolean),
     active: true,
     deploy: { provider: "cloudflare-pages", project: clean.site.project, region: "auto" },

@@ -114,6 +114,7 @@ export function configSnippet(site, { name, lang, domain, template, timezone, so
     `    template: ${template || "template-a-water"}`,
     `    timezone: ${timezone || "Asia/Shanghai"}`,
     `    publish_window: "09:00-11:00"`,
+    `    trust_mode: preview`,
     `    topic_clusters:`,
     ...clusters.map((item) => `      - "${String(item).replace(/"/g, '\\"')}"`),
     `    source_site: "${sourceSite || `../../../sample-site/${site}`}"`,

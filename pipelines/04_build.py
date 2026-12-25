@@ -21,6 +21,13 @@ sys.path.insert(0, os.path.join(BASE, "pipelines"))
 from lib_yaml import load_yaml
 from lib_sites import ConfigError, plan_groups, remove_tree, site_base_path, site_url, site_dist_dir
 from lib_langs import all_contact_anchors, all_ui, anchors, dir_attr, ui as lang_ui
+from lib_trust import (
+    TRUST_ROUTES,
+    evaluate_trust as evaluate_site_trust,
+    trust_page_title,
+    trust_route_label,
+    trust_view,
+)
 
 # 建站骨架：第二屏「关键事实条」标记区块（内容由 content/site-facts.yaml 渲染）
 TRUST_STRIP_RE = re.compile(
@@ -267,6 +274,7 @@ def main():
     log = ["[04_build] 静态构建："]
     failures = []
     routes = {}
+    trust_reports = {}
 
     cfg = load_yaml(os.path.join(BASE, "sites.config.yaml"))
     apply_site_domain_overrides(cfg)
@@ -339,6 +347,7 @@ def main():
             flags=re.I,
         )
         tpl = _inject_trust_strip(tpl, sid, site_facts)
+        tpl = _add_trust_footer_links(tpl, site["lang"])
         open(idx_path, "w", encoding="utf-8").write(tpl)
 
         # 2. 切母版：只取 body 内的页头/页脚片段。完整 html/head/body 由内页模板自己生成，
@@ -354,6 +363,7 @@ def main():
         head_assets = _template_head_assets(tpl[:body_m.end()])
         head = tpl[body_m.end():head_m.end()] + "\n"
         foot = foot_raw[:foot_end + len("</footer>")]
+        foot = _add_trust_footer_links(foot, site["lang"])
 
         posts = by_site.get(sid, [])
         domain = site["domain"]
@@ -483,6 +493,29 @@ def main():
             open(idx_path, "w", encoding="utf-8").write(idx_html)
         else:
             log.append("  ! 询盘表单未接入后台：缺少 OPS_LEAD_URL 或 state/infra.json")
+        # 4.8 信任四页 /about/ /quality/ /cases/ /factory/：只从站点信任台账渲染（非 LLM 文本）。
+        # 放在统计/验证/SEO 覆盖之前，保证后续全站注入对它们一视同仁。
+        trust_v = trust_view(site)
+        ledger_eval = evaluate_site_trust(site, BASE, None)
+        tmode = ledger_eval["mode"]
+        copy = lang_ui(lang)
+        if tmode == "demo":
+            trust_notice = copy.get("trust_demo_notice", "")
+        elif not ledger_eval["complete"]:
+            trust_notice = copy.get("trust_preview_notice", "")
+        else:
+            trust_notice = ""
+        trust_html = _trust_pages(head, foot, head_assets, site, trust_v, trust_notice, domain)
+        facts_path = os.path.join(BASE, "content", "site-facts.yaml")
+        facts_mod = dt.date.fromtimestamp(os.path.getmtime(facts_path)).isoformat()
+        for t_route, t_html in trust_html.items():
+            t_out = os.path.join(dst, t_route.strip("/"), "index.html")
+            os.makedirs(os.path.dirname(t_out), exist_ok=True)
+            open(t_out, "w", encoding="utf-8").write(t_html)
+            built.append(f"{sid}{t_route}")
+            site_routes[t_route] = {"source": facts_path, "lastmod": facts_mod}
+        log.append(f"  ✓ {sid}: 信任页 4 个（/about/ /quality/ /cases/ /factory/ · 台账模式 {tmode}）")
+
         # 4.8 GA4 统计代码（可选：GA4_SITES_JSON 或 GA4_MEASUREMENT_ID_<SITE_ID> 配置衡量 ID 后注入所有页面）
         ga4_id = _ga4_measurement_id(sid)
         if ga4_id:
@@ -510,6 +543,35 @@ def main():
         if base_path != "/":
             rewritten = _rewrite_site_base(dst, site["domain"], base_path)
             log.append(f"  ✓ {sid}: 语言子目录 {base_path} 链接前缀已改写 {rewritten} 页")
+
+        # 4.11 信任闸门（trust_mode）：demo 只记录；preview 不完整自动全站 noindex；
+        # live 不完整直接构建失败，禁止带着占位内容/空台账上线。
+        trust_eval = evaluate_site_trust(site, BASE, dst)
+        if trust_eval["mode"] == "preview" and not trust_eval["complete"]:
+            blocked = _apply_noindex(dst)
+            log.append(
+                f"  ! {sid}: 信任台账未完成，已对 {blocked} 页注入 noindex"
+                "（preview 模式：可部署但不收录，补齐台账后自动解除）"
+            )
+        elif trust_eval["mode"] == "live" and not trust_eval["complete"]:
+            detail = []
+            if trust_eval["missing"]:
+                detail.append("missing=" + ",".join(trust_eval["missing"]))
+            if trust_eval["expired"]:
+                detail.append("expired=" + ",".join(trust_eval["expired"]))
+            if trust_eval["placeholders"]:
+                detail.append(f"placeholders={trust_eval['placeholder_count']}")
+            failures.append(f"{sid}: 信任台账未完成（live 模式禁止上线）: " + "; ".join(detail))
+            log.append(f"  ✗ {sid}: live 信任闸门未通过")
+        elif trust_eval["mode"] == "demo":
+            log.append(
+                f"  · {sid}: 演示站信任台账（缺失 {len(trust_eval['missing'])} 项，"
+                f"占位符 {trust_eval['placeholder_count']} 处；仅记录，不阻断 CI）"
+            )
+        trust_reports[sid] = {
+            key: value for key, value in trust_eval.items() if key != "placeholders"
+        }
+        trust_reports[sid]["placeholder_samples"] = trust_eval["placeholders"][:20]
 
         routes[sid] = site_routes
 
@@ -543,6 +605,7 @@ def main():
     report = {
         "built": built,
         "routes": routes,
+        "trust": trust_reports,
         "failures": failures,
         "groups": {
             group["id"]: {
@@ -1752,6 +1815,411 @@ def _inject_tools_section(html, tools, sid, lang):
     if not anchor:
         return html, "failed: FAQ anchor missing"
     return html.replace(anchor, section + anchor, 1), "ok"
+
+
+# ---------------------------------------------------------------------------
+# Trust pages (/about/ /quality/ /cases/ /factory/): rendered only from the
+# trust ledger in content/site-facts.yaml — never written by the LLM.
+# ---------------------------------------------------------------------------
+
+TRUST_PAGE_CSS = """
+  .trust-hero{background:#0a2a4a;color:#fff;padding:46px 0 34px}
+  .trust-hero .wrap{max-width:920px;margin:0 auto;padding:0 24px}
+  .trust-hero .trust-back{display:inline-block;color:#9fc6e8;text-decoration:none;font-size:13px;margin-bottom:14px}
+  .trust-hero .trust-kicker{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#9fc6e8}
+  .trust-hero h1{font-size:30px;line-height:1.25;margin:10px 0 12px;color:#fff}
+  .trust-hero p{color:#cfe1f0;line-height:1.75;max-width:760px;margin:0}
+  .trust-hero .trust-notice{margin-top:16px;padding:10px 14px;border:1px solid rgba(255,255,255,.4);border-radius:10px;font-size:13px;color:#ffe9c2;background:rgba(255,255,255,.06)}
+  .trust-body{max-width:920px;margin:0 auto;padding:38px 24px 60px}
+  .trust-section{margin-bottom:36px}
+  .trust-section h2{font-size:22px;color:#0a2a4a;margin:0 0 14px}
+  .trust-section h2:not(:first-child){margin-top:26px}
+  .trust-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+  .trust-card{background:#fff;border:1px solid #dfe9f1;border-radius:14px;padding:18px 20px;box-shadow:0 4px 16px rgba(10,42,74,.06)}
+  .trust-card h3{font-size:16px;color:#0a2a4a;margin:0 0 10px}
+  .trust-card p{margin:6px 0;color:#43596e;line-height:1.65;font-size:14.5px}
+  .trust-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+  .trust-figure{background:#f2f7fb;border-radius:12px;padding:16px 18px}
+  .trust-figure b{display:block;font-size:22px;color:#0a2a4a}
+  .trust-figure span{font-size:13px;color:#52677d;line-height:1.5}
+  .trust-rows{margin:0}
+  .trust-row{display:grid;grid-template-columns:170px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid #e6eef4}
+  .trust-row dt{color:#52677d;font-size:14px}
+  .trust-row dd{margin:0;color:#16324a;font-size:15px;line-height:1.6}
+  .trust-pending{color:#8a5a12;background:#fff6e6;border:1px dashed #e3b56b;border-radius:10px;padding:10px 14px;font-size:14px;margin:10px 0}
+  .trust-badge{display:inline-block;font-size:12px;color:#8a5a12;background:#fff6e6;border:1px solid #e3b56b;border-radius:999px;padding:1px 9px}
+  .trust-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .trust-gallery figure{margin:0;background:#fff;border:1px solid #dfe9f1;border-radius:12px;overflow:hidden}
+  .trust-gallery img{display:block;width:100%;height:auto}
+  .trust-gallery figcaption{padding:10px 12px;font-size:13px;color:#52677d}
+  .trust-video{width:100%;max-width:760px;border-radius:12px;background:#000}
+  .trust-cta{display:inline-block;margin-top:8px;color:#fff;background:#12b287;padding:11px 24px;border-radius:999px;text-decoration:none;font-weight:600}
+  .trust-verified{font-size:13px;color:#52677d;margin-top:26px}
+  .trust-links a{color:inherit}
+  @media(max-width:640px){.trust-row{grid-template-columns:1fr;gap:2px}}
+"""
+
+
+def _trust_footer_links(lang):
+    links = " · ".join(
+        f'<a href="{route}">{_esc(trust_route_label(route, lang))}</a>' for route in TRUST_ROUTES
+    )
+    return f'<p class="trust-links" style="margin-top:8px">{links}</p>'
+
+
+def _add_trust_footer_links(html, lang):
+    """Add the four trust links to the shared footer (home + every generated page)."""
+    if 'class="trust-links"' in html or "</footer>" not in html:
+        return html
+    snippet = _trust_footer_links(lang)
+    match = re.search(r"</div>\s*</footer>", html)
+    if match:
+        return html[:match.start()] + "  " + snippet + "\n  </div>\n</footer>" + html[match.end():]
+    return html.replace("</footer>", snippet + "\n</footer>", 1)
+
+
+def _trust_kv(pairs, pending_label="", always=False):
+    rows = []
+    for label, value in pairs:
+        value = (value or "").strip()
+        if not always and not value:
+            continue
+        shown = _esc(value) if value else f'<span class="trust-badge">{_esc(pending_label)}</span>'
+        rows.append(f'<div class="trust-row"><dt>{_esc(label)}</dt><dd>{shown}</dd></div>')
+    return f'<dl class="trust-rows">{"".join(rows)}</dl>' if rows else ""
+
+
+def _trust_section(title, body):
+    if not body:
+        return ""
+    return f'<section class="trust-section"><h2>{_esc(title)}</h2>{body}</section>'
+
+
+def _trust_pending(text):
+    return f'<p class="trust-pending">{_esc(text)}</p>' if text else ""
+
+
+def _trust_page(head, foot, head_assets, site, view, route, notice, domain):
+    sid = site["id"]
+    lang = site["lang"]
+    brand = _brand_name()
+    ui = lang_ui(lang)
+    title_plain = trust_page_title(route, lang, brand)
+    title = _title_tag(title_plain)
+    desc_key = {
+        "/about/": "trust_about_desc",
+        "/quality/": "trust_quality_desc",
+        "/cases/": "trust_cases_desc",
+        "/factory/": "trust_factory_desc",
+    }[route]
+    desc_raw = (ui.get(desc_key) or title_plain).replace("{brand}", brand)
+    desc = _within_chars(desc_raw, 160)
+    url = f"https://{domain}{route}"
+    image = _default_share_image(sid, domain)
+    page_dir = dir_attr(lang)
+    pending = ui.get("trust_pending", "Pending verification")
+    entity = view["entity"]
+    contacts = view["contacts"]
+    factory = view["factory"]
+    labels = {
+        "legal": ui.get("trust_legal_name", "Legal name"),
+        "founded": ui.get("trust_founded", "Founded"),
+        "location": ui.get("trust_location", "Location"),
+        "address": ui.get("trust_address", "Address"),
+        "markets": ui.get("trust_markets", "Markets served"),
+        "figures": ui.get("trust_figures_heading", "Key figures"),
+        "team": ui.get("trust_team_heading", "Who writes and checks the content"),
+        "team_text": ui.get("trust_team_text", ""),
+        "contact": ui.get("trust_contact_heading", "Contact"),
+        "phone": ui.get("trust_phone", "Phone"),
+        "whatsapp": ui.get("trust_whatsapp", "WhatsApp"),
+        "email": ui.get("trust_email", "Email"),
+        "hours": ui.get("trust_hours", "Hours"),
+        "sla": ui.get("trust_sla", "Response time"),
+        "certs": ui.get("trust_certs_heading", "Certifications"),
+        "cert_number": ui.get("trust_cert_number", "Certificate no."),
+        "cert_issuer": ui.get("trust_cert_issuer", "Issued by"),
+        "cert_scope": ui.get("trust_cert_scope", "Scope"),
+        "cert_valid": ui.get("trust_cert_valid", "Valid until"),
+        "cert_scan": ui.get("trust_cert_scan", "View certificate scan"),
+        "notes": ui.get("trust_notes_heading", "Inspection & service practice"),
+        "warranty": ui.get("trust_warranty_heading", "Warranty"),
+        "warranty_period": ui.get("trust_warranty_period", "Warranty period"),
+        "warranty_coverage": ui.get("trust_warranty_coverage", "Covered"),
+        "warranty_exclusions": ui.get("trust_warranty_exclusions", "Not covered"),
+        "testing": ui.get("trust_testing_heading", "Original test data"),
+        "cases": ui.get("trust_cases_heading", "Reference projects"),
+        "case_country": ui.get("trust_case_country", "Country"),
+        "case_industry": ui.get("trust_case_industry", "Industry"),
+        "case_capacity": ui.get("trust_case_capacity", "Capacity"),
+        "case_process": ui.get("trust_case_process", "Process"),
+        "case_result": ui.get("trust_case_result", "Result"),
+        "case_year": ui.get("trust_case_year", "Year"),
+        "factory_capacity": ui.get("trust_factory_capacity", "Capacity"),
+        "factory_lines": ui.get("trust_factory_lines", "Production lines"),
+        "factory_location": ui.get("trust_factory_location", "Plant location"),
+        "factory_photos": ui.get("trust_factory_photos_heading", "Inside the plant"),
+        "factory_video": ui.get("trust_factory_video_heading", "Plant video"),
+    }
+    entity_heading = ui.get("trust_entity_heading", "Company facts")
+
+    if route == "/about/":
+        entity_rows = _trust_kv([
+            (labels["legal"], entity["legal_name"]),
+            (labels["founded"], entity["founded"]),
+            (labels["location"], entity["location"]),
+            (labels["address"], entity["address"]),
+            (labels["markets"], entity["markets"]),
+        ])
+        figures = "".join(
+            f'<div class="trust-figure"><b>{_esc(item["value"])}</b><span>{_esc(item["label"])}</span></div>'
+            for item in view["figures"]
+        )
+        figures_html = f'<div class="trust-figures">{figures}</div>' if figures else ""
+        team_text = labels["team_text"].replace("{brand}", brand)
+        team_html = f"<p>{_esc(team_text)}</p>" if team_text else ""
+        if view["team"]:
+            team_html += "<ul>" + "".join(
+                f'<li><b>{_esc(member["name"])}</b>'
+                + (f' — {_esc(member["role"])}' if member["role"] else "")
+                + "</li>"
+                for member in view["team"]
+            ) + "</ul>"
+        contact_rows = _trust_kv([
+            (labels["phone"], contacts["phone"]),
+            (labels["whatsapp"], contacts["whatsapp"]),
+            (labels["email"], contacts["email"]),
+            (labels["hours"], contacts["hours"]),
+            (labels["sla"], contacts["sla"]),
+        ]) or _trust_pending(ui.get("trust_pending_contact", pending))
+        body = (
+            _trust_section(entity_heading, entity_rows)
+            + _trust_section(labels["figures"], figures_html)
+            + _trust_section(labels["team"], team_html)
+            + _trust_section(labels["contact"], contact_rows)
+        )
+    elif route == "/quality/":
+        cert_cards = []
+        cert_incomplete = False
+        for cert in view["certifications"]:
+            rows = _trust_kv([
+                (labels["cert_number"], cert["number"]),
+                (labels["cert_issuer"], cert["issuer"]),
+                (labels["cert_scope"], cert["scope"]),
+                (labels["cert_valid"], cert["valid_until"]),
+            ], pending_label=pending, always=True)
+            if not all(cert[key] for key in ("number", "issuer", "valid_until")) or not cert["scan_exists"]:
+                cert_incomplete = True
+            scan_html = (
+                f'<p><a href="{_esc("/" + cert["scan"].lstrip("/"))}">{_esc(labels["cert_scan"])}</a></p>'
+                if cert["scan_exists"] else ""
+            )
+            cert_cards.append(
+                f'<div class="trust-card"><h3>{_esc(cert["name"] or pending)}</h3>{rows}{scan_html}</div>'
+            )
+        certs_html = (
+            f'<div class="trust-grid">{"".join(cert_cards)}</div>'
+            if cert_cards else _trust_pending(ui.get("trust_pending_certs", pending))
+        )
+        if cert_cards and cert_incomplete:
+            certs_html += _trust_pending(ui.get("trust_pending_certs", pending))
+        notes_html = ""
+        if view["quality_notes"]:
+            notes_html = "<ul>" + "".join(f"<li>{_esc(line)}</li>" for line in view["quality_notes"]) + "</ul>"
+        warranty_rows = _trust_kv([
+            (labels["warranty_period"], view["warranty"]["period"]),
+            (labels["warranty_coverage"], view["warranty"]["coverage"]),
+            (labels["warranty_exclusions"], view["warranty"]["exclusions"]),
+        ]) or _trust_pending(ui.get("trust_pending_warranty", pending))
+        body = (
+            _trust_section(labels["certs"], certs_html)
+            + _trust_section(labels["notes"], notes_html)
+            + _trust_section(labels["warranty"], warranty_rows)
+        )
+    elif route == "/cases/":
+        testing_cards = []
+        for row in view["testing"]:
+            year_html = f"<p><small>{_esc(row['year'])}</small></p>" if row["year"] else ""
+            testing_cards.append(
+                f'<div class="trust-card"><h3>{_esc(row["title"] or pending)}</h3>'
+                f'<p>{_esc(row["summary"])}</p>{year_html}</div>'
+            )
+        testing_html = (
+            f'<div class="trust-grid">{"".join(testing_cards)}</div>'
+            if testing_cards else _trust_pending(ui.get("trust_testing_empty", pending))
+        )
+        case_cards = []
+        for case in view["cases"]:
+            capacity = case["capacity"]
+            if capacity and capacity.replace(".", "").replace(",", "").isdigit():
+                capacity = f"{capacity} m³/d"
+            rows = _trust_kv([
+                (labels["case_country"], case["country"]),
+                (labels["case_industry"], case["industry"]),
+                (labels["case_capacity"], capacity),
+                (labels["case_process"], case["process"]),
+                (labels["case_year"], case["year"]),
+            ])
+            result_html = f'<p>{_esc(case["result"])}</p>' if case["result"] else ""
+            case_cards.append(
+                f'<div class="trust-card"><h3>{_esc(case["industry"] or pending)} · {_esc(case["country"])}</h3>'
+                f"{rows}{result_html}</div>"
+            )
+        if case_cards:
+            cases_html = f'<div class="trust-grid">{"".join(case_cards)}</div>'
+        else:
+            contact_href = "/#" + anchors(lang).get("contact", "contact")
+            cases_html = _trust_pending(ui.get("trust_cases_empty", pending)) + (
+                f'<p><a class="trust-cta" href="{_esc(contact_href)}">'
+                f'{_esc(ui.get("trust_request_quote", "Request a quote →"))}</a></p>'
+            )
+        body = (
+            _trust_section(labels["testing"], testing_html)
+            + _trust_section(labels["cases"], cases_html)
+        )
+    else:
+        factory_rows = _trust_kv([
+            (labels["factory_capacity"], factory["capacity"]),
+            (labels["factory_lines"], factory["lines"]),
+            (labels["factory_location"], factory["location"]),
+        ])
+        photos = [photo for photo in factory["photos"] if photo.get("exists")]
+        gallery = ""
+        if photos:
+            gallery = '<div class="trust-gallery">' + "".join(
+                f'<figure><img src="{_esc(photo["url"])}" alt="{_esc(photo["caption"] or labels["factory_photos"])}" loading="lazy">'
+                + (f'<figcaption>{_esc(photo["caption"])}</figcaption>' if photo["caption"] else "")
+                + "</figure>"
+                for photo in photos
+            ) + "</div>"
+        video_section = ""
+        if factory["video_exists"]:
+            src = factory["video_url"]
+            mime = "video/webm" if src.lower().endswith(".webm") else "video/mp4"
+            poster = (
+                f' poster="{_esc(factory["video_poster_url"])}"' if factory["video_poster_exists"] else ""
+            )
+            video_section = _trust_section(
+                labels["factory_video"],
+                f'<video class="trust-video" controls preload="none"{poster}>'
+                f'<source src="{_esc(src)}" type="{mime}"></video>',
+            )
+        body = (
+            _trust_section(entity_heading, factory_rows)
+            + _trust_section(labels["factory_photos"], gallery)
+            + video_section
+        )
+        if not gallery and not factory["video_exists"]:
+            body += _trust_pending(ui.get("trust_factory_empty", pending))
+
+    notice_html = f'<p class="trust-notice">{_esc(notice)}</p>' if notice else ""
+    last_verified_html = (
+        f'<p class="trust-verified">{_esc(ui.get("trust_last_verified", "Last verified"))}: '
+        f'{_esc(view["last_verified"])}</p>'
+        if view["last_verified"] else ""
+    )
+    page_type = {
+        "/about/": "AboutPage",
+        "/quality/": "WebPage",
+        "/cases/": "CollectionPage",
+        "/factory/": "CollectionPage",
+    }.get(route, "WebPage")
+    org_ref = {"@id": f"https://{domain}/#organization"}
+    page_schema = {
+        "@context": "https://schema.org",
+        "@type": page_type,
+        "name": title_plain,
+        "url": url,
+        "description": desc,
+        "inLanguage": lang.replace("_", "-"),
+        "about": org_ref,
+        "isPartOf": {"@type": "WebSite", "name": brand, "url": f"https://{domain}/"},
+        "publisher": org_ref,
+    }
+    if route == "/about/":
+        page_schema["mainEntity"] = org_ref
+    breadcrumb = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": ui.get("home_label", "Home"), "item": f"https://{domain}/"},
+            {"@type": "ListItem", "position": 2, "name": trust_route_label(route, lang), "item": url},
+        ],
+    }
+    return f"""<!DOCTYPE html>
+<html lang="{lang}"{page_dir}>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{_esc(title)}</title>
+<meta name="description" content="{_esc(desc)}">
+<link rel="canonical" href="{url}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{_esc(title_plain)}">
+<meta property="og:description" content="{_esc(desc)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{_esc(image)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{_esc(title_plain)}">
+<meta name="twitter:description" content="{_esc(desc)}">
+<meta name="twitter:image" content="{_esc(image)}">
+<script type="application/ld+json">{json.dumps(page_schema, ensure_ascii=False)}</script>
+<script type="application/ld+json">{json.dumps(breadcrumb, ensure_ascii=False)}</script>
+{head_assets}
+<style>
+{TRUST_PAGE_CSS}
+</style>
+</head>
+<body>
+{head}
+<main class="trust-main">
+  <section class="trust-hero">
+    <div class="wrap">
+      <a class="trust-back" href="/">← {_esc(ui.get("home_label", "Home"))}</a>
+      <div class="trust-kicker">{_esc(ui.get("trust_kicker", "VERIFIED COMPANY"))}</div>
+      <h1>{_esc(title_plain)}</h1>
+      <p>{_esc(desc_raw)}</p>
+      {notice_html}
+    </div>
+  </section>
+  <div class="trust-body">
+{body}
+{last_verified_html}
+  </div>
+</main>
+{foot}
+</body>
+</html>"""
+
+
+def _trust_pages(head, foot, head_assets, site, view, notice, domain):
+    return {
+        route: _trust_page(head, foot, head_assets, site, view, route, notice, domain)
+        for route in TRUST_ROUTES
+    }
+
+
+def _apply_noindex(dst):
+    """Inject a robots noindex meta into every HTML page that does not have one."""
+    count = 0
+    for root, _dirs, files in os.walk(dst):
+        for name in files:
+            if not name.lower().endswith(".html") or name.lower().startswith("google"):
+                continue
+            path = os.path.join(root, name)
+            with open(path, encoding="utf-8") as fh:
+                html_text = fh.read()
+            if re.search(r'<meta\s+name=["\']robots["\']', html_text, re.I):
+                continue
+            if "</head>" not in html_text:
+                continue
+            html_text = html_text.replace(
+                "</head>", '<meta name="robots" content="noindex, nofollow">\n</head>', 1
+            )
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(html_text)
+            count += 1
+    return count
 
 
 def _status_page(head, foot, head_assets, sid, lang, code):

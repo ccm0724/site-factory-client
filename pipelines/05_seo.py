@@ -21,6 +21,13 @@ from lib_sites import (
     site_dist_dir,
     site_url,
 )
+from lib_trust import (
+    evaluate_trust,
+    organization_schema,
+    trust_fact_lines,
+    trust_links_markdown,
+    trust_view,
+)
 
 
 def apply_site_domain_overrides(cfg):
@@ -272,6 +279,11 @@ def write_llms(dst, sid, lang, site, filenames):
             name = tool.get("i18n", {}).get(lang, {}).get("name", tool.get("id", "tool"))
             tool_route = "/tools/%s/" % tool["id"]
             lines.append(f"- [{name}]({site_url(site, tool_route)})")
+    trust_links = trust_links_markdown(site, lang)
+    if trust_links:
+        heading = ui.get("trust_llms_heading") or "Company & verification"
+        lines.extend(["", f"## {heading}", ""])
+        lines.extend(trust_links)
     (dst / "llms.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -328,6 +340,23 @@ def write_llms_full(dst, sid, lang, site, filenames):
                 *[f"- {item}" for item in copy.get("methodology", [])],
                 "",
             ])
+    # Verifiable company facts come only from the trust ledger; a real site with
+    # an incomplete ledger carries a pending note so AI answers do not over-claim.
+    ui = lang_ui(lang)
+    trust_links = trust_links_markdown(site, lang)
+    if trust_links:
+        ev = evaluate_trust(site, BASE, dst)
+        lines.extend(["", f"## {ui.get('trust_llms_heading') or 'Company & verification'}", ""])
+        lines.extend(trust_links)
+        lines.append("")
+        lines.extend(
+            trust_fact_lines(
+                trust_view(site, BASE),
+                lang,
+                pending=(ev["mode"] != "demo" and not ev["complete"]),
+            )
+        )
+        lines.append("")
     (dst / "llms-full.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -417,17 +446,17 @@ def enrich_home(dst, site, brand="Brand"):
     html = normalize_head_metadata(html, home_title, brand=brand)
     home_url = site_url(site, "/")
     if not re.search(r'"@type"\s*:\s*"Organization"', html):
-        company = (_profile().get("company") or {}) if isinstance(_profile(), dict) else {}
-        org_name = str(company.get("name_en") or company.get("name_zh") or brand).strip() if isinstance(company, dict) else brand
-        org = {
-            "@context": "https://schema.org",
-            "@type": "Organization",
-            "name": org_name,
-            "url": home_url,
-        }
+        # Organization JSON-LD is assembled from the trust ledger: only populated
+        # fields are emitted, and @id matches the reference used by trust pages.
         logo = _first_image_name(dst, stems=("logo",), fallback=False)
-        if logo:
-            org["logo"] = site_url(site, f"/img/{logo}")
+        logo_url = site_url(site, f"/img/{logo}") if logo else ""
+        org = organization_schema(
+            trust_view(site, BASE),
+            brand,
+            home_url,
+            logo_url=logo_url,
+            languages=[site["lang"].replace("_", "-")],
+        )
         html = inject_before_head_close(
             html,
             f'<script type="application/ld+json">{json.dumps(org, ensure_ascii=False)}</script>',
@@ -523,6 +552,7 @@ def enrich_articles(dst, sid, site, filenames):
         source_fm = frontmatter(source)
         published = source_fm.get("date") or dt.date.fromtimestamp(source.stat().st_mtime).isoformat()
         brand_name = _brand_name()
+        view = trust_view(site, BASE)
         article = {
             "@context": "https://schema.org",
             "@type": "Article",
@@ -532,9 +562,21 @@ def enrich_articles(dst, sid, site, filenames):
             "datePublished": published,
             "dateModified": dt.date.fromtimestamp(source.stat().st_mtime).isoformat(),
             "author": {"@type": "Organization", "name": brand_name, "url": site_url(site, "/")},
-            "publisher": {"@type": "Organization", "name": brand_name},
+            "publisher": {
+                "@type": "Organization",
+                "@id": site_url(site, "/") + "#organization",
+                "name": brand_name,
+                "url": site_url(site, "/"),
+            },
             "mainEntityOfPage": url,
         }
+        if view["team"]:
+            lead = view["team"][0]
+            article["reviewedBy"] = {
+                "@type": "Person",
+                "name": lead["name"],
+                **({"jobTitle": lead["role"]} if lead["role"] else {}),
+            }
         breadcrumb = breadcrumb_json(site, title, url)
         html = inject_before_head_close(
             html,
