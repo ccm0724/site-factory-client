@@ -166,6 +166,7 @@ function snippet(text, match) {
  * @param {number} [input.maxWords=2400]
  * @param {number} [input.minH2=2]
  * @param {boolean} [input.requireInternalLink=true]
+ * @param {string[]} [input.allowedLinks=[]]  允许的站内链接（传了就校验正文链接只能指向这些地址）
  * @param {boolean} [input.requireFaq=false]  FAQ 改为可选；只有确实需要时才要求
  * @param {number} [input.keywordLeadChars=600]
  * @param {Array<{slug:string,title:string,body:string}>} [input.existingArticles]
@@ -188,6 +189,7 @@ export function validateArticle({
   maxWords = 2400,
   minH2 = 2,
   requireInternalLink = true,
+  allowedLinks = [],
   requireFaq = false,
   keywordLeadChars = 600,
   existingArticles = [],
@@ -296,6 +298,23 @@ export function validateArticle({
   const externalLinks = links.filter((u) => /^https?:\/\//i.test(u));
   if (externalLinks.length) add("external_link", `不允许外链：${externalLinks.slice(0, 3).join(", ")}`);
   if (requireInternalLink && internalLinks.length < 1) add("internal_link_missing", "正文至少需要 1 个站内链接，如 [texto](/products/sku/)");
+  // Allowed internal routes: stop the model from inventing paths (e.g. /contacto/) that 404 on the built site.
+  if (Array.isArray(allowedLinks) && allowedLinks.length) {
+    const routeOf = (u) => String(u || "").split("#")[0].split("?")[0] || "/";
+    const allowedRoutes = new Set();
+    for (const item of allowedLinks) {
+      const r = routeOf(item);
+      allowedRoutes.add(r);
+      allowedRoutes.add(r.endsWith("/") ? r : `${r}/`);
+    }
+    const badLinks = [...new Set(internalLinks.filter((u) => {
+      const r = routeOf(u);
+      return !allowedRoutes.has(r) && !allowedRoutes.has(r.endsWith("/") ? r : `${r}/`);
+    }))];
+    if (badLinks.length) {
+      add("invalid_internal_link", `站内链接不在可用地址内（可能 404）：${badLinks.slice(0, 3).join(", ")}；只能从这些地址里选：${allowedLinks.join("、")}`);
+    }
+  }
 
   // Placeholder / fact-id leaks
   const factIdMatch = analysisText.match(/\bF\d{3}\b/);

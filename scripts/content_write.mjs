@@ -515,7 +515,7 @@ function stripFences(text) {
 /** 对一篇通过免费闸的稿子执行分级审校；返回 reviewInfo 并可能原地修改 candidate.body / reviewState.weekly。 */
 async function maybeReviewArticle({
   site, lang, candidate, facts, glossaryTerms, keyword, brand, titleBudget, minGlossary,
-  reviewState, env, log, existingArticles = [], maxSimilarity = 0.42,
+  reviewState, env, log, existingArticles = [], maxSimilarity = 0.42, allowedLinks = [],
 }) {
   const weekKey = isoWeekKey();
   const selection = resolveReviewSelection({
@@ -566,7 +566,7 @@ async function maybeReviewArticle({
     const recheck = validateArticle({
       title: candidate.title, description: candidate.description, body: fixedBody,
       facts, keyword, lang, brand, glossaryTerms, minGlossary, maxTitleLen: titleBudget,
-      existingArticles, maxSimilarity,
+      existingArticles, maxSimilarity, allowedLinks,
     });
     if (recheck.ok) {
       candidate.body = fixedBody;
@@ -714,6 +714,7 @@ export async function writeArticle({
       maxTitleLen: titleBudget,
       existingArticles,
       maxSimilarity,
+      allowedLinks: links,
     });
     candidate = { title: titleText, description: descText, body: bodyText, used_fact_ids: usedIds, format: format.id };
     if (validation.ok) {
@@ -772,7 +773,7 @@ export async function writeArticle({
   const reviewInfo = publish
     ? await maybeReviewArticle({
         site, lang, candidate, facts, glossaryTerms, keyword: t.keyword, brand, titleBudget, minGlossary,
-        reviewState: review, env: process.env, log: say, existingArticles, maxSimilarity,
+        reviewState: review, env: process.env, log: say, existingArticles, maxSimilarity, allowedLinks: links,
       })
     : { selected: false, reasons: [], mode: String(process.env.REVIEW_MODE || "tiered").trim().toLowerCase(), skipped: "候选稿不送审（--publish 时才审校）" };
 
