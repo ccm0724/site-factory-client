@@ -9,7 +9,7 @@ signal, and block regressions instead of merely printing warnings.
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 import datetime as dt
 import json
 import os
@@ -142,7 +142,9 @@ def main():
             "canonical and hreflang integrity",
             "structured-data validation",
             "llms.txt + llms-full.txt GEO bundles",
-            "AI crawler policy",
+            "llms.txt spec, link and coverage validation",
+            "AI crawler allowlist coverage",
+            "Article date/byline structured data",
             "social sharing metadata",
             "internal reference integrity",
             "regression-blocking visibility score",
@@ -204,6 +206,7 @@ def audit_site(site, routes, all_sites=None, routes_by_site=None):
             "images_missing_alt": sum(1 for x in parser.images if not x.get("alt", "").strip()),
             "internal_links": sum(1 for x in parser.links if x.startswith(("/", "#"))),
             "structured_data_types": structured_types(parser.jsonld),
+            "article_fields": article_quality(parser.jsonld),
             "social": social_state(parser.meta),
         }
         page_results.append(page)
@@ -242,7 +245,7 @@ def audit_site(site, routes, all_sites=None, routes_by_site=None):
                 continue
             expected_urls.add(site_url(item, peer_route))
     audit_sitemap(result, group_dir, domain, expected_urls)
-    audit_geo_assets(result, dist, domain, group_dir)
+    audit_geo_assets(result, dist, domain, group_dir, site=site)
     return result, page_results
 
 
@@ -278,6 +281,37 @@ def all_jsonld_valid(blocks):
         return True
     except Exception:
         return False
+
+
+def article_quality(blocks):
+    """Extract Article schema readiness: publish/update dates + author/publisher (GEO byline signals)."""
+    nodes = []
+    for block in blocks:
+        try:
+            value = json.loads(block)
+        except Exception:
+            continue
+        for item in (value if isinstance(value, list) else [value]):
+            if isinstance(item, dict) and item.get("@type") in ("Article", "NewsArticle", "BlogPosting"):
+                nodes.append(item)
+    if not nodes:
+        return None
+
+    def has_name(value):
+        if isinstance(value, list):
+            return bool(value) and all(has_name(x) for x in value)
+        if isinstance(value, dict):
+            return bool(str(value.get("name") or "").strip())
+        return bool(str(value or "").strip())
+
+    def has_date(value):
+        return bool(re.match(r"^\d{4}-\d{2}-\d{2}", str(value or "")))
+
+    return {
+        "count": len(nodes),
+        "dates": all(has_date(n.get("datePublished")) and has_date(n.get("dateModified")) for n in nodes),
+        "author": all(has_name(n.get("author")) and has_name(n.get("publisher")) for n in nodes),
+    }
 
 
 def social_state(meta):
@@ -326,7 +360,148 @@ def audit_sitemap(result, dist, domain, expected_urls):
     add_check(result, "robots", "robots.txt declares sitemap", robot_state, 8, "SEO")
 
 
-def audit_geo_assets(result, dist, domain, group_dir=None):
+# Key AI search / citation crawlers that should be explicitly allowed in robots.txt.
+# Names checked against ai-robots-txt/ai.robots.txt (MIT); explicit Allow is what GEO readiness audits look for.
+REQUIRED_AI_CRAWLERS = (
+    "GPTBot",
+    "OAI-SearchBot",
+    "ChatGPT-User",
+    "ClaudeBot",
+    "Claude-SearchBot",
+    "Claude-User",
+    "PerplexityBot",
+    "Perplexity-User",
+    "Google-Extended",
+    "Applebot-Extended",
+    "DuckAssistBot",
+    "MistralAI-User",
+    "cohere-ai",
+)
+MD_LINK_RE = re.compile(r"\[[^\]\n]*\]\((https?://[^)\s]+)\)")
+
+
+def robots_agent_allowed(text, agent):
+    """True when robots.txt has an explicit group for `agent` that allows all paths."""
+    groups = []
+    current = None
+    for raw in str(text or "").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            current = None
+            continue
+        if ":" not in line:
+            continue
+        key, value = (part.strip() for part in line.split(":", 1))
+        key = key.lower()
+        if key == "user-agent":
+            if current is None or current["rules"]:
+                current = {"agents": [], "rules": []}
+                groups.append(current)
+            current["agents"].append(value)
+        elif key in ("allow", "disallow") and current is not None:
+            current["rules"].append((key, value))
+    for group in groups:
+        if any(name.lower() == agent.lower() for name in group["agents"]):
+            if any(k == "disallow" and v in ("/", "/*") for k, v in group["rules"]):
+                return False
+            if any(k == "allow" and v in ("/", "/*") for k, v in group["rules"]):
+                return True
+            return False
+    return False
+
+
+def local_llms_target(group_dir, url):
+    """Resolve an llms.txt URL to a built file under the deploy group root (None when outside)."""
+    path = urlparse(url).path or "/"
+    clean = path.strip("/")
+    target = group_dir / clean if clean else group_dir
+    if target.is_dir():
+        target = target / "index.html"
+    return target.is_file()
+
+
+def is_article_route(route):
+    return route not in ("/", "/404", "/404.html") and not route.startswith(("/products/", "/tools/"))
+
+
+def content_routes(result):
+    """Routes that should be discoverable through llms.txt / llms-full.txt."""
+    routes = []
+    for page in result.get("pages", []):
+        route = page["route"]
+        if is_article_route(route):
+            routes.append(route)
+        elif route.startswith("/products/") and route != "/products/":
+            routes.append(route)
+        elif route.startswith("/tools/") and route != "/tools/":
+            routes.append(route)
+    return routes
+
+
+def audit_llms_assets(result, site, dist, group_dir):
+    llms = dist / "llms.txt"
+    full = dist / "llms-full.txt"
+    if not site:
+        return
+    routes = content_routes(result)
+    if llms.is_file():
+        text = llms.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        nonempty = [line for line in lines if line.strip()]
+        spec_issues = []
+        if not nonempty or not nonempty[0].startswith("# "):
+            spec_issues.append("缺少一级标题 # ")
+        if not any(line.startswith("> ") for line in lines):
+            spec_issues.append("缺少 > 摘要句")
+        if sum(1 for line in lines if line.startswith("## ")) < 2:
+            spec_issues.append("少于 2 个 ## 分区")
+        links = MD_LINK_RE.findall(text)
+        if len(links) < 2:
+            spec_issues.append("少于 2 个 Markdown 链接")
+        add_check(
+            result,
+            "llms-format",
+            "llms.txt follows the llmstxt.org layout (H1, quote summary, H2 sections, links)",
+            "PASS" if not spec_issues else "WARN",
+            6,
+            "GEO",
+            evidence="; ".join(spec_issues) or f"{len(links)} links in {sum(1 for l in lines if l.startswith('## '))} sections",
+        )
+        bad_links = [url for url in links if not local_llms_target(group_dir, url)]
+        add_check(
+            result,
+            "llms-links",
+            "llms.txt links resolve to built pages",
+            "PASS" if links and not bad_links else ("FAIL" if links else "WARN"),
+            6,
+            "GEO",
+            evidence=", ".join(bad_links[:4]) if bad_links else f"{len(links)}/{len(links)} resolve",
+        )
+        missing = [route for route in routes if site_url(site, route) not in text]
+        add_check(
+            result,
+            "llms-coverage",
+            "llms.txt lists every article, product and tool page",
+            "PASS" if not missing else "FAIL",
+            8,
+            "GEO",
+            evidence=f"missing: {', '.join(missing[:5])}" if missing else f"{len(routes)}/{len(routes)} routes listed",
+        )
+    if full.is_file():
+        full_text = full.read_text(encoding="utf-8")
+        missing_full = [route for route in routes if site_url(site, route) not in full_text]
+        add_check(
+            result,
+            "llms-full-coverage",
+            "llms-full.txt bundles every article, product and tool page",
+            "PASS" if not missing_full else "FAIL",
+            6,
+            "GEO",
+            evidence=f"missing: {', '.join(missing_full[:5])}" if missing_full else f"{len(routes)}/{len(routes)} routes bundled",
+        )
+
+
+def audit_geo_assets(result, dist, domain, group_dir=None, site=None):
     group_dir = group_dir or dist
     llms = dist / "llms.txt"
     full = dist / "llms-full.txt"
@@ -334,19 +509,50 @@ def audit_geo_assets(result, dist, domain, group_dir=None):
     add_check(result, "llms-txt", "llms.txt GEO index", llms_state, 8, "GEO")
     full_state = "PASS" if full.is_file() and full.stat().st_size > 1500 else "WARN"
     add_check(result, "llms-full", "llms-full.txt context bundle", full_state, 6, "GEO")
+    audit_llms_assets(result, site, dist, group_dir)
     robots = group_dir / "robots.txt"
-    required_robots = ("GPTBot", "OAI-SearchBot", "ClaudeBot", "PerplexityBot", "Google-Extended")
-    state = "PASS" if robots.is_file() and all(x in robots.read_text(encoding="utf-8") for x in required_robots) else "WARN"
-    add_check(result, "ai-crawlers", "AI crawler policy is explicit", state, 5, "GEO")
+    robots_text = robots.read_text(encoding="utf-8") if robots.is_file() else ""
+    missing_agents = [agent for agent in REQUIRED_AI_CRAWLERS if not robots_agent_allowed(robots_text, agent)]
+    add_check(
+        result,
+        "ai-crawlers",
+        "Key AI search/citation crawlers are explicitly allowed",
+        "PASS" if robots.is_file() and not missing_agents else "WARN",
+        5,
+        "GEO",
+        evidence=f"missing: {', '.join(missing_agents[:6])}" if missing_agents else f"{len(REQUIRED_AI_CRAWLERS)} agents allowed",
+    )
     product_pages = [x for x in result["pages"] if x["route"].startswith("/products/")]
     product_schema = all("Product" in x["structured_data_types"] for x in product_pages)
     add_check(result, "product-schema", "Product schema on every product page", "PASS" if product_schema else "FAIL", 10, "Structured data")
     article_pages = [
         x for x in result["pages"]
-        if not x["route"].startswith(("/products/", "/tools/", "/404")) and x["route"] != "/"
+        if is_article_route(x["route"])
     ]
     article_schema = all("Article" in x["structured_data_types"] for x in article_pages)
     add_check(result, "article-schema", "Article schema on every article page", "PASS" if article_schema else "FAIL", 10, "Structured data")
+    if article_pages:
+        fields = [x.get("article_fields") or {} for x in article_pages]
+        dates_ok = all(item.get("dates") for item in fields)
+        author_ok = all(item.get("author") for item in fields)
+        add_check(
+            result,
+            "article-dates",
+            "Article schema carries publish and update dates",
+            "PASS" if dates_ok else "FAIL",
+            6,
+            "GEO",
+            evidence=f"{sum(1 for item in fields if item.get('dates'))}/{len(fields)} articles",
+        )
+        add_check(
+            result,
+            "article-author",
+            "Article schema carries author and publisher",
+            "PASS" if author_ok else "FAIL",
+            6,
+            "GEO",
+            evidence=f"{sum(1 for item in fields if item.get('author'))}/{len(fields)} articles",
+        )
     tool_detail_pages = [
         x for x in result["pages"]
         if x["route"].startswith("/tools/") and x["route"] != "/tools/"

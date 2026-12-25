@@ -7,6 +7,12 @@
  *   - 体裁、字数、是否需要表格/列表/FAQ 都是「建议 + 按需」，不再要求每篇长成同一个骨架。
  *
  * 纯函数，零 IO / 零网络。
+ *
+ * 反模板规则参考并独立实现自以下 MIT 开源项目的模式清单（只借鉴模式，不引入运行时依赖）：
+ *   - blader/humanizer（26 patterns, MIT）
+ *   - Aboudjem/humanizer-skill（55 patterns, MIT）
+ *   - hardikpandya/stop-slop（phrases/structures, MIT）
+ *   - tbhb/vale-ai-tells（AI tells glossary, MIT）
  */
 import { wordCount as langWordCount } from "./languages.mjs";
 
@@ -142,6 +148,30 @@ const CLICHE_PATTERNS = [
   /(?:ในโลกปัจจุบัน|ไม่เพียงแต่|กล่าวโดยสรุป|สรุปได้ว่า)/,
   /(?:現代の|だけでなく|言うまでもなく|まとめると|結論として)/,
   /(?:오늘날|현대 사회|뿐만 아니라|결론적으로|요약하자면)/,
+  // —— 以下补充自 humanizer / humanizer-skill / stop-slop / vale-ai-tells 的高频 AI tells ——
+  /\b(?:it'?s|it is) worth noting\b/i,
+  /\b(?:stands?|serves?) as a (?:testament|reminder|cornerstone|pillar)\b/i,
+  /\b(?:plays?|playing) a (?:vital|crucial|key|pivotal|significant) role\b/i,
+  /\bunderscor(?:e|es|ing) (?:the )?(?:importance|need|value|significance)\b/i,
+  /\b(?:foster|fosters|fostering|fostered) (?:innovation|growth|collaboration|creativity|trust)\b/i,
+  /\bin the (?:realm|landscape|sphere|world) of\b/i,
+  /\b(?:unlock|elevate|empower|supercharge|revolutioni[sz]e) (?:your|the|its|new|a|an)\b/i,
+  /\b(?:a|an|the) (?:game[- ]changer|testament to|tapestry of|beacon of)\b/i,
+  /\b(?:seamlessly|effortlessly) (?:integrat\w+|connect\w+|blend\w+|flow\w+)\b/i,
+  /\bwhen it comes to\b/i,
+  /\bat (?:its core|the end of the day)\b/i,
+  /\bthe (?:future|road) (?:looks|is|ahead) (?:bright|promising|exciting)\b/i,
+  /\b(?:exciting|thrilling) times (?:lie|are) ahead\b/i,
+  /\bpoised for (?:growth|success|expansion)\b/i,
+  /\b(?:en|a) (?:la|el) (?:actualidad|mundo actual|panorama actual|era digital|época actual)\b/i,
+  /\b(?:resulta|es) (?:imprescindible|fundamental|clave|crucial|vital) (?:destacar|señalar|mencionar|tener en cuenta|contar con)\b/i,
+  /\b(?:cabe mencionar|vale la pena mencionar|no cabe duda|sin lugar a dudas|marca un antes y un después|de la mano de|en el ámbito de|en materia de|un sinfín de)\b/i,
+  /\b(?:desempeña|juega) un papel (?:vital|clave|fundamental|esencial)\b/i,
+  /\b(?:en|hoy en) día\b/i,
+  /(?:trong bối cảnh hiện nay|xét cho cùng|suy cho cùng|đáng chú ý là|cần lưu ý rằng|không thể phủ nhận rằng|vượt trội hơn hẳn|một cách toàn diện|chìa khóa vàng|bước tiến vượt bậc|mang đến giải pháp)/i,
+  /(?:no mundo atual|nos dias de hoje|vale ressaltar|é importante destacar|desempenha um papel (?:crucial|fundamental|importante)|não se trata apenas|mais do que um)\b/i,
+  /\b(?:dans le monde actuel|à l'ère du numérique|il est important de (?:noter|souligner)|il convient de (?:noter|souligner)|joue un rôle (?:crucial|clé|essentiel)|plus qu'un simple)\b/i,
+  /\b(?:in der heutigen (?:Welt|Zeit)|es ist wichtig zu (?:betonen|erwähnen)|spielt eine (?:wichtige|entscheidende|zentrale) Rolle|mehr als nur ein|nicht nur [^.!?\n]{2,50} sondern auch)\b/i,
 ];
 
 const TRANSITION_STARTERS = [
@@ -159,6 +189,75 @@ const CONCLUSION_HEADING_RE = /^(?:\d+[.)]\s*)?(?:conclusi[oó]n|conclusion|conc
 const CTA_ENDING_RE = /(cont[aá]ct(?:e|en|ar|o|anos)?|liên hệ|hãy liên hệ|solicit(?:e|ar)|env[ií](?:e|en)|reach out|get in touch|whatsapp|hablemos|hablamos|escr[ií]banos|escreva|fale conosco)/i;
 
 const ANTI_PATTERN_RE = /\b(?:not only|not just|no solo|no es solo|no se trata solo|non solo|nicht nur|non seulement|não é apenas|não se trata apenas|không chỉ|не только)\b[^.!?\n]{2,70}\b(?:but|sino|ma anche|sondern|mais|mà còn|но и)\b/i;
+
+// 助手/客服口吻残留（漏进正文就是明显事故，属于高优先级提醒）
+const ASSISTANT_ARTIFACT_PATTERNS = [
+  /\b(?:i hope (?:this|that)|hope this) helps\b/i,
+  /\b(?:great|excellent) question\b/i,
+  /\byou'?re absolutely right\b/i,
+  /\bwould you like me to\b/i,
+  /\blet me know if (?:you|there'?s|you'?d)\b/i,
+  /\bas an ai(?: language model)?\b/i,
+  /\bi'?m happy to help\b/i,
+  /\bhere is (?:a|the) (?:summary|draft|article)\b/i,
+  /(?:espero que (?:esta|esta información|esto|te sea|le sea)[^.!?\n]{0,45}(?:útil|sirva|ayude)|¡?excelente pregunta|por supuesto!|¿quieres que te (?:ayude|escriba)|¿deseas que (?:te ayude|agregue)|déjame saber si|hágamelo saber si|como (?:una )?(?:IA|inteligencia artificial))/i,
+  /(?:hy vọng (?:thông tin|nội dung|bài viết) này (?:hữu ích|giúp ích)|câu hỏi tuyệt vời|tất nhiên!|bạn có muốn tôi|hãy cho tôi biết nếu|với tư cách là (?:một )?(?:AI|trí tuệ nhân tạo))/i,
+  /(?:espero que (?:isso|isto) (?:ajude|seja útil)|excelente pergunta|claro!|gostaria que eu|avise-me se|como (?:uma )?IA)/i,
+  /(?:j'?espère que cela (?:vous )?aide|excellente question|bien sûr !|voulez-vous que je|n'?hésitez pas à me|en tant qu'?(?:IA|intelligence artificielle))/i,
+  /(?:ich hoffe,? (?:das|dies) hilft|gute frage|natürlich!|möchten sie,? dass ich|als (?:KI|künstliche intelligenz))/i,
+];
+
+// 知识截止/免责声明残留
+const CUTOFF_DISCLAIMER_PATTERNS = [
+  /\bas of my last (?:knowledge )?(?:update|training)\b/i,
+  /\bup to my (?:last )?(?:knowledge|training) (?:update|cutoff)\b/i,
+  /\bwhile specific details are limited\b/i,
+  /\bbased on (?:the )?available information\b/i,
+  /(?:hasta mi última (?:actualización|entrenamiento)|según la información disponible|hasta donde tengo conocimiento)/i,
+  /(?:tính đến lần cập nhật (?:kiến thức )?gần nhất|dựa trên thông tin (?:hiện có|có sẵn))/i,
+];
+
+// 空泛的乐观收尾
+const POSITIVE_CONCLUSION_PATTERNS = [
+  /\bthe future looks (?:bright|promising)\b/i,
+  /\b(?:exciting|better) times (?:lie|are) ahead\b/i,
+  /\ba step in the right direction\b/i,
+  /\b(?:bright|promising) future (?:ahead|awaits)\b/i,
+  /(?:el futuro (?:es|se ve|luce) (?:prometedor|brillante)|tiempos (?:emocionantes|mejores) (?:por venir|se avecinan)|un paso en la dirección correcta)/i,
+  /(?:tương lai (?:tươi sáng|rộng mở|đang chờ đón)|một bước đi đúng đắn|thời kỳ đầy hứa hẹn)/i,
+];
+
+// 模糊限定 / 填充词（少量正常，成串出现才提醒）
+const FILLER_HEDGE_PATTERNS = [
+  /\b(?:could potentially|might possibly|it (?:could|might) be argued|to some extent|to a certain (?:degree|extent)|in some ways|generally speaking|as a general rule|one might say|there is a sense that)\b/i,
+  /\b(?:in order to|due to the fact that|at this point in time|for the purpose of|in the event that|with regard to|in terms of)\b/i,
+  /\b(?:en cierto modo|hasta cierto punto|en cierta medida|podría decirse|se podría argumentar|en términos generales|por lo general|de alguna manera)\b/i,
+  /\b(?:ở một mức độ nào đó|theo một cách nào đó|nói chung là|có thể nói rằng|dường như là|trong trường hợp mà)\b/i,
+];
+
+// 段落开头的「预告式/开场白」句子
+const THROAT_CLEARING_RE = /^(?:here'?s (?:what|why|how|the)|it turns out|the truth is|let me be clear|let'?s (?:dive|delve|explore|take a look)|(?:in|this) (?:article|guide|post) (?:will|covers|explains|explores?|we)|when it comes to|at its core|at the end of the day|the (?:good|bad) news is|the catch is|the key takeaway|needless to say|it (?:is|'?s) worth noting|in today'?s|en este (?:artículo|guía|post)|a continuación|vamos a (?:ver|analizar|explorar)|cabe (?:mencionar|destacar|señalar)|es importante (?:señalar|destacar|mencionar)|la verdad es que|lo cierto es que|el problema es que|la clave está en|descubre cómo|antes de empezar|trong bài viết này|dưới đây là|chúng ta (?:sẽ cùng )?(?:tìm hiểu|khám phá|xem xét)|cần nói thêm rằng|sự thật là|vấn đề là|điều quan trọng là|hãy cùng (?:tìm hiểu|khám phá)|neste artigo|a seguir|vamos (?:ver|analisar|explorar)|dans cet article|nous allons (?:voir|examiner)|in diesem artikel|im folgenden|zunächst einmal)/i;
+
+/** 统计一组正则在文本中的总命中次数与去重样例。 */
+function countPatternHits(text, patterns) {
+  const hits = [];
+  let count = 0;
+  for (const re of patterns) {
+    const flags = re.flags.includes("g") ? re.flags : `${re.flags}g`;
+    const rx = new RegExp(re.source, flags);
+    let m;
+    while ((m = rx.exec(text)) !== null) {
+      const value = String(m[0] || "").replace(/\s+/g, " ").trim();
+      if (value) {
+        hits.push(value);
+        count += 1;
+      }
+      if (m.index === rx.lastIndex) rx.lastIndex += 1;
+    }
+  }
+  const samples = [...new Set(hits.map((h) => h.toLowerCase()))];
+  return { count, samples: samples.slice(0, 4) };
+}
 
 /* ------------------------------------------------------------------ */
 /* 风格分析（只提醒，不拦截）                                            */
@@ -222,6 +321,23 @@ export function analyzeStyle(body, { lang = "", keyword = "" } = {}) {
       `出现 ${clicheDistinct.length} 处 AI 套话/模板句式：${clicheDistinct.slice(0, 5).map((s) => `「${s}」`).join("、")}；改成具体、平实的说法或删掉`,
       clicheDistinct.length);
     deduct(Math.min(30, clicheDistinct.length * 6));
+  }
+
+  // 1b) 助手口吻残留 / 知识截止声明 / 隐藏字符：都是明显的生成事故，只提醒但优先级高
+  const assistant = countPatternHits(raw, ASSISTANT_ARTIFACT_PATTERNS);
+  if (assistant.count) {
+    push("assistant_artifacts", "high", `出现助手/客服口吻残留（${assistant.samples.join("、")}）；正文不能保留对话腔、客服式结尾或「作为AI」之类表述`, assistant.count);
+    deduct(Math.min(20, assistant.count * 10));
+  }
+  const cutoff = countPatternHits(raw, CUTOFF_DISCLAIMER_PATTERNS);
+  if (cutoff.count) {
+    push("knowledge_cutoff_disclaimer", "high", `出现知识截止/免责声明残留（${cutoff.samples.join("、")}）；直接陈述事实或删掉`, cutoff.count);
+    deduct(Math.min(15, cutoff.count * 10));
+  }
+  const invisible = raw.match(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g) || [];
+  if (invisible.length) {
+    push("hidden_characters", "high", `含 ${invisible.length} 个零宽/不可见字符（复制残留或规避检测痕迹），必须删掉`, invisible.length);
+    deduct(Math.min(15, invisible.length * 4));
   }
 
   // 2) 段落节奏：段落长度、每段开头
@@ -288,6 +404,65 @@ export function analyzeStyle(body, { lang = "", keyword = "" } = {}) {
       push("transition_overuse", "minor", `${transitionStarts}/${sentences.length} 个句子用连接词开头，显得机械；靠内容衔接即可`, transitionStarts);
       deduct(6);
     }
+  }
+
+  // 3b) 句子节奏（burstiness）：句长变化太小，读起来像节拍器
+  const sentenceLens = sentences.map((s) => countWords(s, lang)).filter((n) => n > 0);
+  if (sentenceLens.length >= 8) {
+    const mean = sentenceLens.reduce((a, b) => a + b, 0) / sentenceLens.length;
+    const variance = sentenceLens.reduce((a, b) => a + (b - mean) ** 2, 0) / sentenceLens.length;
+    const cv = mean > 0 ? Math.sqrt(variance) / mean : 0;
+    if (mean >= 8 && cv < 0.32) {
+      push("uniform_sentences", "medium", `句子长度太整齐（平均 ${mean.toFixed(1)} 词，变异系数 ${cv.toFixed(2)}）；插两句很短的和一句带条件的，节奏才自然`, sentenceLens.length);
+      deduct(8);
+    }
+  }
+
+  // 3c) 段落开头的开场白 / 预告句
+  let throatCount = 0;
+  const throatSamples = [];
+  for (const p of paragraphs) {
+    const first = (plainSentences(p)[0] || p).trim();
+    if (THROAT_CLEARING_RE.test(first)) {
+      throatCount += 1;
+      if (throatSamples.length < 2) throatSamples.push(first.slice(0, 32));
+    }
+  }
+  if (throatCount >= 2 || (throatCount === 1 && paragraphs.length >= 4 && paragraphs.length <= 8)) {
+    push("throat_clearing_openers", "minor", `有 ${throatCount} 段用开场白/预告句起头（${throatSamples.join("、")}）；直接说正事`, throatCount);
+    deduct(throatCount >= 2 ? 6 : 3);
+  }
+
+  // 3d) 模糊限定 / 填充短语成串出现
+  const hedges = countPatternHits(raw, FILLER_HEDGE_PATTERNS);
+  if (hedges.count >= 3) {
+    push("hedging_fillers", "minor", `模糊限定/填充短语出现 ${hedges.count} 次（${hedges.samples.join("、")}）；删掉多余的「可能/某种程度上/一般来说」，把话说实`, hedges.count);
+    deduct(Math.min(8, hedges.count * 2));
+  }
+
+  // 3e) 大段加粗 / 清单化：重点标记堆砌会让文章像提纲
+  const boldSpans = raw.match(/\*\*[^*\n]{1,80}\*\*/g) || [];
+  if (boldSpans.length >= 8 && (boldSpans.length / words) * 100 > 2.5) {
+    push("bold_overuse", "minor", `加粗用了 ${boldSpans.length} 处，像重点标记堆砌；只留 2–3 处真正关键的`, boldSpans.length);
+    deduct(4);
+  }
+  const rawLines = raw.split("\n").filter((l) => l.trim());
+  const bulletLines = rawLines.filter((l) => /^\s*(?:[-*+]|\d+[.)])\s+/.test(l));
+  if (bulletLines.length >= 12 && bulletLines.length / Math.max(1, rawLines.length) > 0.5) {
+    push("list_overuse", "minor", `列表行占比 ${(bulletLines.length / rawLines.length * 100).toFixed(0)}%（${bulletLines.length}/${rawLines.length}），正文快成提纲了；能连成句的改回自然段`, bulletLines.length);
+    deduct(5);
+  }
+
+  // 3f) 空泛收尾 / 缺少具体信息
+  const positive = countPatternHits(raw, POSITIVE_CONCLUSION_PATTERNS);
+  if (positive.count) {
+    push("generic_positive_ending", positive.count >= 2 ? "medium" : "minor", `出现空泛的乐观套话（${positive.samples.join("、")}）；用具体事实或一个可执行的下一步收尾`, positive.count);
+    deduct(positive.count >= 2 ? 8 : 4);
+  }
+  const concreteNumbers = new Set(raw.match(/\d+(?:[.,]\d+)?/g) || []);
+  if (words >= 350 && concreteNumbers.size < 2) {
+    push("no_concrete_details", "minor", `具体数字/规格少于 2 个，读着空泛；把事实库里的参数、年限、认证等落到正文里`, concreteNumbers.size);
+    deduct(5);
   }
 
   // 4) 标题模板感：编号标题占比、固定的总结/CTA 结尾

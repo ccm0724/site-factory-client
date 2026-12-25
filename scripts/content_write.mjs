@@ -88,6 +88,7 @@ export function normalizeBody(raw) {
     .filter((line) => !/^#\s+/.test(line)) // remove H1
     .join("\n")
     .replace(/\s*[[(（]?\bF\d{3}\b[\])）]?/g, "") // strip leaked fact ids like [F001]
+    .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, "") // strip invisible / zero-width characters
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return body;
@@ -396,6 +397,7 @@ function articlePrompt({
     `语言：用 ${lang} 写作，读者是目标市场的工程师/采购/运维负责人。篇幅大约 ${lo}–${hi} 词，能把问题说透即可，不必凑字数、不要灌水。`,
     `本次体裁：${fmt.label}。${fmt.tone}`,
     `结构建议（只是建议，按内容自然安排，不要套固定模板）：${fmt.blocks} 用 2–5 个 "## " 二级标题按逻辑分段，标题写成自然的短语或买家会问的问题，不要用 "1. 2. 3." 编号；同一站点前后文章不要连续用同一种小标题句式。不要写一级标题 "# "，必要时可用 "### "。`,
+    "信息密度与可引用性（GEO）：开头前 2–3 句直接回答标题里的问题，并给出一个来自 facts 的具体规格/数字（不要先铺垫背景或复述标题）；每个二级小节尽量先给结论或直接答案，再补原因、条件、例外；优先写具体的参数、对比、适用边界和限制（如「在 X 工况下用 A，Y 时才考虑 B」），少写空泛形容词。全文至少自然引用 2 条 facts 里的具体信息，used_fact_ids 如实填写。",
     `目标关键词「${topic.keyword}」必须原样出现在标题里，并在标题、描述或开头约 400 字符内自然出现一次；全文自然分布 2–6 次即可，不要堆砌。`,
     `FAQ 是可选的：只有当确有买家会问、且事实库能回答的 2–4 个问题时，才写 "## ${faqHeading}" 小节并用 "### " 问句；没有就不写，别硬凑。`,
     `表格（| 列 | 列 |）、"- " 无序列表按需使用，不必每篇都塞；正文至少 1 个站内链接，只能从这些地址里选（写成 [文字](url)）：${links.join("、")}。`,
@@ -406,10 +408,12 @@ function articlePrompt({
     `自然使用术语表词汇（至少 ${minGlossary} 个，保持原文拼写）：${glossaryTerms.join("；")}`,
     [
       "风格要求（重要，要像目标语言的行业工程师手写，不能像批量生成的模板文）：",
-      "- 句子长短、段落长短要交错；不要每段都差不多长，也不要每段都用「短断言开头 + 解释」的同一种节奏；",
+      "- 句子长短要明显交错：短句、带条件/原因的长句交替，别每句都 15–25 词；段落长度也别每段都差不多，不要每段都用「短断言开头 + 解释」的同一种节奏；",
       "- 不要每段/每句都用连接词开头（如 Additionally / Furthermore / Además / Por otro lado / Ngoài ra / Tuy nhiên / De plus / Darüber hinaus 等），靠内容衔接；",
-      "- 禁用常见 AI 套话（按目标语言同样避开）：in today's..., delve into, unlock the potential, game-changing, seamless, cutting-edge, en el mundo actual, cabe destacar, es importante señalar, en conclusión, no solo... sino, trong thời đại, không chỉ... mà còn, đóng vai trò quan trọng, tóm lại 等；少用破折号、排比和反问；",
-      "- 结尾自然收束（一个实用提醒或下一步即可）；不要每篇都写 Conclusión / En resumen / In summary / Tóm lại 式总结段，也不要固定用推销式 CTA 反问句收尾；",
+      "- 禁用常见 AI 套话（按目标语言同样避开）：in today's..., delve into, unlock the potential, game-changing, seamless, cutting-edge, when it comes to, it's worth noting, plays a vital role, en el mundo actual, en la actualidad, cabe destacar, es importante señalar, en conclusión, no solo... sino, trong thời đại, không chỉ... mà còn, đóng vai trò quan trọng, tóm lại 等；少用破折号、排比、反问和「不是…而是…」对仗；",
+      "- 严禁任何助手/客服口吻和元话术：不要出现「¡Excelente pregunta!」「Espero que esta información te sea útil」「¿Quieres que te ayude con algo más?」「I hope this helps」「Great question」「As an AI」「como IA」「hy vọng thông tin này hữu ích」之类；不要写「本文/下面我们将…」的预告句；不要写知识截止免责声明；",
+      "- 不要堆加粗（每篇最多 2–3 处真正关键的），不要把大段内容写成提纲式清单；不要出现零宽字符或不可见字符；",
+      "- 结尾自然收束（一个实用提醒或下一步即可）；不要每篇都写 Conclusión / En resumen / In summary / Tóm lại 式总结段，也不要固定用推销式 CTA 反问句收尾，更不要写「未来一片光明/令人期待的时代」这类空泛收尾；",
       "- 不要照搬别篇的开头、句式或小标题，开头别总是同一个套路（如「X 是…的关键」）。",
     ].join("\n"),
     `近期已发标题（只用来避开重复的角度、句式和标题模板，不要续写它们）：${recentTitles.length ? recentTitles.slice(0, 6).map((t) => `「${t}」`).join("、") : "（无）"}`,
@@ -537,7 +541,7 @@ async function maybeReviewArticle({
   const reviewConfig = { ...config, model: info.model };
   const langName = nameZh(lang);
   const factText = (facts || []).map((f) => String(f?.text || "")).join("\n");
-  const system = `你是资深的 B2B 工业内容审校，精通${langName}与工业设备行业。审校文章时只关注五类问题：1) 术语误用或明显的直译腔；2) 不自然/别扭的表达；3) 与事实库矛盾的说法；4) 明显的语法错误；5) 明显的模板腔/AI 套话（空泛套话如 "en el mundo actual / in today's / cabe destacar / tóm lại"、机械排比、"不是…而是…"反复出现、每段都是"短断言+解释"同一节奏、编号小标题堆叠、公式化的总结段或推销式 CTA 收尾——只标记读起来像批量生成模板的地方）。不要重写全文，不要吹毛求疵（普通风格偏好不算问题）。输出严格 JSON（不要解释）：{"verdict":"pass"或"fix","issues":[{"severity":"major"或"minor","type":"term|fact|unnatural|grammar|template","quote":"原文摘句","suggestion":"修改建议"}],"summary":"一句话总结"}。没有需要修改的就 verdict=pass。`;
+  const system = `你是资深的 B2B 工业内容审校，精通${langName}与工业设备行业。审校文章时只关注六类问题：1) 术语误用或明显的直译腔；2) 不自然/别扭的表达；3) 与事实库矛盾的说法；4) 明显的语法错误；5) 明显的模板腔/AI 套话（空泛套话如 "en el mundo actual / in today's / cabe destacar / tóm lại"、机械排比、"不是…而是…"反复出现、每段都是"短断言+解释"同一节奏、编号小标题堆叠、公式化的总结段或推销式 CTA 收尾——只标记读起来像批量生成模板的地方）；6) 助手/客服口吻残留（如 "¡Excelente pregunta!"、"Espero que esta información te sea útil"、"I hope this helps"、"As an AI"、知识截止免责声明、明显的大段加粗/清单堆砌、零宽字符）。不要重写全文，不要吹毛求疵（普通风格偏好不算问题）。输出严格 JSON（不要解释）：{"verdict":"pass"或"fix","issues":[{"severity":"major"或"minor","type":"term|fact|unnatural|grammar|template","quote":"原文摘句","suggestion":"修改建议"}],"summary":"一句话总结"}。没有需要修改的就 verdict=pass。`;
   const user = `【事实库】\n${factText || "（无）"}\n\n【文章（${langName}）】\n${candidate.body}`;
   try {
     if (log) log(`送审星核 Gemini（${info.model}）：${selection.reasons.join("；")}`);
@@ -556,7 +560,7 @@ async function maybeReviewArticle({
     const fixedRaw = await geminiAsk({
       config: fixConfig,
       messages: [
-        { role: "system", content: `你是${langName}的 B2B 工业内容编辑。只修复审校列出的问题，其余内容一字不动；数字与认证只能沿用原稿或事实库，不得新造；保持 markdown 结构与篇幅；修改后的表达要自然平实，不要引入套话。只输出修复后的完整正文（markdown），不要解释、不要代码围栏。` },
+        { role: "system", content: `你是${langName}的 B2B 工业内容编辑。只修复审校列出的问题，其余内容一字不动；数字与认证只能沿用原稿或事实库，不得新造；保持 markdown 结构与篇幅；修改后的表达要自然平实，不要引入套话、助手口吻、空泛乐观收尾或对话式结尾。只输出修复后的完整正文（markdown），不要解释、不要代码围栏。` },
         { role: "user", content: `【事实库】\n${factText || "（无）"}\n\n【文章】\n${candidate.body}\n\n【问题清单】\n${issueLines}` },
       ],
       maxTokens: 8192,

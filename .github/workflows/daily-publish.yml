@@ -76,6 +76,11 @@ jobs:
           npx --yes wrangler pages deploy "dist/${SITE_ID}" --project-name="${PAGES_PROJECT}" --branch=main --commit-dirty=true
           python pipelines/06_publish.py --mark-published --site="${SITE_ID}" --deployment-id=cloudflare-pages
 
+      - name: Check live links after deploy (linkinator)
+        if: steps.ctx.outputs.setup_ready == '1'
+        continue-on-error: true
+        run: node scripts/live_link_check.mjs --notify
+
       - name: Submit new URLs to IndexNow (optional)
         if: steps.ctx.outputs.setup_ready == '1' && env.INDEXNOW_KEY != ''
         run: python pipelines/07_indexnow.py --live
@@ -141,3 +146,4 @@ jobs:
             state/indexnow_report.json
             state/google_metrics.json
             state/monitor_latest.json
+            state/live_links.json

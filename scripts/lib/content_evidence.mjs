@@ -323,6 +323,10 @@ export function validateArticle({
   const placeholder = analysisText.match(/\{\{|\}\}|\[insert[^\]]*|lorem ipsum/i) || analysisText.match(/\bTODO\b/);
   if (placeholder) add("placeholder_leak", `出现占位符/未完成标记「${placeholder[0].slice(0, 50)}」，请改写成正式内容`);
 
+  // Zero-width / invisible characters: copy residue or anti-detection tricks, never legitimate article text
+  const hiddenChars = b.match(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g) || [];
+  if (hiddenChars.length) add("hidden_characters", `正文含 ${hiddenChars.length} 个零宽/不可见字符，请删除`);
+
   // Forbidden promise phrases (mirror 03_qa.py)
   const lowered = analysisText.toLowerCase();
   for (const bad of ["保证排名", "保证第一位", "guarantee #1", "garantizar el primer puesto", "đảm bảo thứ hạng"]) {

@@ -195,22 +195,38 @@ def write_sitemap(dst, group, all_sites, routes_by_site):
     (dst / "sitemap.xml").write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
+# AI 搜索/引用/抓取代理：Google-Extended、OAI-SearchBot、Claude-SearchBot 等决定 AI 答案能否读取并引用本站。
+# 名称核对自 ai-robots-txt/ai.robots.txt（MIT）；这里选择明确 Allow，方便 AI 搜索产品发现与引用内容。
+AI_CRAWLERS_ALLOW = (
+    "GPTBot",
+    "OAI-SearchBot",
+    "ChatGPT-User",
+    "ClaudeBot",
+    "Claude-SearchBot",
+    "Claude-User",
+    "PerplexityBot",
+    "Perplexity-User",
+    "Google-Extended",
+    "Applebot-Extended",
+    "DuckAssistBot",
+    "Amazonbot",
+    "cohere-ai",
+    "MistralAI-User",
+    "meta-externalagent",
+    "meta-externalfetcher",
+    "Kimi-SearchBot",
+    "Kimi-User",
+    "GrokBot",
+    "ExaSearchBot",
+)
+
+
 def write_robots(dst, domain):
-    text = (
-        "User-agent: *\nAllow: /\n\n"
-        "User-agent: GPTBot\nAllow: /\n"
-        "User-agent: OAI-SearchBot\nAllow: /\n"
-        "User-agent: ChatGPT-User\nAllow: /\n"
-        "User-agent: ClaudeBot\nAllow: /\n"
-        "User-agent: Claude-User\nAllow: /\n"
-        "User-agent: PerplexityBot\nAllow: /\n\n"
-        "User-agent: Perplexity-User\nAllow: /\n"
-        "User-agent: Google-Extended\nAllow: /\n"
-        "User-agent: Applebot-Extended\nAllow: /\n"
-        "User-agent: cohere-ai\nAllow: /\n\n"
-        f"Sitemap: https://{domain}/sitemap.xml\n"
-    )
-    (dst / "robots.txt").write_text(text, encoding="utf-8")
+    blocks = ["User-agent: *", "Allow: /", ""]
+    for agent in AI_CRAWLERS_ALLOW:
+        blocks.extend([f"User-agent: {agent}", "Allow: /", ""])
+    blocks.append(f"Sitemap: https://{domain}/sitemap.xml")
+    (dst / "robots.txt").write_text("\n".join(blocks) + "\n", encoding="utf-8")
 
 
 def product_urls(catalog_path, sid):
@@ -506,6 +522,7 @@ def enrich_articles(dst, sid, site, filenames):
         source = BASE / "content" / "drafts" / sid / slugs[route_dir.name]
         source_fm = frontmatter(source)
         published = source_fm.get("date") or dt.date.fromtimestamp(source.stat().st_mtime).isoformat()
+        brand_name = _brand_name()
         article = {
             "@context": "https://schema.org",
             "@type": "Article",
@@ -514,6 +531,8 @@ def enrich_articles(dst, sid, site, filenames):
             "url": url,
             "datePublished": published,
             "dateModified": dt.date.fromtimestamp(source.stat().st_mtime).isoformat(),
+            "author": {"@type": "Organization", "name": brand_name, "url": site_url(site, "/")},
+            "publisher": {"@type": "Organization", "name": brand_name},
             "mainEntityOfPage": url,
         }
         breadcrumb = breadcrumb_json(site, title, url)
