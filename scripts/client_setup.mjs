@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { normalizeLanguageEntries } from "./add_language.mjs";
 import { resolveGeminiConfig } from "./lib/gemini.mjs";
+import { extractTrustBlock, upsertTrustBlock } from "./lib/trust_intake.mjs";
 import {
   SUPPORTED_LANGS,
   languageName,
@@ -505,7 +506,7 @@ function friendlyScaffoldError(message, industryOptions = FALLBACK_INDUSTRIES) {
 export async function runClientSetup(options = {}) {
   const root = path.resolve(options.root || DEFAULT_ROOT);
   const args = options.args || parseCli([]);
-  const report = { ok: true, errors: [], warnings: [], steps: [], files: [], site: null };
+  const report = { ok: true, errors: [], warnings: [], steps: [], files: [], site: null, trust: null };
 
   const loaded = await readConfigFile(root);
   if (loaded.error) {
@@ -724,6 +725,17 @@ export async function runClientSetup(options = {}) {
   );
   report.files.push("sites.config.yaml");
 
+  // 保留上一轮的人工信任台账：重跑初始化时自动写入的字段可刷新，人工核对过的值（含 last_verified）保留
+  let savedTrust = null;
+  try {
+    const oldFacts = await fs.readFile(path.join(contentDir, "site-facts.yaml"), "utf8");
+    const block = extractTrustBlock(oldFacts, clean.site.id);
+    if (block) {
+      const parsedBlock = parseYaml(block.replace(/^    /gm, "  "));
+      if (parsedBlock && parsedBlock.trust && typeof parsedBlock.trust === "object") savedTrust = parsedBlock.trust;
+    }
+  } catch { /* 首次初始化：还没有 site-facts */ }
+
   // fresh site-facts + site dir so edited config takes effect on re-run
   await fs.rm(path.join(contentDir, "site-facts.yaml"), { force: true });
   await fs.rm(path.join(root, "sites", clean.site.id), { recursive: true, force: true });
@@ -786,6 +798,49 @@ export async function runClientSetup(options = {}) {
     return report;
   }
   report.files.push(`content/facts/${clean.site.id}.yaml`);
+
+  // ------------------------------------------------------------------
+  // 4.5) 信任台账：从官网/上传资料自动起草（信任四页 / noindex 闸门 / Organization schema 的数据源）
+  //      只填有出处的字段；缺的进清单；last_verified 永远等人工 --confirm
+  // ------------------------------------------------------------------
+  report.steps.push("从官网/上传资料起草信任台账（信任页数据源）");
+  if (savedTrust) {
+    try {
+      const factsPath = path.join(contentDir, "site-facts.yaml");
+      const factsText = await fs.readFile(factsPath, "utf8");
+      await fs.writeFile(factsPath, upsertTrustBlock(factsText, clean.site.id, savedTrust), "utf8");
+    } catch { /* 台账无法恢复时继续用自动起草 */ }
+  }
+  const trustRun = runNode(root, "trust_intake.mjs", ["--site", clean.site.id, "--config", "client.config.yaml", "--write", "--json"], { allowFail: true });
+  let trustReport = null;
+  try {
+    const rawOut = (trustRun.stdout || "").trim();
+    if (rawOut.startsWith("{")) trustReport = JSON.parse(rawOut);
+  } catch { /* ignore */ }
+  if (!trustReport) {
+    const detail = ((trustRun.stderr || "") + (trustRun.stdout || "")).trim().slice(-300);
+    report.warnings.push(`信任台账自动起草失败（不影响建站；信任页会显示“待验证”）：${detail || "未知原因"}`);
+  } else {
+    const pendingKeys = (trustReport.missing || []).map((item) => item.key);
+    report.trust = {
+      source: trustReport.source,
+      auto_filled: (trustReport.auto_paths || []).length,
+      copied: (trustReport.copied || []).length,
+      missing: pendingKeys,
+      last_verified: trustReport.last_verified || "",
+    };
+    report.steps.push(`信任台账：自动填入 ${report.trust.auto_filled} 项，还缺 ${pendingKeys.length} 项`);
+    if (pendingKeys.length) {
+      const shown = pendingKeys.slice(0, 6).join("、");
+      report.warnings.push(
+        `信任台账还缺 ${pendingKeys.length} 项（${shown}${pendingKeys.length > 6 ? " 等" : ""}）：补齐并人工核对后运行 node scripts/trust_intake.mjs --site ${clean.site.id} --confirm；在这之前站点以 noindex 上线（不收录）`,
+      );
+    } else {
+      report.warnings.push(
+        `信任台账必填项已齐，但还没写核验日期：核对后运行 node scripts/trust_intake.mjs --site ${clean.site.id} --confirm（之后 preview 站自动解除 noindex）`,
+      );
+    }
+  }
 
   // ------------------------------------------------------------------
   // 5) 配置了 site.languages：调用 Gemini 自动补语言（子站配置/文案/模板/事实库）

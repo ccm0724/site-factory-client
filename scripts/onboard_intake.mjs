@@ -25,6 +25,7 @@ import { parse as parseYaml, parseDocument, isMap } from "yaml";
 import { parseArgs } from "./lib/site_factory_core.mjs";
 import { collectIntake, DEFAULT_ROOT, MATERIALS_SUBDIR } from "./intake_profile.mjs";
 import { SUPPORTED_LANGS as REGISTRY_LANGS, getLanguage, languageName, nameZh, suffixFor, uiFor } from "./lib/languages.mjs";
+import { missingTrustFields, stripTrustEvidence, trustLedgerFromDraft } from "./lib/trust_intake.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const SUPPORTED_LANGS = REGISTRY_LANGS;
@@ -207,7 +208,20 @@ export function buildLlmPrompt({ lang, corpus }) {
     '  "email": {"value": "...", "evidence": "..."},',
     '  "phone": {"value": "...", "evidence": "..."},',
     '  "strengths": [{"value": "...", "evidence": "..."}],',
-    '  "products": [{"name": "...", "name_en": "...", "tag": "...", "bullets": ["..."], "evidence": "..."}]',
+    '  "products": [{"name": "...", "name_en": "...", "tag": "...", "bullets": ["..."], "evidence": "..."}],',
+    '  "trust": {',
+    '    "legal_name": {"value": "法定公司全称（含 Co., Ltd / S.A. de C.V. 等）", "evidence": "..."},',
+    '    "founded": {"value": "成立年份，如 2006", "evidence": "..."},',
+    '    "address": {"value": "详细地址", "evidence": "..."},',
+    '    "whatsapp": {"value": "+52 ...", "evidence": "..."},',
+    '    "certifications": [{"name": "ISO 9001", "number": "证书编号", "issuer": "发证机构", "valid_until": "2028-06-30", "evidence": "..."}],',
+    '    "warranty": {"period": "...", "coverage": "...", "exclusions": "...", "evidence": "..."},',
+    '    "cases": [{"country": "...", "industry": "...", "capacity_m3d": "...", "process": "...", "result": "...", "year": "2025", "evidence": "..."}],',
+    '    "testing": [{"title": "...", "summary": "...", "year": "2025", "evidence": "..."}],',
+    '    "team": [{"name": "...", "role": "...", "evidence": "..."}],',
+    '    "quality_notes": [{"value": "...", "evidence": "..."}],',
+    '    "same_as": [{"value": "https://... 官网/社媒主页", "evidence": "..."}]',
+    "  }",
     "}",
     `规则：`,
     `- 每个字段的 evidence 必须从原文逐字复制（连续片段，不能改写、不能加省略号）；找不到原文依据的字段直接不输出（不要输出 null 或猜测）。`,
@@ -215,6 +229,7 @@ export function buildLlmPrompt({ lang, corpus }) {
     `- 所有 value 用 ${targetLabel}（语言代码 ${targetLang.code}）书写（原文是其他语言时翻译成该语言，数字/型号/认证保持原样）；evidence 保持原文语言。`,
     "- products 提取 2–6 个真实产品，每个给 1–4 条 bullets（保留原文数字/参数）；没有产品信息就不输出 products。",
     "- strengths 最多 4 条，只写原文明确提到的优势。",
+    "- trust 只提取原文明确写出的公司主体、认证、质保、客户案例、检测/试验、团队信息；原文没写的子字段直接省略（不要猜证书编号/发证机构/日期）；cases 每条至少要有 country、industry、result；certifications 的 number/issuer/valid_until 原文没有就省略。",
   ].join("\n");
   const user = `目标语言：${targetLabel}（${targetLang.code}）\n\n【官网与业务资料原文】\n${corpus}`;
   return { system, user };
@@ -392,6 +407,163 @@ export function validateLlmProposal(raw, corpusCompact, { lang: _lang = "" } = {
     }
     if (out.length) clean.products = out;
   }
+
+  // trust ledger proposals (grounded fields for /about/ /quality/ /cases/ /factory/)
+  const trustCheck = validateTrustProposal(raw.trust, corpusCompact);
+  if (Object.keys(trustCheck.clean).length) clean.trust = trustCheck.clean;
+  for (const item of trustCheck.rejected) rejected.push({ key: `trust.${item.key}`, reason: item.reason });
+
+  return { clean, rejected };
+}
+
+const TRUST_SUFFIX_RE = /(?:Co\.,?\s?Ltd\.?|Company\s+Limited|Pte\.?\s?Ltd\.?|Pty\.?\s?Ltd\.?|S\.A\.S\.?|S\.A\.(?:\s+de\s+C\.V\.)?|S\.L\.U\.?|S\.L\.?|S\.p\.A\.|S\.r\.l\.?|S\.R\.L\.?|B\.V\.?|GmbH|L\.L\.C\.?|LLC|Inc\.?|Incorporated|Corp\.?|Corporation|Limited|Ltda\.?|PLC|JSC|股份有限公司|有限责任公司|有限公司)$/i;
+const TRUST_DATE_RE = /^(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/;
+const TRUST_YEAR_RE = /^(?:19|20)\d{2}$/;
+const TRUST_URL_RE = /^https?:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:\/[^\s]*)?$/;
+
+/**
+ * Validate LLM-proposed trust ledger fields: every value needs verbatim evidence in the source corpus
+ * and all digits must appear in the source; malformed entries are dropped and reported.
+ */
+export function validateTrustProposal(rawTrust, corpusCompact) {
+  const clean = {};
+  const rejected = [];
+  if (!isPlainObject(rawTrust)) return { clean, rejected };
+  const grounded = (evidence) => {
+    const e = compactText(evidence);
+    return e.length >= 6 && corpusCompact.includes(e);
+  };
+  const numbersGrounded = (value) => extractNumbers(value).every((n) => corpusCompact.includes(n));
+  const str = (value, max = 120) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const plain = (entry, { max = 120, pattern = null, numericGuard = true } = {}) => {
+    if (!isPlainObject(entry)) return null;
+    const value = str(entry.value, max);
+    const evidence = text(entry.evidence);
+    if (!value || !grounded(evidence)) return null;
+    if (numericGuard && !numbersGrounded(value)) return null;
+    if (pattern && !pattern.test(value)) return null;
+    return { value, evidence };
+  };
+  const take = (target, key, opts) => {
+    const hit = plain(rawTrust[key], opts);
+    if (hit) target[key] = hit;
+  };
+  const entity = {};
+  const contacts = {};
+  take(entity, "legal_name", { max: 90, pattern: TRUST_SUFFIX_RE });
+  take(entity, "founded", { max: 4, pattern: TRUST_YEAR_RE });
+  take(entity, "address", { max: 160 });
+  take(contacts, "whatsapp", { max: 40, pattern: /^\+?\d[\d\s\-()]{6,}$/ });
+  if (Object.keys(entity).length) clean.entity = entity;
+  if (Object.keys(contacts).length) clean.contacts = contacts;
+
+  const items = (key, limit) => (Array.isArray(rawTrust[key]) ? rawTrust[key].slice(0, limit) : []);
+
+  const certs = [];
+  for (const [idx, item] of items("certifications", 8).entries()) {
+    if (!isPlainObject(item)) continue;
+    const name = str(item.name, 60);
+    const evidence = text(item.evidence);
+    if (!name || !grounded(evidence)) {
+      rejected.push({ key: `certifications[${idx}]`, reason: name ? "证据不在原文中" : "缺名称" });
+      continue;
+    }
+    const cert = { name, evidence };
+    for (const [field, pattern, max] of [["number", /^[A-Za-z0-9][A-Za-z0-9\-/]{2,25}$/, 26], ["issuer", null, 60], ["valid_until", TRUST_DATE_RE, 10]]) {
+      const value = str(item[field], max);
+      if (!value) continue;
+      if (pattern && !pattern.test(value)) { rejected.push({ key: `certifications[${idx}].${field}`, reason: "格式不对" }); continue; }
+      if (!numbersGrounded(value)) { rejected.push({ key: `certifications[${idx}].${field}`, reason: "数字不在原文中" }); continue; }
+      cert[field] = value;
+    }
+    certs.push(cert);
+  }
+  if (certs.length) clean.certifications = certs;
+
+  if (isPlainObject(rawTrust.warranty)) {
+    const evidence = text(rawTrust.warranty.evidence);
+    if (grounded(evidence)) {
+      const out = { evidence };
+      for (const field of ["period", "coverage", "exclusions"]) {
+        const value = str(rawTrust.warranty[field], 140);
+        if (value && numbersGrounded(value)) out[field] = value;
+      }
+      if (out.period || out.coverage || out.exclusions) clean.warranty = out;
+      else rejected.push({ key: "warranty", reason: "缺有效字段" });
+    } else {
+      rejected.push({ key: "warranty", reason: "证据不在原文中" });
+    }
+  }
+
+  const cases = [];
+  for (const [idx, item] of items("cases", 8).entries()) {
+    if (!isPlainObject(item)) continue;
+    const row = {};
+    for (const [field, max] of [["country", 40], ["industry", 60], ["capacity_m3d", 40], ["process", 80], ["result", 120], ["year", 4]]) {
+      const value = str(item[field], max);
+      if (value) row[field] = value;
+    }
+    if (!row.country || !row.industry || !row.result) { rejected.push({ key: `cases[${idx}]`, reason: "缺国家/行业/结果" }); continue; }
+    const evidence = text(item.evidence);
+    if (!grounded(evidence)) { rejected.push({ key: `cases[${idx}]`, reason: "证据不在原文中" }); continue; }
+    if (!numbersGrounded(Object.values(row).join(" "))) { rejected.push({ key: `cases[${idx}]`, reason: "数字不在原文中" }); continue; }
+    if (row.year && !TRUST_YEAR_RE.test(row.year)) delete row.year;
+    cases.push({ ...row, evidence });
+  }
+  if (cases.length) clean.cases = cases;
+
+  const testing = [];
+  for (const [idx, item] of items("testing", 5).entries()) {
+    if (!isPlainObject(item)) continue;
+    const title = str(item.title, 80);
+    const summary = str(item.summary, 140);
+    const evidence = text(item.evidence);
+    if (!title || !summary || !grounded(evidence) || !numbersGrounded(`${title} ${summary}`)) {
+      rejected.push({ key: `testing[${idx}]`, reason: "缺内容或证据不在原文中" });
+      continue;
+    }
+    const row = { title, summary, evidence };
+    const year = str(item.year, 4);
+    if (TRUST_YEAR_RE.test(year)) row.year = year;
+    testing.push(row);
+  }
+  if (testing.length) clean.testing = testing;
+
+  const team = [];
+  for (const [idx, item] of items("team", 6).entries()) {
+    if (!isPlainObject(item)) continue;
+    const name = str(item.name, 60);
+    const role = str(item.role, 60);
+    const evidence = text(item.evidence);
+    if (!name || !grounded(evidence) || !numbersGrounded(`${name} ${role}`)) {
+      rejected.push({ key: `team[${idx}]`, reason: "缺姓名或证据不在原文中" });
+      continue;
+    }
+    team.push({ name, role, evidence });
+  }
+  if (team.length) clean.team = team;
+
+  const notes = [];
+  for (const [idx, item] of items("quality_notes", 6).entries()) {
+    const note = plain(item, { max: 140 });
+    if (note) notes.push(note);
+    else rejected.push({ key: `quality_notes[${idx}]`, reason: "缺内容或证据不在原文中" });
+  }
+  if (notes.length) clean.quality_notes = notes;
+
+  const sameAs = [];
+  for (const [idx, item] of items("same_as", 5).entries()) {
+    const entry = typeof item === "string" ? { value: item, evidence: item } : item;
+    if (!isPlainObject(entry)) continue;
+    const value = str(entry.value, 160).replace(/\/+$/, "");
+    const evidence = text(entry.evidence);
+    if (!TRUST_URL_RE.test(value) || !grounded(evidence) || !numbersGrounded(value)) {
+      rejected.push({ key: `same_as[${idx}]`, reason: "不是有原文依据的网址" });
+      continue;
+    }
+    if (!sameAs.some((x) => x.value.toLowerCase() === value.toLowerCase())) sameAs.push({ value, evidence });
+  }
+  if (sameAs.length) clean.same_as = sameAs;
 
   return { clean, rejected };
 }
@@ -717,6 +889,21 @@ export async function buildOnboardPlan(options = {}) {
     rule: Array.isArray(llm.strengths) && llm.strengths.length ? { value: llm.strengths.map((item) => item.value), evidence: llm.strengths.map((item) => item.evidence) } : null,
   });
 
+  // trust ledger fields the rules can't read (cert numbers / cases / warranty / team …) from grounded LLM output
+  const llmTrust = stripTrustEvidence(llm.trust || {});
+  if (Object.keys(llmTrust).length) {
+    const evidence = [];
+    const collect = (value) => {
+      if (Array.isArray(value)) value.forEach(collect);
+      else if (isPlainObject(value)) {
+        if (text(value.evidence)) evidence.push(text(value.evidence));
+        for (const [key, item] of Object.entries(value)) if (key !== "evidence") collect(item);
+      }
+    };
+    collect(llm.trust);
+    put("trust", llmTrust, "llm", evidence.slice(0, 6));
+  }
+
   // website_url (for apply)
   if (urls.length) {
     put("website_url", text(existingConfig.website_url) || urls[0], text(existingConfig.website_url) ? "existing" : "option");
@@ -772,6 +959,24 @@ export async function buildOnboardPlan(options = {}) {
     recommended.push({ field: "company.strengths", label: "公司优势", question: "2–4 条真实优势（写稿会引用，如“自有工厂，直供价格”）", how: HOW_MATERIALS });
   }
 
+  // ---- trust ledger preview (trust pages + noindex gate for preview sites) ----
+  let trustPlan = null;
+  if (report.trust_draft) {
+    const trustedConfig = {
+      ...existingConfig,
+      trust: { ...llmTrust, ...(isPlainObject(existingConfig.trust) ? existingConfig.trust : {}) },
+    };
+    const preview = trustLedgerFromDraft(report.trust_draft, { config: trustedConfig, existing: null });
+    const pending = missingTrustFields(preview.trust).filter((item) => item.key !== "last_verified");
+    trustPlan = {
+      auto: preview.autoPaths,
+      pending,
+      note: pending.length
+        ? "这些信任资料补齐前，站点可以上线但会被 noindex（不收录）；把证书扫描件 / 案例资料 / 工厂照片视频放进 content/materials/，或在 client.config.yaml 的 trust: 里填好，重新提交即可自动起草"
+        : "信任台账必填项已能从现有资料起草齐全；建站后人工核对并运行 node scripts/trust_intake.mjs --site <站点代号> --confirm 写入核验日期即可解除 noindex",
+    };
+  }
+
   return {
     version: 1,
     generated_at: now.toISOString(),
@@ -781,6 +986,7 @@ export async function buildOnboardPlan(options = {}) {
     proposed,
     missing,
     recommended,
+    trust: trustPlan,
     hero: hero ? { file: hero.file, width: hero.width, height: hero.height, role: hero.role, origin: hero.origin } : null,
     assets: {
       total: report.assets?.total || 0,
@@ -884,6 +1090,10 @@ function summarizeValue(field, value) {
   if (field === "products" && Array.isArray(value)) {
     return value.map((p) => `${p.name}`).join(" / ");
   }
+  if (field === "trust" && isPlainObject(value)) {
+    const keys = Object.keys(value);
+    return keys.length ? `信任台账（${keys.join(" / ")}）` : "";
+  }
   if (field === "website_url") return String(value);
   return String(value);
 }
@@ -912,6 +1122,11 @@ export function formatPlan(plan, { applied = null } = {}) {
   if (plan.recommended?.length) {
     lines.push("建议补充（不阻塞）：");
     for (const item of plan.recommended) lines.push(`  - [ ] ${item.label}：${item.question}`);
+  }
+  if (plan.trust) {
+    const pending = plan.trust.pending || [];
+    lines.push(`信任台账：自动起草 ${plan.trust.auto?.length || 0} 项，${pending.length ? `还缺 ${pending.length} 项（补齐前上线会被 noindex）` : "必填项已齐（建站后人工核对并 --confirm）"}`);
+    for (const item of pending.slice(0, 6)) lines.push(`  - [ ] ${item.key}：${item.label}`);
   }
   for (const warning of plan.warnings || []) lines.push(`! ${warning}`);
   if (applied) {
@@ -963,6 +1178,21 @@ export function renderPlanMarkdown(plan) {
     }
     lines.push("");
     lines.push("> 补齐方式二选一：① 把包含这些信息的资料（PPTX / Word / Excel / 文本 / 图片）放进 `content/materials/` 后提交到 `main`；② 直接在 `client.config.yaml` 对应位置填好并提交。提交后会自动重新拆解，齐全时自动开始建站。");
+    lines.push("");
+  }
+  if (plan.trust) {
+    const pending = plan.trust.pending || [];
+    lines.push("## 信任台账（/about/ /quality/ /cases/ /factory/ 的数据源；决定上线后能否被收录）");
+    lines.push("");
+    if (plan.trust.auto?.length) lines.push(`- 已能从官网 / 上传资料自动起草：${plan.trust.auto.join("、")}`);
+    else lines.push("- 官网 / 上传资料里暂时没识别到可核验的信任字段");
+    if (pending.length) {
+      lines.push(`- 还需要人工补充 / 核验（${pending.length} 项；补齐前站点以 noindex 上线）：`);
+      for (const item of pending) lines.push(`  - [ ] \`${item.key}\`：${item.label}`);
+    } else {
+      lines.push("- 必填项已齐：建站后人工核对，再运行 `node scripts/trust_intake.mjs --site <站点代号> --confirm` 写入核验日期");
+    }
+    if (plan.trust.note) lines.push(`- 说明：${plan.trust.note}`);
     lines.push("");
   }
   if (plan.recommended?.length) {

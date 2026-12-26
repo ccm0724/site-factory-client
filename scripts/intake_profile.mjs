@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import { parseDocument } from "yaml";
 import { parseArgs } from "./lib/site_factory_core.mjs";
 import { extractPdfText, extractPdfJpegs } from "./lib/pdf_text.mjs";
+import { extractTrustDraft } from "./lib/trust_intake.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -1085,6 +1086,14 @@ export async function collectIntake({
   const logo = assets.find((item) => item.role === "logo" && /^image\//.test(item.mime || "")) || null;
   const themeColor = themeColors[0] || "";
   const candidates = extractProfileCandidates({ pages: pagesForReport, docs: docsForCandidates });
+  // 信任台账草稿：从同一批官网页面 / 上传文档 / 素材里按规则抽取（只留有原文出处或文件出处的候选）
+  const trustDraft = extractTrustDraft({
+    pages: pagesForReport,
+    docs: docsForCandidates,
+    assets,
+    files: filesInventory,
+    websiteUrls: websites.filter((item) => item.status === "ok").map((item) => item.start_url),
+  });
 
   let profile = {};
   try {
@@ -1140,6 +1149,7 @@ export async function collectIntake({
       : null,
     hero_candidates: heroPick.candidates,
     profile_candidates: candidates,
+    trust_draft: trustDraft,
     brand_hints: {
       logo_file: logo?.file || null,
       theme_color: themeColor || "",
