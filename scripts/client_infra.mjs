@@ -3,7 +3,8 @@
  * client_infra.mjs — 客户站基础设施自动开通（Cloudflare Pages 项目 + Workers KV + 运营后台 Worker）
  *
  * 由「客户站一键初始化」工作流调用，需要环境变量：
- *   CLOUDFLARE_API_TOKEN   具备 Pages:Edit、Workers Scripts:Edit、Workers KV Storage:Edit、Account Settings:Read
+ *   CLOUDFLARE_API_TOKEN   具备 Pages:Edit、Workers Scripts:Edit、Account Settings:Read（开通页一键授权时 KV 权限可省：
+ *                          命名空间已在授权现场用 OAuth 令牌预建，Secret CF_KV_NAMESPACE_ID 传入 ID；手工 Token 建议仍勾 Workers KV Storage:Edit）
  *   CLOUDFLARE_ACCOUNT_ID
  *   OPS_ADMIN_KEY          自己生成的后台管理密钥（≥16 位，同步写入 Worker Secret）
  *
@@ -114,19 +115,27 @@ export async function setupInfra({ root = DEFAULT_ROOT, env = process.env } = {}
   }
 
   // 2) KV namespace for ops backend
-  const kvTitle = `${project}-ops`;
+  // 开通页「一键授权」已在授权现场用 OAuth 令牌预建好命名空间，通过仓库 Secret CF_KV_NAMESPACE_ID 传入 ID
+  // （自动授权的长期 Token 可能没有 KV 权限——部分账号的 KV 权限组实测配不上；手工 Token 方式没有该 Secret 时仍走下面的自建逻辑）。
+  const presetKvId = String(process.env.CF_KV_NAMESPACE_ID || "").trim();
   let kvId = "";
-  const kvList = await cfFetch(token, "GET", `/accounts/${accountId}/storage/kv/namespaces?per_page=100`);
-  if (!kvList.ok) throw new Error(explainCfError("读取 Workers KV 列表", kvList));
-  const foundKv = (kvList.data.result || []).find((item) => item.title === kvTitle);
-  if (foundKv) {
-    kvId = foundKv.id;
-    logLine(`KV 命名空间已存在：${kvTitle}`);
+  if (presetKvId) {
+    kvId = presetKvId;
+    logLine(`使用授权时预建的 KV 命名空间：${presetKvId.slice(0, 8)}…`);
   } else {
-    const createdKv = await cfFetch(token, "POST", `/accounts/${accountId}/storage/kv/namespaces`, { title: kvTitle });
-    if (!createdKv.ok) throw new Error(explainCfError("创建 Workers KV 命名空间", createdKv));
-    kvId = createdKv.data.result.id;
-    logLine(`已创建 KV 命名空间：${kvTitle}`);
+    const kvTitle = `${project}-ops`;
+    const kvList = await cfFetch(token, "GET", `/accounts/${accountId}/storage/kv/namespaces?per_page=100`);
+    if (!kvList.ok) throw new Error(explainCfError("读取 Workers KV 列表", kvList));
+    const foundKv = (kvList.data.result || []).find((item) => item.title === kvTitle);
+    if (foundKv) {
+      kvId = foundKv.id;
+      logLine(`KV 命名空间已存在：${kvTitle}`);
+    } else {
+      const createdKv = await cfFetch(token, "POST", `/accounts/${accountId}/storage/kv/namespaces`, { title: kvTitle });
+      if (!createdKv.ok) throw new Error(explainCfError("创建 Workers KV 命名空间", createdKv));
+      kvId = createdKv.data.result.id;
+      logLine(`已创建 KV 命名空间：${kvTitle}`);
+    }
   }
 
   // 3) workers.dev subdomain (account-level)
