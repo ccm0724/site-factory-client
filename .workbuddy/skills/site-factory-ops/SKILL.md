@@ -127,6 +127,8 @@ Site Factory 是一个「点开通页 → 自动建仓 → 自动建站上线 �
 | 「Cloudflare Token 权限不够或无效」 | Token 没勾全 4 项或选错账号 | 重按场景 2 用预填权限创建页新建 Token，在仓库 Settings → Secrets 更新 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` |
 | 「星核广场 API Key 还没填 / 无效」 | 没填或 Key 复制不完整，或星核账号余额不足 | 到星核广场控制台重新创建 / 复制 Key 粘进开通页；在仓库 Settings → Secrets 更新 `XINGHE_API_KEY`；余额不足先充值 |
 | 「还没找到可用的首屏主视觉图」 | 没传图或图片太小/太窄 | 传 ≥1200×480、≥16KB 的横版实拍图到 `content/materials/` |
+| 信任台账还缺资料 / 站点 noindex 不收录 | 证书扫描件 / 案例 / 工厂照片视频没传齐 | 开通完成页「信任台账」卡片会列缺项；把资料传到 `content/materials/` 后点「重新检查台账」，全齐后点「确认核验」（等价于人工跑 `trust_intake --confirm`，自动写 `last_verified` 并重建解除 noindex） |
+| 绑定域名失败 / 提示还没接入 Cloudflare | 域名 NS 还没切到客户的 Cloudflare，或 zone 不在 Token 账号里 | 开通完成页「绑定正式域名」卡片填域名点绑定（自动 DNS CNAME + Pages 自定义域 + 配置回写 + 重建）；NS 未接入时按卡片引导：Cloudflare 添加站点 → 注册商改 NS → Active 后重试 |
 | 传了图/改了配置没动静 | 首次初始化未完成（`apply changes` 会跳过），或提交到了别的分支 | 先手动跑一次 `client setup`；以后提交到 `main` 自动触发 |
 | 周报 / 写稿没跑 | 未连接 Google 或没配 `XINGHE_API_KEY`（星核广场 Key，写稿/SEO 也走它） | 在开通页重连 Google 授权，或在仓库补 Secret `XINGHE_API_KEY` |
 | 钉钉收不到消息 | Webhook 错、关键词不是 `Site Factory`、机器人被停用 | 开通页「测试连接」会翻译具体原因（310000 关键词不对 / 300001 token 无效） |

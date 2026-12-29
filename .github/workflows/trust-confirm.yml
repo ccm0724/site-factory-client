@@ -1,0 +1,97 @@
+name: trust confirm
+
+# 信任台账一键确认（开通完成页 / 运营入口触发）：
+#   confirm=false：只生成/刷新台账状态 state/trust_report.json（自动起草了什么、还缺什么）
+#   confirm=true ：缺项为空时写入 last_verified=今天（人工核对后的背书动作）→ 自动触发重建解除 noindex
+# 缺项不为空时本运行失败，失败日志/摘要里直接列出还缺哪些资料；补传资料后重新点确认即可。
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "勾选 = 真正写核验日期（解除 noindex）；不勾 = 只刷新台账状态"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: trust-confirm
+  cancel-in-progress: false
+
+jobs:
+  trust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 安装运行依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 生成信任台账（按需写核验日期）
+        id: trust
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          SITE=$(node -e "const {parseDocument}=require('yaml');try{console.log((parseDocument(require('fs').readFileSync('client.config.yaml','utf8')).toJS().site||{}).id||'')}catch{console.log('')}")
+          if [ -z "$SITE" ]; then
+            echo "::error::client.config.yaml 里还没有 site.id（先完成初始化）"
+            exit 1
+          fi
+          echo "site=$SITE" >> "$GITHUB_OUTPUT"
+          ARGS=(--site "$SITE" --write --json)
+          if [ "$CONFIRM" = "true" ]; then ARGS+=(--confirm); fi
+          set +e
+          node scripts/trust_intake.mjs "${ARGS[@]}" > state/trust_report.json 2>state/trust_err.log
+          CODE=$?
+          set -e
+          if [ "$CODE" != "0" ]; then
+            # 失败时把人类可读清单打进日志（开通页失败卡片会就地摘录缺项清单）
+            node scripts/trust_intake.mjs --site "$SITE" || true
+            cat state/trust_err.log || true
+          fi
+          rm -f state/trust_err.log
+          if [ ! -s state/trust_report.json ]; then
+            SITE="$SITE" node -e "const fs=require('fs');fs.writeFileSync('state/trust_report.json',JSON.stringify({version:1,generated_at:new Date().toISOString(),site:process.env.SITE,ok:false,error:'trust_intake 运行失败（看上方日志）',missing:[],auto_paths:[]},null,2)+'\n')"
+          fi
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+      - name: 提交台账状态与归档文件
+        if: always() && steps.trust.outputs.site != ''
+        run: |
+          git config user.name "site-factory-bot"
+          git config user.email "site-factory-bot@users.noreply.github.com"
+          git add state/trust_report.json 2>/dev/null || true
+          git add content/site-facts.yaml 2>/dev/null || true
+          if [ -d "sites/${{ steps.trust.outputs.site }}" ]; then git add "sites/${{ steps.trust.outputs.site }}"; fi
+          if git diff --cached --quiet; then
+            echo "没有需要提交的变更"
+          else
+            git commit -m "chore: trust ledger update"
+            for i in 1 2 3; do
+              git pull --rebase origin main >/dev/null 2>&1 || true
+              if git push; then break; fi
+              sleep 5
+            done
+          fi
+
+      - name: 已核验 → 触发重建解除 noindex
+        if: steps.trust.outputs.code == '0' && inputs.confirm == true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run client-setup.yml --repo "$GITHUB_REPOSITORY"
+          {
+            echo "## 信任台账已核验"
+            echo ""
+            echo "- last_verified 已写入 content/site-facts.yaml，并已触发「client setup」重建：约 5–8 分钟后信任页更新、noindex 解除（Google 开始正常收录）。"
+          } >> "$GITHUB_STEP_SUMMARY"
