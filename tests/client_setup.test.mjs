@@ -310,11 +310,12 @@ test("walkMaterialFiles: content/materials/assets/ 里的官网抓取图要计�
   }
 });
 
-test("client_infra workers.dev 失败时提示 Pages/KV 已成功、缺的是 Workers 脚本权限", async () => {
+test("client_infra workers.dev 失败时提示 Pages/KV 已成功、缺的是账户级子域权限", async () => {
   const src = await fs.readFile(path.join(ROOT_DIR, "client-template/scripts/client_infra.mjs"), "utf8");
   const seg = src.match(/开通 workers\.dev 子域[\s\S]{0,500}/);
   assert.ok(seg, "workers.dev error site must exist");
-  assert.ok(seg[0].includes("Workers 脚本权限"), "error must explain Pages/KV succeeded and Workers permission is the gap");
+  assert.ok(seg[0].includes("workers.dev 子域权限"), "error must explain Pages/KV succeeded and the account-level subdomain permission is the gap");
+  assert.ok(seg[0].includes("Workers Admin"), "error must mention the Admin role for the 2026 permission model");
   assert.ok(seg[0].includes("连接 Cloudflare 授权"), "error must point users to re-run the Cloudflare OAuth");
 });
 
