@@ -74,7 +74,7 @@ function parseCli(argv) {
   return args;
 }
 
-async function walkFiles(dir, base = dir) {
+export async function walkMaterialFiles(dir, base = dir) {
   const out = [];
   let entries;
   try {
@@ -83,9 +83,11 @@ async function walkFiles(dir, base = dir) {
     return out;
   }
   for (const entry of entries) {
-    if (entry.name === "assets" || entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+    // 注意：content/materials/assets/ 是 intake_profile 存放官网抓取图/主视觉候选的目录，
+    // 图片体检必须把它算进去；只跳过 node_modules 与点开头的目录。
+    if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
     const abs = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...await walkFiles(abs, base));
+    if (entry.isDirectory()) out.push(...await walkMaterialFiles(abs, base));
     else if (entry.isFile()) out.push(path.relative(base, abs).replaceAll("\\", "/"));
   }
   return out;
@@ -545,7 +547,7 @@ export async function runClientSetup(options = {}) {
       }
     }
   }
-  const images = (await walkFiles(path.join(root, "content", "materials")))
+  const images = (await walkMaterialFiles(path.join(root, "content", "materials")))
     .filter((rel) => IMAGE_EXTS.has(path.extname(rel).toLowerCase()));
   const validated = validateConfig(loaded.config, { root, images });
   report.errors.push(...validated.errors);

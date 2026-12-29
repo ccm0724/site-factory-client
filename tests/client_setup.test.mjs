@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { validateConfig, checkEnv, pickSubdirectorySites } from "../scripts/client_setup.mjs";
+import { validateConfig, checkEnv, pickSubdirectorySites, walkMaterialFiles } from "../scripts/client_setup.mjs";
 import { computeContext } from "../scripts/ci_prepare.mjs";
 
 function validConfig() {
@@ -278,4 +278,31 @@ test("pickSubdirectorySites: 只保留同域名同项目的语言子目录站点
   assert.deepEqual(kept.map((x) => x.id), ["acme-vn"]);
   assert.deepEqual(pickSubdirectorySites(null, primary), []);
   assert.deepEqual(pickSubdirectorySites([{ id: "a", domain: "www.acme.com", base_path: "/a/", deploy: { project: "acme-site" } }], { ...primary, domain: "" }), []);
+});
+
+test("walkMaterialFiles: content/materials/assets/ 里的官网抓取图要计入图片体检（回归「没找到任何图片」误报）", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "sf-walk-"));
+  try {
+    // 复刻真实场景：intake 把官网抓取的主视觉图存进 content/materials/assets/，顶层只有业务 PDF
+    await fs.mkdir(path.join(root, "content/materials/assets"), { recursive: true });
+    await fs.mkdir(path.join(root, "content/materials/.hidden"), { recursive: true });
+    await fs.writeFile(path.join(root, "content/materials/kaichuang-products.pdf"), "%pdf");
+    await fs.writeFile(path.join(root, "content/materials/assets/web-hero.jpg"), "jpg");
+    await fs.writeFile(path.join(root, "content/materials/assets/manifest.json"), "{}");
+    await fs.writeFile(path.join(root, "content/materials/.hidden/x.jpg"), "jpg");
+
+    const files = await walkMaterialFiles(path.join(root, "content", "materials"));
+    assert.ok(files.includes("kaichuang-products.pdf"));
+    assert.ok(files.includes("assets/web-hero.jpg"), "assets 子目录里的官网抓取图必须被扫到");
+    assert.ok(files.includes("assets/manifest.json"), "walk 返回全部文件，图片后缀过滤在调用方");
+    assert.ok(!files.some((f) => f.startsWith(".hidden/")), "点开头目录跳过");
+
+    // 与 client_setup 主流程一致：按图片后缀过滤后喂给 validateConfig，不应再报「没找到任何图片」
+    const images = files.filter((f) => [".jpg", ".jpeg", ".png", ".webp"].includes(path.extname(f).toLowerCase()));
+    assert.deepEqual(images, ["assets/web-hero.jpg"]);
+    const { errors } = validateConfig(validConfig(), { root, images });
+    assert.equal(errors.some((e) => e.includes("没找到任何图片")), false, errors.join("；"));
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });
