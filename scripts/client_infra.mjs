@@ -146,7 +146,11 @@ export async function setupInfra({ root = DEFAULT_ROOT, env = process.env } = {}
       }
       lastErr = put;
     }
-    if (!subdomain) throw new Error(explainCfError("开通 workers.dev 子域", lastErr));
+    if (!subdomain)
+      throw new Error(
+        explainCfError("开通 workers.dev 子域", lastErr) +
+          "（注意：前面的 Pages 项目和 KV 命名空间都成功了，说明 Token 本身有效，缺的是 Workers 脚本权限——回开通页重新点「连接 Cloudflare 授权」拿新 Token；手工建 Token 的话务必勾「Workers Scripts 编辑」。）",
+      );
     logLine(`已开通 workers.dev 子域：${subdomain}`);
   }
 

@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { validateConfig, checkEnv, pickSubdirectorySites, walkMaterialFiles } from "../scripts/client_setup.mjs";
 import { computeContext } from "../scripts/ci_prepare.mjs";
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function validConfig() {
   return {
@@ -306,3 +309,12 @@ test("walkMaterialFiles: content/materials/assets/ 里的官网抓取图要计�
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+test("client_infra workers.dev 失败时提示 Pages/KV 已成功、缺的是 Workers 脚本权限", async () => {
+  const src = await fs.readFile(path.join(ROOT_DIR, "client-template/scripts/client_infra.mjs"), "utf8");
+  const seg = src.match(/开通 workers\.dev 子域[\s\S]{0,500}/);
+  assert.ok(seg, "workers.dev error site must exist");
+  assert.ok(seg[0].includes("Workers 脚本权限"), "error must explain Pages/KV succeeded and Workers permission is the gap");
+  assert.ok(seg[0].includes("连接 Cloudflare 授权"), "error must point users to re-run the Cloudflare OAuth");
+});
+
