@@ -162,11 +162,14 @@ export async function setupInfra({ root = DEFAULT_ROOT, env = process.env } = {}
         }
         lastErr = put;
       }
-      if (!subdomain)
-        throw new Error(
-          explainCfError("开通 workers.dev 子域", lastErr) +
-            "（说明：前面的 Pages 项目和 KV 命名空间都成功了，Token 本身有效，缺的是 workers.dev 子域权限——官方文档确认开通子域（PUT）需要「Workers Admin」或「Workers Scripts Write」权限组，读取只要 Scripts Read。最省事的办法：用浏览器打开 dash.cloudflare.com 点左侧「Workers & Pages」（首次打开会自动创建子域），然后回开通页重新点「连接 Cloudflare 授权」；手工建 Token 的话在 Workers 权限里勾「Workers Scripts 编辑」或「Workers Admin」。）",
-        );
+    if (!subdomain) {
+      // 子域是账户级设置（PUT 要 Workers Admin / Workers Scripts Write 组），自动 Token 在部分账号
+      // 拿不到——但它只影响运营后台访问地址，不影响网站本体（Pages）。降级为警告继续建站。
+      logLine(
+        "⚠️ workers.dev 子域不可用（Token 缺账户级子域权限，官方要求「Workers Admin」或「Workers Scripts Write」组）" +
+          "——运营后台将跳过部署，网站照常上线。补齐方式：手工建一个模板「Edit Cloudflare Workers」的 Token 重跑。",
+      );
+    }
       logLine(`已开通 workers.dev 子域：${subdomain}`);
     }
   }
@@ -188,6 +191,9 @@ export async function setupInfra({ root = DEFAULT_ROOT, env = process.env } = {}
   await fs.writeFile(wranglerPath, wranglerToml, "utf8");
   logLine(`部署运营后台 Worker：${workerName}`);
 
+  // 运营后台是可选基础设施：部署需要「Workers Scripts Write / Admin」权限，部分账号的自动 Token
+  // 只有读权限（授权环节已实测并记录）——失败时跳过而不是中断建站，网站（Pages）照常上线；
+  // 询盘后台/产品上下架暂时缺失，用户改手工 Token 重跑 client-setup 即可补齐。
   const npx = process.platform === "win32" ? "npx.cmd" : "npx";
   const deploy = spawnSync(npx, ["--yes", "wrangler", "deploy", "--config", "ops/worker/wrangler.client.toml"], {
     cwd: root,
@@ -201,56 +207,66 @@ export async function setupInfra({ root = DEFAULT_ROOT, env = process.env } = {}
     timeout: 240000,
     maxBuffer: 32 * 1024 * 1024,
   });
-  if (deploy.status !== 0) {
-    const detail = ((deploy.stderr || "") + "\n" + (deploy.stdout || "")).trim().split(/\r?\n/).filter(Boolean).slice(-8).join("\n");
-    throw new Error(`部署运营后台 Worker 失败（请确认 Cloudflare Token 有 Workers Scripts:Edit 权限；若网络问题重试一次）：\n${detail}`);
+  const opsDeployed = deploy.status === 0;
+  if (!opsDeployed) {
+    const detail = ((deploy.stderr || "") + "\n" + (deploy.stdout || "")).trim().split(/\r?\n/).filter(Boolean).slice(-6).join("\n");
+    logLine("⚠️ 运营后台 Worker 部署失败（Token 缺 Workers Scripts 写权限或网络问题）——跳过，网站照常上线");
+    for (const line of detail.split("\n")) logLine(`   ｜ ${line}`);
+    logLine("   补齐方式：手工建一个模板「Edit Cloudflare Workers」的 Token（加 Pages/KV 编辑权限）重跑 client-setup");
   }
 
-  // 5) worker secret OPS_ADMIN_KEY (so the confirm page API uses the same key)
-  const secretRes = await cfFetch(token, "PUT", `/accounts/${accountId}/workers/scripts/${workerName}/secrets`, {
-    name: "OPS_ADMIN_KEY",
-    text: adminKey,
-    type: "secret_text",
-  });
-  if (!secretRes.ok) throw new Error(explainCfError("写入 Worker 管理密钥", secretRes));
-  logLine("已写入 Worker 管理密钥");
+  let opsBase = "";
+  if (opsDeployed) {
+    // 5) worker secret OPS_ADMIN_KEY (so the confirm page API uses the same key)
+    const secretRes = await cfFetch(token, "PUT", `/accounts/${accountId}/workers/scripts/${workerName}/secrets`, {
+      name: "OPS_ADMIN_KEY",
+      text: adminKey,
+      type: "secret_text",
+    });
+    if (!secretRes.ok) throw new Error(explainCfError("写入 Worker 管理密钥", secretRes));
+    logLine("已写入 Worker 管理密钥");
 
-  // 5b) 后台「产品/文章上下架」凭据（老客户仓没有这两个 Secret 时安静跳过，后台对应功能自动隐藏）
-  const ghToken = String(process.env.OPS_GH_TOKEN || "").trim();
-  const ghRepo = String(process.env.OPS_GH_REPO || "").trim();
-  if (ghToken && ghRepo) {
-    for (const [name, textValue] of [
-      ["OPS_GH_TOKEN", ghToken],
-      ["OPS_GH_REPO", ghRepo],
-    ]) {
-      const put = await cfFetch(token, "PUT", `/accounts/${accountId}/workers/scripts/${workerName}/secrets`, {
-        name,
-        text: textValue,
-        type: "secret_text",
-      });
-      if (!put.ok) throw new Error(explainCfError(`写入 Worker 密钥 ${name}`, put));
+    // 5b) 后台「产品/文章上下架」凭据（老客户仓没有这两个 Secret 时安静跳过，后台对应功能自动隐藏）
+    const ghToken = String(process.env.OPS_GH_TOKEN || "").trim();
+    const ghRepo = String(process.env.OPS_GH_REPO || "").trim();
+    if (ghToken && ghRepo) {
+      for (const [name, textValue] of [
+        ["OPS_GH_TOKEN", ghToken],
+        ["OPS_GH_REPO", ghRepo],
+      ]) {
+        const put = await cfFetch(token, "PUT", `/accounts/${accountId}/workers/scripts/${workerName}/secrets`, {
+          name,
+          text: textValue,
+          type: "secret_text",
+        });
+        if (!put.ok) throw new Error(explainCfError(`写入 Worker 密钥 ${name}`, put));
+      }
+      logLine("已写入 Worker GitHub 凭据（后台可上下架产品/文章）");
+    } else {
+      logLine("未配置 OPS_GH_TOKEN/OPS_GH_REPO：跳过（后台上下架功能不启用）");
     }
-    logLine("已写入 Worker GitHub 凭据（后台可上下架产品/文章）");
+
+    opsBase = subdomain ? `https://${workerName}.${subdomain}.workers.dev` : "";
   } else {
-    logLine("未配置 OPS_GH_TOKEN/OPS_GH_REPO：跳过（后台上下架功能不启用）");
+    logLine("未部署运营后台：网站询盘表单暂不接入后台（不影响页面展示与建站完成）");
   }
 
-  const opsBase = `https://${workerName}.${subdomain}.workers.dev`;
   const pagesUrl = `https://${project}.pages.dev`;
   const infra = {
     version: 1,
     site: siteId,
     pages_project: project,
     pages_url: pagesUrl,
-    worker_name: workerName,
+    worker_name: opsDeployed ? workerName : "",
     workers_dev_subdomain: subdomain,
     ops_base_url: opsBase,
+    ops_deploy_ok: opsDeployed,
     kv_namespace_id: kvId,
     updated_at: new Date().toISOString(),
   };
   await fs.mkdir(path.join(root, "state"), { recursive: true });
   await fs.writeFile(path.join(root, "state", "infra.json"), JSON.stringify(infra, null, 2) + "\n", "utf8");
-  logLine(`完成：网站地址 ${pagesUrl} ｜ 运营后台 ${opsBase}/admin`);
+  logLine(opsDeployed ? `完成：网站地址 ${pagesUrl} ｜ 运营后台 ${opsBase}/admin` : `完成：网站地址 ${pagesUrl}（运营后台未部署，网站功能正常）`);
   return infra;
 }
 

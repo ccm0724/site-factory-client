@@ -310,13 +310,14 @@ test("walkMaterialFiles: content/materials/assets/ 里的官网抓取图要计�
   }
 });
 
-test("client_infra workers.dev 失败时提示 Pages/KV 已成功、缺的是账户级子域权限", async () => {
+test("client_infra 子域/运营后台失败均降级为警告，网站照常上线", async () => {
   const src = await fs.readFile(path.join(ROOT_DIR, "client-template/scripts/client_infra.mjs"), "utf8");
-  const seg = src.match(/开通 workers\.dev 子域[\s\S]{0,500}/);
-  assert.ok(seg, "workers.dev error site must exist");
-  assert.ok(seg[0].includes("workers.dev 子域权限"), "error must explain Pages/KV succeeded and the account-level subdomain permission is the gap");
-  assert.ok(seg[0].includes("Workers Admin"), "error must mention the Admin role for the 2026 permission model");
-  assert.ok(seg[0].includes("连接 Cloudflare 授权"), "error must point users to re-run the Cloudflare OAuth");
+  assert.ok(!src.includes('explainCfError("开通 workers.dev 子域"'), "subdomain failure must soft-pass, not throw — the site (Pages) does not depend on it");
+  assert.ok(src.includes("运营后台将跳过部署，网站照常上线"), "subdomain failure must warn and continue");
+  assert.ok(src.includes("Workers Admin"), "warning must cite the Admin requirement from the official docs");
+  assert.ok(src.includes("跳过，网站照常上线"), "ops worker deploy failure must skip instead of throwing (write permission is missing on some accounts)");
+  assert.ok(src.includes("ops_deploy_ok"), "infra.json must record whether the ops worker was deployed");
+  assert.ok(src.includes('ops_base_url: opsBase'), "ops_base_url stays empty when the ops worker was skipped so downstream scripts degrade quietly");
 });
 
 test("client_infra 优先使用授权时预建的 workers.dev 子域，工作流透传该 Secret", async () => {
