@@ -18,6 +18,8 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # 开通页一键授权时已用 OAuth 令牌预建 KV 命名空间，凭这个 ID 直接用（自动授权的 Token 可能没有 KV 权限）
+      CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
       CF_ENABLED: "1"
       OPS_ADMIN_KEY: ${{ secrets.OPS_ADMIN_KEY }}
       OPS_GH_TOKEN: ${{ secrets.OPS_GH_TOKEN }}
