@@ -1220,7 +1220,8 @@ export async function applyBrandAssets(root, report, assets = report.assets_list
   }
   if (doc.contents === null) doc.contents = doc.createNode({});
   doc.set("brand_assets", next);
-  await fs.writeFile(profilePath, String(doc), "utf8");
+  // lineWidth: 0 禁止折叠长值成多行——Python 管线的 lib_yaml.py 只认单行标量（同 onboard_intake）
+  await fs.writeFile(profilePath, doc.toString({ lineWidth: 0 }), "utf8");
   return { file: "content/profile.yaml", brand_assets: next };
 }
 

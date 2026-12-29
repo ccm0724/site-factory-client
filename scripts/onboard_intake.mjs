@@ -1120,7 +1120,9 @@ export async function applyPlan(root, plan) {
   // 中文填写的字段已被自动翻译成目标语言：把译文写回（仅当配置里仍是中文原值时才覆盖，幂等）
   const localizedApplied = applyLocalizedChangesToDoc(doc, Array.isArray(plan?.localized?.changes) ? plan.localized.changes : []);
   applied += localizedApplied.length;
-  const next = String(doc);
+  // lineWidth: 0 禁止 yaml 库把长值折叠成多行——下游 Python 管线的 lib_yaml.py 是严格单行
+  // 解析器，不认折叠续行（实测长俄语描述触发 "unexpected indent at line N" 建站失败）
+  const next = doc.toString({ lineWidth: 0 });
   if (next !== raw) await fs.writeFile(file, next, "utf8");
   return { file: "client.config.yaml", applied, changed: next !== raw };
 }
