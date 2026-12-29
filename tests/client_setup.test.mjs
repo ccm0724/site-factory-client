@@ -319,3 +319,11 @@ test("client_infra workers.dev 失败时提示 Pages/KV 已成功、缺的是账
   assert.ok(seg[0].includes("连接 Cloudflare 授权"), "error must point users to re-run the Cloudflare OAuth");
 });
 
+test("client_infra 优先使用授权时预建的 workers.dev 子域，工作流透传该 Secret", async () => {
+  const infra = await fs.readFile(path.join(ROOT_DIR, "client-template/scripts/client_infra.mjs"), "utf8");
+  assert.ok(infra.includes("CF_WORKERS_SUBDOMAIN"), "client_infra must accept the pre-created subdomain via a repo secret");
+  assert.ok(infra.includes("使用授权时预建的 workers.dev 子域"), "the preset branch must log and skip all subdomain API calls (the long-lived token may lack that permission)");
+  const wf = await fs.readFile(path.join(ROOT_DIR, "client-template/.github/workflows/client-setup.yml"), "utf8");
+  assert.ok(wf.includes("CF_WORKERS_SUBDOMAIN: ${{ secrets.CF_WORKERS_SUBDOMAIN }}"), "client-setup workflow must pass the preset subdomain env to client_infra");
+});
+

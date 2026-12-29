@@ -139,28 +139,36 @@ export async function setupInfra({ root = DEFAULT_ROOT, env = process.env } = {}
   }
 
   // 3) workers.dev subdomain (account-level)
+  // 开通页「一键授权」已在授权现场用 OAuth 令牌预建好子域，通过仓库 Secret CF_WORKERS_SUBDOMAIN 传入名字
+  // （自动授权的长期 Token 在部分账号怎么换组都拿不到账户级子域权限；手工 Token / 老仓库没有该 Secret 时仍走下面的自建逻辑）。
+  const presetSubdomain = String(process.env.CF_WORKERS_SUBDOMAIN || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
   let subdomain = "";
-  const sub = await cfFetch(token, "GET", `/accounts/${accountId}/workers/subdomain`);
-  if (sub.ok && sub.data?.result?.subdomain) {
-    subdomain = sub.data.result.subdomain;
+  if (presetSubdomain) {
+    subdomain = presetSubdomain;
+    logLine(`使用授权时预建的 workers.dev 子域：${presetSubdomain}`);
   } else {
-    const candidate = sanitizeSubdomain(project);
-    const attempts = [candidate, `${candidate}-${Math.floor(1000 + Math.random() * 9000)}`];
-    let lastErr = null;
-    for (const name of attempts) {
-      const put = await cfFetch(token, "PUT", `/accounts/${accountId}/workers/subdomain`, { subdomain: name });
-      if (put.ok && put.data?.result?.subdomain) {
-        subdomain = put.data.result.subdomain;
-        break;
+    const sub = await cfFetch(token, "GET", `/accounts/${accountId}/workers/subdomain`);
+    if (sub.ok && sub.data?.result?.subdomain) {
+      subdomain = sub.data.result.subdomain;
+    } else {
+      const candidate = sanitizeSubdomain(project);
+      const attempts = [candidate, `${candidate}-${Math.floor(1000 + Math.random() * 9000)}`];
+      let lastErr = null;
+      for (const name of attempts) {
+        const put = await cfFetch(token, "PUT", `/accounts/${accountId}/workers/subdomain`, { subdomain: name });
+        if (put.ok && put.data?.result?.subdomain) {
+          subdomain = put.data.result.subdomain;
+          break;
+        }
+        lastErr = put;
       }
-      lastErr = put;
+      if (!subdomain)
+        throw new Error(
+          explainCfError("开通 workers.dev 子域", lastErr) +
+            "（说明：前面的 Pages 项目和 KV 命名空间都成功了，说明 Token 本身有效；走到这里说明仓库 Secrets 里没有预建子域名（CF_WORKERS_SUBDOMAIN），且这个 Token 也没有账户级 workers.dev 子域权限——2026 新权限模型下这个设置要「Workers Admin」角色才覆盖。回开通页重新点「连接 Cloudflare 授权」拿新 Token（授权流程会用 OAuth 令牌预建子域并写入 Secret）；手工建 Token 的话在 Workers 权限里勾「Workers Admin」，或勾旧模型的「Workers Scripts 编辑」。）",
+        );
+      logLine(`已开通 workers.dev 子域：${subdomain}`);
     }
-    if (!subdomain)
-      throw new Error(
-        explainCfError("开通 workers.dev 子域", lastErr) +
-          "（注意：前面的 Pages 项目和 KV 命名空间都成功了，说明 Token 本身有效，缺的是账户级 workers.dev 子域权限——2026 新权限模型下这个设置要「Workers Admin」角色才覆盖，脚本部署用的「Workers Editor」不够。回开通页重新点「连接 Cloudflare 授权」拿新 Token（授权流程已实测这项权限）；手工建 Token 的话在 Workers 权限里勾「Workers Admin」，或勾旧模型的「Workers Scripts 编辑」。）",
-      );
-    logLine(`已开通 workers.dev 子域：${subdomain}`);
   }
 
   // 4) write wrangler config and deploy worker
