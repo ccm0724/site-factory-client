@@ -1,8 +1,9 @@
 {
   "version": 1,
-  "generated_at": "2026-12-29T11:24:25.972Z",
+  "generated_at": "2026-12-29T13:10:05.008Z",
   "files": [
     ".workbuddy/skills/site-factory-ops/SKILL.md",
+    "AGENTS.md",
     "assets/site-factory-tools.js",
     "content/industry-skeletons/industrial-equipment.yaml",
     "content/industry-skeletons/logistics-manufacturing.yaml",

@@ -227,7 +227,7 @@ glossary: []
 - **手动补跑一次发布**：Actions → **daily publish** → Run workflow。
 - **手动写一篇**：Actions → **content factory** → Run workflow（`topic` 保持 `auto` 即可；`website_url` 填客户官网会先更新事实库）。
 - **忘了后台地址**：打开仓库 `state/infra.json` 里的 `ops_base_url`，后面加 `/admin`。
-- **遇到问题 / 想让 agent 帮你改**：把仓库拉到本地，用 WorkBuddy 打开这个仓库文件夹——技能 `site-factory-ops` 已内置在 `.workbuddy/skills/` 里会自动生效；对它说「我是 Site Factory 客户，帮我改 xxx / 查 xxx」并附上仓库地址即可。它只会在**你本人已登录的** GitHub / Cloudflare / Google 账号里操作；需要登录或付款时会停下来让你自己来，不会索要密码或密钥。不用 WorkBuddy 的话，其他 agent 也可以直接读 `.workbuddy/skills/site-factory-ops/SKILL.md` 照着做。
+- **遇到问题 / 想让 agent 帮你改**：把仓库拉到本地，用 WorkBuddy 打开这个仓库文件夹——技能 `site-factory-ops` 已内置在 `.workbuddy/skills/` 里会自动生效；对它说「我是 Site Factory 客户，帮我改 xxx / 查 xxx」并附上仓库地址即可。它只会在**你本人已登录的** GitHub / Cloudflare / Google 账号里操作；需要登录或付款时会停下来让你自己来，不会索要密码或密钥。不用 WorkBuddy 的话，其他 agent 也可以直接读根目录的 `AGENTS.md`（入口速查）和 `.workbuddy/skills/site-factory-ops/SKILL.md`（完整剧本）照着做。
 
 ---
 
