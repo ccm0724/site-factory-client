@@ -165,7 +165,7 @@ export async function setupInfra({ root = DEFAULT_ROOT, env = process.env } = {}
       if (!subdomain)
         throw new Error(
           explainCfError("开通 workers.dev 子域", lastErr) +
-            "（说明：前面的 Pages 项目和 KV 命名空间都成功了，说明 Token 本身有效；走到这里说明仓库 Secrets 里没有预建子域名（CF_WORKERS_SUBDOMAIN），且这个 Token 也没有账户级 workers.dev 子域权限——2026 新权限模型下这个设置要「Workers Admin」角色才覆盖。回开通页重新点「连接 Cloudflare 授权」拿新 Token（授权流程会用 OAuth 令牌预建子域并写入 Secret）；手工建 Token 的话在 Workers 权限里勾「Workers Admin」，或勾旧模型的「Workers Scripts 编辑」。）",
+            "（说明：前面的 Pages 项目和 KV 命名空间都成功了，Token 本身有效，缺的是 workers.dev 子域权限——官方文档确认开通子域（PUT）需要「Workers Admin」或「Workers Scripts Write」权限组，读取只要 Scripts Read。最省事的办法：用浏览器打开 dash.cloudflare.com 点左侧「Workers & Pages」（首次打开会自动创建子域），然后回开通页重新点「连接 Cloudflare 授权」；手工建 Token 的话在 Workers 权限里勾「Workers Scripts 编辑」或「Workers Admin」。）",
         );
       logLine(`已开通 workers.dev 子域：${subdomain}`);
     }
