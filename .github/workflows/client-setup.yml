@@ -31,7 +31,6 @@ jobs:
       DEEPSEEK_BASE: https://api.lk888.ai/api/v1
       RADAR_LLM_MODEL: deepseek-v4.1-flash
       DEEPSEEK_MODEL: deepseek-v4.1-flash
-      SEO_MCP_DIR: ${{ runner.temp }}/google-seo-mcp
     steps:
       - uses: actions/checkout@v4
         with:

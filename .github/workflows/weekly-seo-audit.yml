@@ -36,7 +36,6 @@ jobs:
       DEEPSEEK_MODEL: deepseek-v4.1-flash
       OPS_ADMIN_KEY: ${{ secrets.OPS_ADMIN_KEY }}
       DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
-      SEO_MCP_DIR: ${{ runner.temp }}/google-seo-mcp
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,12 +80,14 @@ jobs:
       - name: Run weekly SEO digest and notify
         if: steps.ctx.outputs.setup_ready == '1' && (env.GOOGLE_CREDENTIALS_JSON != '' || env.GSC_SERVICE_ACCOUNT_JSON != '')
         env:
+          SEO_MCP_DIR: ${{ runner.temp }}/google-seo-mcp
           SEO_MCP_READ_ONLY: "1"
         run: node scripts/seo_weekly_audit.mjs --days 7
 
       - name: AI diagnose and propose title/description fixes
         if: steps.ctx.outputs.setup_ready == '1' && (env.GOOGLE_CREDENTIALS_JSON != '' || env.GSC_SERVICE_ACCOUNT_JSON != '')
         env:
+          SEO_MCP_DIR: ${{ runner.temp }}/google-seo-mcp
           SEO_MCP_READ_ONLY: "1"
           # 低风险（无数字/认证/价格/客户名等事实声明）的措辞优化自动写入 content/seo-overrides.yaml；
           # 需要确认的进钉钉确认页。设为 "0" 可全部改为人工确认。
