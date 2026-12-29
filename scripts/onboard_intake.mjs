@@ -26,6 +26,7 @@ import { parseArgs } from "./lib/site_factory_core.mjs";
 import { collectIntake, DEFAULT_ROOT, MATERIALS_SUBDIR } from "./intake_profile.mjs";
 import { SUPPORTED_LANGS as REGISTRY_LANGS, getLanguage, languageName, nameZh, suffixFor, uiFor } from "./lib/languages.mjs";
 import { missingTrustFields, stripTrustEvidence, trustLedgerFromDraft } from "./lib/trust_intake.mjs";
+import { applyLocalizedChangesToDoc, cjkLocalizeCandidates, translateCjkConfig } from "./lib/translate_config.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const SUPPORTED_LANGS = REGISTRY_LANGS;
@@ -644,20 +645,20 @@ function rulesFromReport(report, now) {
 /* ------------------------------------------------------------------ */
 
 const HOW_CONFIG = "在 client.config.yaml 对应位置填好后提交到 main（会自动重新拆解并继续建站）";
-const HOW_MATERIALS = "把包含这项信息的资料（PPTX/文档/文字/图片）放到 content/materials/ 后提交到 main，或在 client.config.yaml 里直接填好";
+const HOW_MATERIALS = "把包含这项信息的资料（PPTX/文档/文字/图片）放到 content/materials/ 后提交到 main，或在开通页 / client.config.yaml 里直接填好（中文会自动翻译成目标语言）";
 
 const MISSING_DEFS = [
-  ["site.name", "站点/公司展示名", "站点/公司展示名（如 ACME Soluciones Industriales）", HOW_CONFIG],
-  ["site.brand", "品牌短名", "品牌短名（如 ACME，会加在网页标题后面）", HOW_CONFIG],
+  ["site.name", "站点/公司展示名", "站点/公司展示名（如 ACME Soluciones Industriales；可直接填中文，提交后自动翻译）", HOW_CONFIG],
+  ["site.brand", "品牌短名", "品牌短名（如 ACME，会加在网页标题后面；可直接填中文，提交后自动翻译）", HOW_CONFIG],
   ["site.project", "Cloudflare 项目名", "Cloudflare Pages 项目名（小写字母/数字/连字符，需全球唯一）", HOW_CONFIG],
-  ["site.product", "主打产品/品类", "主打产品/品类（用目标语言写，如 bombas industriales）", HOW_MATERIALS],
-  ["site.market", "目标客户/市场", "目标客户/应用市场（用目标语言写，如 plantas de agua en México）", HOW_MATERIALS],
-  ["site.origin", "所在地", "公司/工厂所在地（用目标语言写，如 Monterrey, México）", HOW_MATERIALS],
+  ["site.product", "主打产品/品类", "主打产品/品类（可直接填中文，提交后自动翻译成目标语言；如 bombas industriales）", HOW_MATERIALS],
+  ["site.market", "目标客户/市场", "目标客户/应用市场（可直接填中文，提交后自动翻译成目标语言；如 plantas de agua en México）", HOW_MATERIALS],
+  ["site.origin", "所在地", "公司/工厂所在地（可直接填中文，提交后自动翻译成目标语言；如 浙江杭州 / Monterrey, México）", HOW_MATERIALS],
   ["site.years", "行业年限", "行业年限（大于 0 的数字，如 12）", HOW_MATERIALS],
-  ["facts.lead_time", "交期", "交期（如 15–30 días；必须真实）", HOW_MATERIALS],
-  ["facts.capacity", "产能/业绩", "产能/业绩（如 300+ plantas 或 200+ proyectos；必须真实）", HOW_MATERIALS],
+  ["facts.lead_time", "交期", "交期（如 15–30 天；可直接填中文，必须真实）", HOW_MATERIALS],
+  ["facts.capacity", "产能/业绩", "产能/业绩（如 年产 300 万 m² 或 200+ proyectos；可直接填中文，必须真实）", HOW_MATERIALS],
   ["facts.certification", "认证", "认证（如 ISO 9001；确实没有就按真实情况写，不要编）", HOW_MATERIALS],
-  ["facts.response", "技术响应时间", "技术响应时间（如 24 h；必须真实）", HOW_MATERIALS],
+  ["facts.response", "技术响应时间", "技术响应时间（如 24 小时；可直接填中文，必须真实）", HOW_MATERIALS],
 ];
 
 function proposedValue(proposed, field) {
@@ -692,6 +693,49 @@ export async function buildOnboardPlan(options = {}) {
   });
   const report = intake.report;
   const warnings = [...(report.warnings || [])];
+
+  // ---- 中文填写 → 自动翻译成目标语言（用户缺项直接填中文也能建站） ----
+  const localized = { lang: "", model: "", changes: [], rejected: [], skipped: "", error: "" };
+  const langForTranslate = SUPPORTED_LANGS.includes(lang) ? lang : "";
+  if (langForTranslate) {
+    localized.lang = langForTranslate;
+    if (options.llm === false && typeof options.translate !== "function") {
+      const pendingCjk = cjkLocalizeCandidates(existingConfig);
+      if (pendingCjk.length) {
+        warnings.push(
+          `检测到用中文填写的字段（${pendingCjk.map((item) => item.field).join("、")}），但已关闭 AI（--no-llm），未自动翻译；请改写为目标语言`,
+        );
+      }
+    } else {
+      const t = await translateCjkConfig({
+        config: existingConfig,
+        lang: langForTranslate,
+        env: options.env || process.env,
+        fetchImpl: options.fetchImpl,
+        translate: typeof options.translate === "function" ? options.translate : null,
+      });
+      localized.model = t.model || "";
+      localized.changes = t.changes;
+      localized.rejected = t.rejected;
+      localized.skipped = t.skipped;
+      localized.error = t.error;
+      if (t.skipped === "no-key") {
+        warnings.push(
+          `检测到用中文填写的字段（${t.candidates.map((item) => item.field).join("、")}），但未配置 AI 翻译密钥（XINGHE_API_KEY / DEEPSEEK_API_KEY），已按原文保留；请改写为目标语言后重试`,
+        );
+      } else if (t.skipped === "empty") {
+        warnings.push("中文自动翻译没有返回结果，已按原文保留；请改写为目标语言或重试");
+      } else if (t.skipped === "no-lang") {
+        warnings.push("未设置目标语言（site.lang），中文填写无法自动翻译；请先选择目标语言");
+      }
+      if (t.error) warnings.push(`中文自动翻译失败（已按原文保留）：${t.error}`);
+      if (t.rejected.length) {
+        warnings.push(
+          `中文自动翻译有 ${t.rejected.length} 项未采用：` + t.rejected.map((item) => `${item.field}（${item.reason}）`).join("、"),
+        );
+      }
+    }
+  }
 
   // ---- LLM (optional) ----
   const corpusText = buildCorpusForLlm(intake.texts);
@@ -1008,6 +1052,10 @@ export async function buildOnboardPlan(options = {}) {
       })),
       text_chars: report.totals?.text_chars || 0,
     },
+    localized:
+      localized.changes.length || localized.rejected.length
+        ? { lang: localized.lang, model: localized.model || null, changes: localized.changes, rejected: localized.rejected }
+        : null,
     llm: { used: llmUsed, model: llmModel || null, error: llmError || null },
     warnings,
   };
@@ -1069,6 +1117,9 @@ export async function applyPlan(root, plan) {
     docSetPath(doc, field, entry.value);
     applied += 1;
   }
+  // 中文填写的字段已被自动翻译成目标语言：把译文写回（仅当配置里仍是中文原值时才覆盖，幂等）
+  const localizedApplied = applyLocalizedChangesToDoc(doc, Array.isArray(plan?.localized?.changes) ? plan.localized.changes : []);
+  applied += localizedApplied.length;
   const next = String(doc);
   if (next !== raw) await fs.writeFile(file, next, "utf8");
   return { file: "client.config.yaml", applied, changed: next !== raw };
@@ -1113,6 +1164,10 @@ export function formatPlan(plan, { applied = null } = {}) {
       lines.push(`  · ${field} = ${summarizeValue(field, entry.value)}（${SOURCE_LABELS[entry.source] || entry.source}）`);
     }
   }
+  if (plan.localized?.changes?.length) {
+    lines.push(`中文输入已自动翻译成 ${plan.localized.lang}：`);
+    for (const item of plan.localized.changes) lines.push(`  · ${item.field}：「${item.from}」→「${item.to}」`);
+  }
   if (plan.missing?.length) {
     lines.push(`还缺 ${plan.missing.length} 项（补齐后提交会自动继续建站）：`);
     for (const item of plan.missing) lines.push(`  - [ ] ${item.label}：${item.question}`);
@@ -1154,6 +1209,12 @@ export function renderPlanMarkdown(plan) {
   }
   if (plan.hero) lines.push(`- 首屏主视觉：\`${plan.hero.file}\`（${plan.hero.width}×${plan.hero.height}）`);
   lines.push(`- AI 拆解：${plan.llm?.used ? `已启用（${plan.llm.model || "LLM"}，只采用有原文依据的条目）` : "未启用（仅规则识别）"}`);
+  if (plan.localized?.changes?.length) {
+    lines.push(
+      `- 中文输入已自动翻译成 \`${plan.localized.lang}\`：` +
+        plan.localized.changes.map((item) => `\`${item.field}\`「${item.from}」→「${item.to}」`).join("；"),
+    );
+  }
   lines.push("");
 
   const entries = Object.entries(plan.proposed || {});

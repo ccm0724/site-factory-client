@@ -21,6 +21,7 @@ import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { normalizeLanguageEntries } from "./add_language.mjs";
 import { resolveGeminiConfig } from "./lib/gemini.mjs";
 import { extractTrustBlock, upsertTrustBlock } from "./lib/trust_intake.mjs";
+import { persistTranslatedConfig, translateCjkConfig } from "./lib/translate_config.mjs";
 import {
   SUPPORTED_LANGS,
   languageName,
@@ -513,6 +514,36 @@ export async function runClientSetup(options = {}) {
     report.ok = false;
     report.errors.push(loaded.error);
     return report;
+  }
+  // 中文填写 → 自动翻译成目标语言（极简/详细模式里客户直接填中文也能建站；check-only 不调用 LLM、不写文件）
+  if (!args.checkOnly) {
+    const cfgLang = text(loaded.config?.site?.lang);
+    if (cfgLang) {
+      const localized = await translateCjkConfig({
+        config: loaded.config,
+        lang: cfgLang,
+        env: options.env || process.env,
+        fetchImpl: options.fetchImpl,
+        translate: typeof options.translate === "function" ? options.translate : null,
+      });
+      if (localized.changes.length) {
+        const saved = await persistTranslatedConfig(root, localized.changes);
+        report.steps.push(
+          `中文填写自动翻译成 ${cfgLang}：${localized.changes.map((item) => item.field).join("、")}${saved.changed ? "" : "（未写回 client.config.yaml）"}`,
+        );
+      }
+      if (localized.skipped === "no-key") {
+        report.warnings.push("检测到用中文填写的字段，但未配置 AI 翻译密钥（XINGHE_API_KEY / DEEPSEEK_API_KEY），已按原文保留；请直接改成目标语言");
+      } else if (localized.skipped === "empty") {
+        report.warnings.push("中文自动翻译没有返回结果，已按原文保留；请直接改成目标语言或重跑");
+      }
+      if (localized.error) report.warnings.push(`中文自动翻译失败（已按原文保留）：${localized.error}`);
+      if (localized.rejected.length) {
+        report.warnings.push(
+          `中文自动翻译有 ${localized.rejected.length} 项未采用：` + localized.rejected.map((item) => `${item.field}（${item.reason}）`).join("、"),
+        );
+      }
+    }
   }
   const images = (await walkFiles(path.join(root, "content", "materials")))
     .filter((rel) => IMAGE_EXTS.has(path.extname(rel).toLowerCase()));
