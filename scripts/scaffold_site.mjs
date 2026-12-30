@@ -58,6 +58,8 @@ import {
   isRtl,
   timezoneFor,
 } from "./lib/languages.mjs";
+import { THEMES, renderSiteCss, resolveTheme } from "./lib/site_design.mjs";
+import { localizeSiteCopy } from "./lib/copy_localize.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -248,10 +250,18 @@ export function resolveLayout(skeleton, locale, override) {
   return [...layout];
 }
 
+export const STAT_VALUE_SOFT_LIMIT = 16;
+
 export function renderFactCards(facts, labels) {
   return FACT_KEYS.map((key) => {
     const label = labels?.[key] || key;
-    return `      <div class="stat rv" data-fact="${key}"><b>${escapeHtml(facts[key])}</b><span>${escapeHtml(label)}</span></div>`;
+    const value = String(facts[key] ?? "").trim();
+    // 设计规则：事实值必须短。超长值（常见于把整句/带前缀的产能写进 value）
+    // 用 is-long 降字号并允许换行，禁止撑破大数字卡片。
+    const valueTag = value.length > STAT_VALUE_SOFT_LIMIT
+      ? `<b class="is-long">${escapeHtml(value)}</b>`
+      : `<b>${escapeHtml(value)}</b>`;
+    return `      <div class="stat rv" data-fact="${key}">${valueTag}<span>${escapeHtml(label)}</span></div>`;
   }).join("\n");
 }
 
@@ -288,101 +298,17 @@ export function resolveFacts({ facts = {}, locale = {}, params = {}, mode = "str
   return { facts: resolved, filled, labelOverrides };
 }
 
-function renderCss(primary, accent) {
-  return `
-  :root{--deep:#0b2239;--deep2:#123a5c;--primary:${primary};--accent:${accent};
-    --ink:#1a2f45;--soft:#5b7188;--line:#e1eaf2;--bg:#f7fafc;--white:#fff;--radius:14px;
-    --shadow:0 6px 24px rgba(11,34,57,.08)}
-  *{margin:0;padding:0;box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
-  .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
-  a{color:var(--primary)}
-  header.nav{background:var(--white);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50;box-shadow:0 2px 10px rgba(11,34,57,.05)}
-  .nav .wrap{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;flex-wrap:wrap;gap:10px}
-  .logo{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--deep)}
-  .logo .mark{width:42px;height:42px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--deep2));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px}
-  .logo b{font-size:18px;line-height:1.2}
-  .logo small{display:block;font-size:11px;color:var(--soft);font-weight:400}
-  nav.menu{display:flex;gap:24px;flex-wrap:wrap;align-items:center}
-  nav.menu a{text-decoration:none;color:var(--ink);font-size:15px;font-weight:500}
-  nav.menu a:hover{color:var(--primary)}
-  .nav-cta{background:var(--accent);color:#fff !important;padding:9px 20px;border-radius:999px;font-weight:600}
-  .hero{background:var(--deep);color:#fff;padding:86px 0 96px;position:relative;overflow:hidden}
-  .hero .hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
-  .hero::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(105deg,rgba(11,34,57,.96),rgba(18,58,92,.86) 52%,rgba(18,120,190,.5))}
-  .hero .wrap{position:relative;z-index:2}
-  .hero .kicker{display:inline-block;border:1px solid rgba(255,255,255,.38);background:rgba(255,255,255,.12);padding:5px 15px;border-radius:999px;font-size:13px;letter-spacing:1px;margin-bottom:18px}
-  .hero h1{font-size:38px;line-height:1.25;max-width:760px;margin-bottom:16px}
-  .hero p{color:#c9def0;max-width:640px;font-size:17px;margin-bottom:30px}
-  .hero .btns{display:flex;gap:14px;flex-wrap:wrap}
-  .btn{display:inline-block;text-decoration:none;padding:13px 28px;border-radius:999px;font-weight:600;font-size:15px}
-  .btn-primary{background:var(--accent);color:#fff}
-  .btn-ghost{border:1.5px solid rgba(255,255,255,.55);color:#fff}
-  .stats{margin-top:-44px;position:relative;z-index:2}
-  .stats .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px}
-  .stat{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;text-align:center;border:1px solid var(--line)}
-  .stat b{display:block;font-size:28px;color:var(--deep)}
-  .stat span{font-size:13.5px;color:var(--soft)}
-  section{padding:64px 0}
-  .sec-head{text-align:center;margin-bottom:38px}
-  .sec-head .kicker{display:inline-block;font-size:12.5px;letter-spacing:2px;color:var(--primary);background:rgba(18,120,190,.1);padding:5px 14px;border-radius:999px;margin-bottom:10px}
-  .sec-head h2{font-size:29px;color:var(--deep)}
-  .sec-head p{color:var(--soft);max-width:640px;margin:8px auto 0}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px}
-  .prod{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
-  .prod .ph{height:190px;display:flex;align-items:center;justify-content:center;background:#0b0f14;padding:14px}
-  .prod .ph img{max-width:100%;max-height:100%;object-fit:contain}
-  .prod .bd{padding:20px 22px 24px}
-  .prod h3{font-size:17px;color:var(--deep);margin-bottom:6px}
-  .prod .tag{display:inline-block;font-size:12px;background:rgba(18,120,190,.1);color:var(--deep2);border-radius:999px;padding:2px 11px;margin-bottom:10px}
-  .prod ul{list-style:none;font-size:13.5px;color:var(--soft)}
-  .prod ul li{padding:3px 0 3px 20px;position:relative}
-  .prod ul li::before{content:"▸";position:absolute;left:2px;color:var(--primary)}
-  .prod .more{display:inline-block;margin-top:12px;color:var(--primary);font-weight:600;font-size:14px;text-decoration:none}
-  .tech-sec{background:linear-gradient(180deg,#eef5fb,#f7fafc)}
-  .faq-sec .faq{max-width:820px;margin:0 auto}
-  .faq details{background:var(--white);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin-bottom:12px;overflow:hidden}
-  .faq summary{cursor:pointer;padding:16px 20px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px}
-  .faq summary::-webkit-details-marker{display:none}
-  .faq summary::after{content:"+";font-size:20px;color:var(--primary)}
-  .faq details[open] summary::after{display:none}
-  .faq .ans{padding:0 20px 16px;font-size:14.5px;color:var(--soft)}
-  .contact{display:grid;grid-template-columns:1fr 1.2fr;gap:32px;align-items:start}
-  @media(max-width:820px){.contact{grid-template-columns:1fr}}
-  .cinfo{background:linear-gradient(135deg,var(--deep),var(--deep2));border-radius:var(--radius);color:#fff;padding:30px}
-  .cinfo h3{font-size:20px;margin-bottom:12px}
-  .cinfo p{color:#c9def0;font-size:14.5px;margin-bottom:8px}
-  .cinfo .hl{color:#fff;font-weight:600}
-  .cinfo a{color:#fff}
-  form{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:28px}
-  label{display:block;font-size:13.5px;font-weight:600;margin:14px 0 6px;color:var(--deep)}
-  input,textarea{width:100%;padding:11px 14px;border:1.5px solid var(--line);border-radius:10px;font-size:14.5px;font-family:inherit;background:#fbfdfe}
-  input:focus,textarea:focus{outline:none;border-color:var(--primary)}
-  .submit{margin-top:18px;width:100%;background:var(--accent);color:#fff;border:none;padding:14px;border-radius:999px;font-size:16px;font-weight:700;cursor:pointer}
-  .note{font-size:12px;color:var(--soft);margin-top:10px;text-align:center}
-  footer{background:var(--deep);color:#9db9cf;padding:34px 0;font-size:13.5px;text-align:center}
-  footer .wrap p{margin:4px 0}
-  .stats.stats-inline{margin-top:0;background:var(--deep);padding:0 0 34px}
-  .stats.stats-inline .stat{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);box-shadow:none}
-  .stats.stats-inline .stat b{color:#fff}
-  .stats.stats-inline .stat span{color:#c9def0}
-  .svc{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px 22px}
-  .svc .num,.step .num{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--deep2));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;margin-bottom:14px}
-  .svc h3,.step h3{font-size:17px;color:var(--deep);margin-bottom:6px}
-  .svc p,.step p{font-size:14px;color:var(--soft)}
-  .svc.ind .num{background:rgba(18,120,190,.12);color:var(--deep2)}
-  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px}
-  .step{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px 22px}
-  [dir="rtl"] body{font-family:"Segoe UI",Tahoma,Arial,sans-serif}
-  [dir="rtl"] .hero .kicker,[dir="rtl"] .sec-head .kicker{letter-spacing:0}
-  [dir="rtl"] .prod ul li{padding:3px 20px 3px 0}
-  [dir="rtl"] .prod ul li::before{left:auto;right:2px}
-  @media(max-width:640px){.hero h1{font-size:29px}.hero{padding:64px 0 80px}}
-`;
+function renderCss(primary, accent, theme) {
+  return renderSiteCss({ primary, accent, theme });
 }
 
-export function renderSiteTemplate({ skeleton, lang, params, facts, primary = "#127bbf", accent = "#12b287", email = "", phone = "", footerYear = new Date().getFullYear(), factLabels = {}, layout, heroImage = "img/banner1.jpg" } = {}) {
+export function renderSiteTemplate({ skeleton, lang, params, facts, primary = "#127bbf", accent = "#12b287", email = "", phone = "", footerYear = new Date().getFullYear(), factLabels = {}, layout, heroImage = "img/banner1.jpg", theme, copy } = {}) {
+  const activeTheme = resolveTheme(theme || skeleton?.theme);
+  const copyOverride = copy && typeof copy === "object" ? copy : {};
+  const override = (key, fallback) => {
+    const raw = copyOverride[key];
+    return typeof raw === "string" && raw.trim() ? escapeHtml(raw.trim()) : fallback;
+  };
   const langPrefix = String(lang).split("-")[0].toLowerCase();
   const locale = skeleton.locales[langPrefix];
   if (!locale) throw new Error(`行业骨架 ${skeleton.id} 不支持语言 ${lang}（可选: ${Object.keys(skeleton.locales).join(", ")}）`);
@@ -395,9 +321,11 @@ export function renderSiteTemplate({ skeleton, lang, params, facts, primary = "#
   const dirAttr = isRtl(lang) ? ' dir="rtl"' : "";
   const brand = rawParams.brand;
   const initials = String(brand).replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join("") || "SF";
-  const title = text(locale.title);
-  const description = text(locale.meta_description);
-  const h1 = text(locale.hero_title);
+  const title = override("title", text(locale.title));
+  const description = override("meta_description", text(locale.meta_description));
+  const h1 = override("hero_title", text(locale.hero_title));
+  const heroTextFinal = override("hero_text", text(locale.hero_text));
+  const kickerFinal = override("kicker", text(locale.kicker));
   if (stripTags(h1).length < 20) {
     throw new Error(`首屏 H1 过短（需 >= 20 字符），请补充 --product / --market: ${stripTags(h1)}`);
   }
@@ -502,17 +430,31 @@ ${navLinks}
     ? text(locale.hero_image_alt)
     : `${escapeHtml(brand)} — ${escapeHtml(rawParams.product)}`;
 
-  const heroBlock = () => `<!-- HERO -->
-<div class="hero" id="top" data-skeleton="hero" data-hero-image="${escapeHtml(heroImagePath)}">
-  <img class="hero-bg" src="${escapeHtml(heroImagePath)}" alt="${heroAlt}" fetchpriority="high" decoding="async">
-  <div class="wrap">
-    <span class="kicker">${text(locale.kicker)}</span>
-    <h1>${h1}</h1>
-    <p>${text(locale.hero_text)}</p>
-    <div class="btns">
-      <a href="#${escapeHtml(sectionId("contact"))}" class="btn btn-primary" data-track="rfq_cta">${text(locale.cta_primary)}</a>
-      <a href="#${escapeHtml(secondaryTarget)}" class="btn btn-ghost">${text(locale.cta_secondary)}</a>
+  const heroInner = `    <div class="hero-copy">
+      <span class="kicker">${kickerFinal}</span>
+      <h1>${h1}</h1>
+      <p>${heroTextFinal}</p>
+      <div class="btns">
+        <a href="#${escapeHtml(sectionId("contact"))}" class="btn btn-primary" data-track="rfq_cta">${text(locale.cta_primary)}</a>
+        <a href="#${escapeHtml(secondaryTarget)}" class="btn btn-ghost">${text(locale.cta_secondary)}</a>
+      </div>
+    </div>`;
+  const heroImageTag = `  <img class="hero-bg" src="${escapeHtml(heroImagePath)}" alt="${heroAlt}" fetchpriority="high" decoding="async">`;
+  const heroBlock = () => activeTheme.hero === "split"
+    ? `<!-- HERO -->
+<div class="hero hero--split" id="top" data-skeleton="hero" data-hero-image="${escapeHtml(heroImagePath)}" data-theme="${escapeHtml(activeTheme.id)}">
+  <div class="wrap hero-grid">
+${heroInner}
+    <div class="hero-media">
+${heroImageTag}
     </div>
+  </div>
+</div>`
+    : `<!-- HERO -->
+<div class="hero hero--immersive" id="top" data-skeleton="hero" data-hero-image="${escapeHtml(heroImagePath)}" data-theme="${escapeHtml(activeTheme.id)}">
+${heroImageTag}
+  <div class="wrap">
+${heroInner}
   </div>
 </div>`;
 
@@ -573,20 +515,19 @@ ${cardGrid(items, cardClass)}
   const processBlock = () => editorialSection({ type: "process", items: locale.process || [], cardClass: "step", listClass: "steps" });
 
   const advantagesBlock = () => {
-    const advantageCards = (locale.advantages || []).map((item) => `      <div class="prod rv">
-        <div class="bd">
-          <h3>${escapeHtml(item.title)}</h3>
-          <p style="font-size:14.5px;color:var(--soft)">${escapeHtml(item.text)}</p>
-        </div>
+    const advantageCards = (locale.advantages || []).map((item, index) => `      <div class="pillar rv">
+        <span class="num">${String(index + 1).padStart(2, "0")}</span>
+        <h3>${escapeHtml(item.title)}</h3>
+        <p>${escapeHtml(item.text)}</p>
       </div>`).join("\n");
-    return `<section id="${escapeHtml(sectionId("advantages"))}" class="tech-sec">
+    return `<section id="${escapeHtml(sectionId("advantages"))}" class="tech-sec" data-section="advantages">
   <div class="wrap">
     <div class="sec-head rv">
       <span class="kicker">${text(sec.advantages?.kicker)}</span>
       <h2>${text(sec.advantages?.title)}</h2>
       <p>${text(sec.advantages?.text)}</p>
     </div>
-    <div class="grid">
+    <div class="pillars">
 ${advantageCards}
     </div>
   </div>
@@ -670,9 +611,9 @@ ${faqItems}
 <meta name="twitter:image" content="https://${escapeHtml(domain)}/${escapeHtml(heroImage)}">
 <link rel="canonical" href="https://${escapeHtml(domain)}/">
 ${jsonLd}
-<style>${renderCss(primary, accent)}</style>
+<style>${renderCss(primary, accent, activeTheme.id)}</style>
 </head>
-<body>
+<body data-theme="${escapeHtml(activeTheme.id)}">
 ${header}
 
 ${bodyBlocks}
@@ -681,7 +622,7 @@ ${footer}
 </body>
 </html>
 `;
-  return { html, locale, layout: activeLayout };
+  return { html, locale, layout: activeLayout, theme: activeTheme.id };
 }
 
 export function factsYamlBlock({
@@ -796,6 +737,10 @@ export async function scaffoldSite(options) {
     phone = "",
     assetsFrom,
     heroImage = "img/banner1.jpg",
+    theme,
+    copy,
+    autoCopy = true,
+    copyAsk,
     force = false,
     registerConfig = true,
     writeOnboarding = true,
@@ -913,9 +858,31 @@ export async function scaffoldSite(options) {
     throw new Error(`首屏主视觉底图过小（${heroImageSize} 字节 < ${HERO_IMAGE_MIN_BYTES}）：${heroImageRel}；请换成清晰大图（建议 ≥1600px 宽 JPG/WebP 实拍产品/工厂/场景图）`);
   }
 
-  const { html, layout: activeLayout } = renderSiteTemplate({
+  // 文案本地化：默认在配置了星核广场 Key 时，让模型按目标语言重写标题/首屏标题/首屏副标题
+  // （骨架占位符直插会出现俄语第二格等变格错误）；严格校验长度/脚本/不得出现新数字，失败即回退骨架原文。
+  const activeTheme = resolveTheme(theme || skeleton.theme);
+  let resolvedCopy = copy && typeof copy === "object" ? copy : null;
+  let copyStatus = resolvedCopy ? { status: "manual" } : { status: "skipped", reason: "autoCopy disabled" };
+  if (!resolvedCopy && autoCopy) {
+    const localized = await localizeSiteCopy({
+      skeleton, locale, lang, params, theme: activeTheme.id, ask: copyAsk,
+    });
+    copyStatus = { status: localized.status, ...(localized.reason ? { reason: localized.reason } : {}), ...(localized.model ? { model: localized.model } : {}) };
+    if (localized.ok && localized.copy) {
+      resolvedCopy = localized.copy;
+      try {
+        await fs.mkdir(path.join(root, "state"), { recursive: true });
+        await fs.writeFile(
+          path.join(root, "state", "copy_overrides.json"),
+          JSON.stringify({ site, lang, generated_at: new Date().toISOString(), model: localized.model || "", copy: localized.copy }, null, 2) + "\n",
+          "utf8",
+        );
+      } catch { /* 记录失败不影响建站 */ }
+    }
+  }
+  const { html, layout: activeLayout, theme: activeThemeId } = renderSiteTemplate({
     skeleton, lang, params, facts: resolvedFacts, primary, accent, email, phone,
-    factLabels: labelOverrides, layout, heroImage: heroImageRel,
+    factLabels: labelOverrides, layout, heroImage: heroImageRel, theme: activeTheme.id, copy: resolvedCopy || undefined,
   });
   const templateId = locale.template_id || `template-c-${resolvedIndustry}`;
 
@@ -926,7 +893,9 @@ export async function scaffoldSite(options) {
     lang,
     template: templateId,
     layout: activeLayout,
+    theme: activeThemeId,
     hero_image: heroImageRel,
+    copy_status: copyStatus,
     ...(heroProvenance ? { hero_provenance: heroProvenance } : {}),
     ...(industryMatch ? { industry_match: industryMatch } : {}),
     files: {},
@@ -1042,13 +1011,14 @@ export async function scaffoldSite(options) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2), ["json", "force", "help", "fill-missing", "list-industries"]);
+  const args = parseArgs(process.argv.slice(2), ["json", "force", "help", "fill-missing", "list-industries", "no-llm-copy"]);
   if (args.help) {
     console.log([
       "用法: node scripts/scaffold_site.mjs --site <id> --domain <domain> --lang <语言代码> [--industry <id>|auto] --brand ... --product ... --market ... --origin ... --years ... --lead-time ... --capacity ... --certification ... --response ... [--fill-missing]",
       "      node scripts/scaffold_site.mjs --list-industries [--json]     列出行业骨架、适用行业与区块架构",
       `      支持的语言: ${SUPPORTED_LANGS.join(" / ")}`,
       "可选: --sector \"<行业描述>\"（配合 --industry auto 自动匹配骨架）、--layout hero,trust_strip,services,faq,contact（按站点覆盖区块顺序）、--hero-image img/banner1.jpg|auto（首屏主视觉底图：显式文件名必须存在于素材目录或 sites/<id>/img/；auto 使用 state/intake_report.json 从官网/上传资料里选出的最佳主视觉）、--assets-from content/materials/assets",
+      `设计主题: --theme ${Object.keys(THEMES).join("|")}（默认按骨架声明，未声明用 industrial）；--no-llm-copy 关闭大模型文案本地化（无 XINGHE_API_KEY 时自动跳过）`,
     ].join("\n"));
     return;
   }
@@ -1077,6 +1047,8 @@ async function main() {
   const result = await scaffoldSite({
     root,
     site: args.site,
+    theme: args.theme,
+    autoCopy: !args["no-llm-copy"],
     name: args.name,
     domain: args.domain,
     lang: args.lang || "es-MX",

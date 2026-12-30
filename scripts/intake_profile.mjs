@@ -27,6 +27,7 @@ import { parseDocument } from "yaml";
 import { parseArgs } from "./lib/site_factory_core.mjs";
 import { extractPdfText, extractPdfJpegs } from "./lib/pdf_text.mjs";
 import { extractTrustDraft } from "./lib/trust_intake.mjs";
+import { curateAssetsWithVision } from "./lib/vision_assets.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -277,9 +278,17 @@ export function extractPage(html, pageUrl) {
     if (rel.includes("icon") && !rel.includes("apple-touch-icon-precomposed")) icons.push({ url: href, rel });
   }
   // <img> and <source>
-  for (const tag of source.match(/<(?:img|source)\b[^>]*>/gi) || []) {
+  for (const match of source.matchAll(/<(?:img|source)\b[^>]*>/gi)) {
+    const tag = match[0];
     const attrs = parseAttributes(tag);
-    const hint = [attrs.class, attrs.id, attrs.alt].filter(Boolean).join(" ");
+    // 附近容器（轮播/横幅区）的 class/id 往往比图片自身更能说明用途：banImg / swiper-slide / banner …
+    const before = source.slice(Math.max(0, match.index - 600), match.index);
+    const nearTokens = [];
+    for (const m of before.matchAll(/<(?:div|section|ul|li|figure|a)\b[^>]*?(?:class|id)\s*=\s*["']([^"']+)["']/gi)) {
+      nearTokens.push(m[1]);
+    }
+    const nearHint = nearTokens.slice(-2).join(" ");
+    const hint = [attrs.class, attrs.id, attrs.alt, nearHint].filter(Boolean).join(" ").slice(0, 240);
     const srcsetBest = parseSrcset(attrs.srcset || attrs["data-srcset"], baseUrl)[0]?.url;
     const lazy = attrs["data-src"] || attrs["data-original"] || attrs["data-lazy-src"] || attrs["data-lazy"];
     const primary = attrs.src && !/^data:/i.test(attrs.src) ? attrs.src : "";
@@ -335,12 +344,14 @@ export function classifyRole({ filename = "", alt = "", hint = "", source = "", 
   const s = `${filename} ${alt} ${hint}`.toLowerCase();
   const ratio = width && height ? width / height : 0;
   const text = `${alt} ${hint} ${filename}`.toLowerCase();
+  if (/favicon|(^|[\s_\-\/.])(icon|ico|arrow|btn|button|sprite|qrcode|qr[-_]?code|share|wechat|weixin|weibo|douyin|play|close|search|menu|loading|spacer|pixel)([\s_\-\/.]|$)/.test(filename.toLowerCase())) return "icon";
   if (/(^|[^a-z])logo([^a-z]|$)|brand[-_]?mark|site[-_]?logo|公司标志|商标/.test(text) && !/banner/.test(text)) return "logo";
   if (width && height && width <= 420 && height <= 420 && ratio >= 0.6 && ratio <= 1.8 && !alt && source !== "og") return "logo";
   if (/certificat|certificad|certificado|chung[-_ ]?nhan|chứng nhận|证书|award|iso[-_ ]?\d/.test(s)) return "certificate";
-  if (source === "og" || /hero|banner|cover|slide|main[-_]?visual|key[-_]?visual|主视觉|首屏|\bkv\b/.test(s)) return "hero";
-  if (/factory|plant\b|planta|f[aá]brica|workshop|production|producci[oó]n|manufactur|产线|车间|工厂|nha[-_ ]?may|nhà máy|xưởng|warehouse|almac[eé]n|kho b[aã]i|showroom/.test(s)) return "factory";
-  if (/product|producto|produit|san[-_ ]?pham|sản phẩm|sku|membrane|membrana|màng|pump|bomba|bơm|valve|v[aá]lvula|filter|filtro|lọc|设备|产品|catalog/.test(s)) return "product";
+  // 首屏/轮播大图常见命名：banImg / swiper / slider / carousel / focus / banner / hero / cover …
+  if (source === "og" || /hero|banner|banimg|ban[-_]?img|cover|slide|swiper|slider|carousel|jssor|flexslider|main[-_]?visual|key[-_]?visual|主视觉|首屏|轮播|焦点|\bkv\b/.test(s)) return "hero";
+  if (/factory|plant\b|planta|f[aá]brica|workshop|production|producci[oó]n|manufactur|facility|aerial|drone|产线|车间|工厂|厂区|航拍|nha[-_ ]?may|nhà máy|xưởng|warehouse|almac[eé]n|kho b[aã]i|showroom/.test(s)) return "factory";
+  if (/product|producto|produit|san[-_ ]?pham|sản phẩm|sku|cpimg|product[-_]?img|membrane|membrana|màng|pump|bomba|bơm|valve|v[aá]lvula|filter|filtro|lọc|设备|产品|catalog/.test(s)) return "product";
   if (ratio >= 1.4 && width >= 1200) return "scene";
   if (width && height && width <= 400 && height <= 400) return "logo";
   return "other";
@@ -355,6 +366,7 @@ export function scoreAsset(asset) {
   else if (asset.role === "factory") score += 3;
   else if (asset.role === "scene") score += 2;
   else if (asset.role === "product") score += 1;
+  else if (asset.role === "icon") score -= 12;
   else if (asset.role === "logo") score -= 8;
   else if (asset.role === "certificate") score -= 4;
   if (asset.width >= 1920) score += 3;
@@ -365,6 +377,14 @@ export function scoreAsset(asset) {
   if (asset.bytes >= 40 * 1024 && asset.bytes <= 1500 * 1024) score += 2;
   if (asset.alt) score += 1;
   if (/factory|plant|planta|f[aá]brica|production|产线|车间|工厂|nhà máy|nha[-_ ]?may/.test(`${asset.alt || ""} ${asset.filename || asset.file || ""}`.toLowerCase())) score += 2;
+  // 大模型视觉审片结果优先于启发式：直接以 hero_score 拉开差距
+  if (asset.vision && typeof asset.vision.hero_score === "number") {
+    let visionScore = asset.vision.hero_score;
+    if (asset.vision.embedded_text && asset.vision.text_script && asset.vision.text_script !== "none") visionScore -= 2;
+    if (asset.vision.has_people) visionScore -= 0.5;
+    if (asset.vision.usable === false) visionScore -= 8;
+    score = Math.round(visionScore * 10) + score * 0.01;
+  }
   return score;
 }
 
@@ -380,7 +400,8 @@ export function heroEligible(asset) {
   const ratio = asset.width / asset.height;
   if (ratio < 1.2 || ratio > 3.2) return { ok: false, reason: `宽高比 ${ratio.toFixed(2)} 不适合首屏横幅（需 1.2–3.2）` };
   if (asset.bytes < HERO_MIN_BYTES) return { ok: false, reason: `文件过小（${asset.bytes}B < ${HERO_MIN_BYTES}B）` };
-  if (asset.role === "logo" || asset.role === "certificate") return { ok: false, reason: `角色为 ${asset.role}` };
+  if (["logo", "certificate", "icon"].includes(asset.role)) return { ok: false, reason: `角色为 ${asset.role}` };
+  if (asset.vision && asset.vision.usable === false) return { ok: false, reason: `大模型审片判定不可用（${asset.vision.role}）` };
   return { ok: true };
 }
 
@@ -391,6 +412,7 @@ export function pickHeroAsset(assets = []) {
     if (heroEligible(asset).ok) eligible.push(asset);
     else rejected += 1;
   }
+  // 有视觉审片结果时按 hero_score 排序；没有则回退到启发式分数
   eligible.sort((a, b) => (scoreAsset(b) - scoreAsset(a)) || (b.width - a.width) || String(a.file).localeCompare(String(b.file)));
   const seen = new Set();
   const candidates = [];
@@ -411,6 +433,7 @@ export function pickHeroAsset(assets = []) {
       sha256: asset.sha256,
       role: asset.role,
       score: scoreAsset(asset),
+      ...(asset.vision ? { vision: asset.vision } : {}),
     });
   }
   return { hero: candidates[0] || null, candidates, rejected_count: rejected };
@@ -834,6 +857,9 @@ export async function collectIntake({
   allowLocal = false,
   fetchImpl = globalThis.fetch,
   log = null,
+  env = process.env,
+  visionAsk = null,
+  enableVision = true,
 } = {}) {
   const assetsDir = path.join(root, ASSETS_SUBDIR);
   const stateDir = path.join(root, "state");
@@ -1079,7 +1105,49 @@ export async function collectIntake({
     asset.score = scoreAsset(asset);
   }
   assets.sort((a, b) => (b.score - a.score) || (b.width - a.width) || String(a.file).localeCompare(String(b.file)));
+
+  // 大模型视觉审片（可选）：挑真正适合首屏的厂区/场景图（排除带外文标语的围栏照等），
+  // 并把产品图匹配到具体 SKU。无 Key/失败自动跳过，启发式规则兜底。
+  let curation = { ok: false, status: "skipped", reason: "enableVision=false" };
+  if (enableVision && assets.length) {
+    let products = [];
+    try {
+      const raw = JSON.parse(await fs.readFile(path.join(root, "state", "vision_products.json"), "utf8"));
+      if (Array.isArray(raw)) products = raw.filter((p) => p && p.sku && p.name);
+    } catch { /* 没有产品清单：只做主视觉审片 */ }
+    if (!products.length) {
+      try {
+        const profileText = await fs.readFile(path.join(root, "content", "profile.yaml"), "utf8");
+        const profileDoc = parseDocument(profileText).toJS() || {};
+        const keys = profileDoc?.positioning?.key_products;
+        if (Array.isArray(keys)) {
+          products = keys.map((name, idx) => ({ sku: `p${idx + 1}`, name: String(name || "") })).filter((p) => p.name);
+        }
+      } catch { /* 没有 profile 时只做主视觉审片 */ }
+    }
+    try {
+      curation = await curateAssetsWithVision({
+        root, assets, products, site: site || "", lang: env?.SITE_LANG || "", env, ask: visionAsk, fetchImpl, log,
+      });
+    } catch (error) {
+      curation = { ok: false, status: "failed", reason: `视觉审片异常：${String(error?.message || error).slice(0, 140)}` };
+    }
+    if (curation && curation.status && curation.status !== "ok") {
+      warnings.push(`大模型素材审片未生效（${curation.reason || curation.status}），已回退启发式选图`);
+    }
+  }
+  for (const asset of assets) {
+    asset.score = scoreAsset(asset);
+  }
+  assets.sort((a, b) => (b.score - a.score) || (b.width - a.width) || String(a.file).localeCompare(String(b.file)));
   manifest = { version: 1, generated_at: new Date().toISOString(), assets };
+  if (curation && curation.ok) {
+    manifest.curation = {
+      version: 1, status: "ok", model: curation.model,
+      best_hero: curation.curation?.best_hero || null,
+      products: curation.curation?.products || [],
+    };
+  }
   await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
 
   const heroPick = pickHeroAsset(assets);
@@ -1140,6 +1208,15 @@ export async function collectIntake({
       manifest: `${ASSETS_SUBDIR}/manifest.json`,
       warnings,
     },
+    curation: curation && curation.status ? {
+      status: curation.status,
+      ...(curation.model ? { model: curation.model } : {}),
+      ...(curation.reason ? { reason: curation.reason } : {}),
+      ...(curation.ok ? {
+        hero: curation.curation?.best_hero || null,
+        products: curation.curation?.products || [],
+      } : {}),
+    } : { status: "skipped" },
     hero: heroPick.hero
       ? {
         ...heroPick.hero,

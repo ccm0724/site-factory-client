@@ -138,6 +138,50 @@ export function auditSkeletonHtml(html, { site = "unknown", baseDir } = {}) {
       "首屏 hero 之后紧跟事实条");
   }
 
+  // ---- 设计质量门禁（design.*）：防止「模板味/排版事故」再次上线 ----
+  const pageLang = (/<html\b[^>]*\blang=["']([^"']+)["']/i.exec(text)?.[1] || "").toLowerCase();
+  const factsTooLong = facts.filter((f) => f.value.length > 24);
+  add("design.trust_values_compact", factsTooLong.length === 0,
+    factsTooLong.length ? `事实值过长（>24 字符）: ${factsTooLong.map((f) => `${f.key}="${f.value}"`).join(" | ")}` : "事实条主值都是短数值（<=24 字符）",
+    "把长句子拆开：value 只留短数值（如 '3 млн комплектов'），说明写 label；构建器会自动降字号但应尽量避免");
+
+  const catalogImgs = [];
+  const prodStarts = [];
+  for (const m of text.matchAll(/<div class="prod\b[^>]*>/gi)) prodStarts.push(m.index);
+  for (let i = 0; i < prodStarts.length; i += 1) {
+    const chunk = text.slice(prodStarts[i], prodStarts[i + 1] ?? prodStarts[i] + 4000);
+    const img = /<div class="ph[^"]*">\s*<img\b[^>]*\bsrc=["']([^"']+)["']/i.exec(chunk);
+    if (img) catalogImgs.push(img[1].trim());
+  }
+  if (catalogImgs.length >= 2) {
+    const unique = new Set(catalogImgs).size;
+    const hero = extractHeroImage(text);
+    const heroSrc = hero ? String(hero.src || "").replace(/^\.\//, "") : "";
+    const heroReused = heroSrc && catalogImgs.some((src) => src.replace(/^\.\//, "") === heroSrc);
+    add("design.catalog_images_varied", unique >= 2 && !heroReused,
+      unique >= 2
+        ? `产品卡使用 ${unique} 张不同图片/共 ${catalogImgs.length} 张卡${heroReused ? "；但复用了首屏主视觉图" : ""}`
+        : `产品卡 ${catalogImgs.length} 张全部使用同一张图（${catalogImgs[0]}）${heroReused ? "，且就是首屏主视觉" : ""}`,
+      "每款产品应有独立产品图（大模型审片/启发式分配），找不到时用其它厂区/场景图轮换，禁止全部回退到头图或首屏图");
+  } else {
+    add("design.catalog_images_varied", true, "产品卡未渲染图片（占位模板或少于 2 张卡），跳过图片多样性检查");
+  }
+
+  if (pageLang && !pageLang.startsWith("zh") && !pageLang.startsWith("ja")) {
+    const withoutStyle = text
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+      .replace(/<div class="demo-badge"[^>]*>[\s\S]*?<\/div>/gi, " ")
+      .replace(/<script(?![^>]*application\/ld\+json)[^>]*>[\s\S]*?<\/script>/gi, " ")
+      .replace(/<a\b[^>]*>\s*[\u4e00-\u9fff]+\s*<\/a>/gi, " ");
+    const cjkMatch = /[\u4e00-\u9fff][\u4e00-\u9fff\s，。、；：（）()·\-—]{0,24}/.exec(withoutStyle);
+    add("design.no_source_language_leak", !cjkMatch,
+      cjkMatch ? `页面（含 JSON-LD/alt）残留中文: "${cjkMatch[0].slice(0, 40)}"` : `页面语言 ${pageLang}，未发现中文残留`,
+      "对外语站清掉中文字符串：公司名用品牌/拉丁公司名，产品/规格/JSON-LD 全部本地化（这是硬伤，会被母语买家立刻识破）");
+  } else {
+    add("design.no_source_language_leak", true, "中文页面或未声明 lang，跳过语言残留检查");
+  }
+
   const failures = checks.filter((c) => !c.ok);
   return { site, ok: failures.length === 0, checks, failures };
 }

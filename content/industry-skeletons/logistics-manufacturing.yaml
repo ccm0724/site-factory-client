@@ -13,6 +13,7 @@ keywords: [logistics, logistic, logistica, logística, logistico, logísticos, l
 supported_langs: [en-US, es-MX, pt-BR, fr-FR, de-DE, ru-RU, ar-SA, tr-TR, id-ID, th-TH, vi-VN, ja-JP, ko-KR]
 # 服务型架构：首屏下方事实条用深色内联样式（stats-inline），不依赖产品目录
 layout: [hero, trust_strip, services, industries, process, advantages, faq, contact]
+theme: editorial
 locales:
   es:
     template_id: template-c-logistics-es
@@ -473,9 +474,9 @@ locales:
   ru:
     template_id: template-c-logistics-ru
     title: "{brand} | {product}"
-    meta_description: "{brand}: {product} для {market}. Услуги, обслуживаемые отрасли, процесс работы, сроки и запрос коммерческого предложения."
+    meta_description: "{brand}: {product}. Назначение: {market}. Услуги, обслуживаемые отрасли, процесс работы, сроки и запрос коммерческого предложения."
     kicker: "ЛОГИСТИКА И КОНТРАКТНОЕ ПРОИЗВОДСТВО · {years}+ ЛЕТ · {origin}"
-    hero_title: "{product} для {market}"
+    hero_title: "{product} — {brand}"
     hero_image_alt: "Логистика и склад {brand} в {origin}"
     hero_text: "{brand} координирует хранение, дистрибуцию и контрактное производство в {origin}: опыт {years}+ лет и единая точка контакта для вашей цепи поставок."
     cta_primary: "Запросить предложение"
@@ -527,7 +528,7 @@ locales:
     facts_labels: {lead_time: "Стандартный срок доставки", capacity: "Операционная мощность", certification: "Контроль качества", response: "Первичный ответ"}
     fact_fallbacks:
       lead_time: {value: "По маршруту", label: "Срок доставки подтверждается в предложении"}
-      capacity: {value: "{years}+ лет", label: "Логистические операции для {product}"}
+      capacity: {value: "{years}+ лет", label: "Логистические операции под задачи клиента"}
       certification: {value: "Контроль по процессам", label: "Процедуры и инспекция на каждом этапе"}
       response: {value: "24 ч", label: "Первичный ответ на запрос (цель)"}
   ar:

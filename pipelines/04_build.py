@@ -40,6 +40,35 @@ def _esc(value):
     return html_lib.escape(str(value if value is not None else ""), quote=True)
 
 
+def _normalize_fact_value(raw):
+    """事实条值清洗：把 'Годовая мощность: 3 млн комплектов' 这类「标签: 数值」还原为短数值；
+    ISO 9001:2015 这类标准号保持原样。与 scripts/client_setup.mjs normalizeFactValue 同规则。"""
+    value = re.sub(r"\s+", " ", str(raw if raw is not None else "")).strip()
+    m = re.match(r"^([^:：]{3,42})[:：]\s*(.{2,42})$", value)
+    if not m:
+        return value
+    left, right = m.group(1).strip(), m.group(2).strip()
+    if re.match(r"^(iso|ce|gb|iec|en|astm|din|api|ul|rohs|reach|fda)\b", left, re.I):
+        return value
+    if not re.search(r"[A-Za-zА-Яа-яЁё\u4e00-\u9fff]{3}", left):
+        return value
+    if not re.search(r"[0-9A-Za-zА-Яа-яЁё]", right):
+        return value
+    return right
+
+
+def _clean_company_name(value, brand):
+    """对外 JSON-LD 的公司名必须是纯拉丁公司名：抓到中文站标题时退回品牌名。"""
+    v = re.sub(r"\s+", " ", str(value if value is not None else "")).strip()
+    if not v:
+        return brand
+    if re.search(r"[\u4e00-\u9fff]", v):
+        return brand
+    if len(v) > 90:
+        return brand
+    return v
+
+
 def _load_site_facts(base=None):
     """Load content/site-facts.yaml → {site_id: entry}; tolerant when the file is absent."""
     path = os.path.join(base or BASE, "content", "site-facts.yaml")
@@ -63,12 +92,13 @@ def _render_trust_strip(site, entry):
         if not isinstance(item, dict):
             continue
         key = str(item.get("key") or "").strip()
-        value = str(item.get("value") or "").strip()
+        value = _normalize_fact_value(item.get("value") or "")
         label = str(item.get("label") or "").strip()
         if not key or not value:
             continue
+        value_html = f'<b class="is-long">{_esc(value)}</b>' if len(value) > 16 else f"<b>{_esc(value)}</b>"
         cards.append(
-            f'<div class="stat rv" data-fact="{_esc(key)}"><b>{_esc(value)}</b><span>{_esc(label)}</span></div>'
+            f'<div class="stat rv" data-fact="{_esc(key)}">{value_html}<span>{_esc(label)}</span></div>'
         )
     if not cards:
         return ""
@@ -948,8 +978,13 @@ def _render_catalog(html, sid, lang):
         for p in act:
             loc = p["i18n"][lang]
             lis = "\n".join(f"            <li>{_esc(b)}</li>" for b in loc.get("bullets", []))
+            fit_cls = " fit-contain" if str(p.get("image_fit") or "") == "contain" else ""
+            img_html = (
+                f'<div class="ph{fit_cls}"><img src="{_esc(p.get("image",""))}" alt="{_esc(loc["name"])}" loading="lazy" decoding="async"></div>'
+                if p.get("image") else ""
+            )
             cards.append(f'''      <div class="prod rv">
-        <div class="ph"><img src="{p.get('image','')}" alt="{_esc(loc['name'])}" loading="lazy"></div>
+        {img_html}
         <div class="bd">
           <span class="tag">{_esc(loc.get('tag',''))}</span>
           <h3>{_esc(loc['name'])}</h3>
@@ -1077,10 +1112,18 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
     is_vi = lang.lower().startswith("vi")
     page_dir = dir_attr(lang)
 
-    # 规格（取 bullets：有冒号/单位的首词当 key）
-    spec_rows = "".join(
-        f"<tr><td>{_esc(b.split(':')[0].strip() if ':' in b else '·')}</td><td>{_esc(b.split(':',1)[1].strip() if ':' in b else b)}</td></tr>"
-        for b in bullets)
+    # 规格表：有冒号（: 或 ：）拆成 key/value 两列；没有冒号的整行跨两列，避免出现孤零零的 "·" 列
+    spec_rows = []
+    for b in bullets:
+        text_b = str(b or "")
+        if ":" in text_b or "：" in text_b:
+            sep = ":" if ":" in text_b else "："
+            key_part, val_part = text_b.split(sep, 1)
+            if key_part.strip() and val_part.strip():
+                spec_rows.append(f"<tr><td>{_esc(key_part.strip())}</td><td>{_esc(val_part.strip())}</td></tr>")
+                continue
+        spec_rows.append(f'<tr><td colspan="2">{_esc(text_b)}</td></tr>')
+    spec_rows = "".join(spec_rows)
 
     desc = " ".join(bullets[:2])
     desc = f"{name}: {desc} {copy.get('product_desc_suffix', '')}".strip()
@@ -1090,7 +1133,8 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
     company = profile.get("company") if isinstance(profile, dict) else {}
     company = company if isinstance(company, dict) else {}
     brand_name = str(company.get("brand") or company.get("name_en") or company.get("name_zh") or _brand_name()).strip()
-    maker_name = str(company.get("name_en") or company.get("name_zh") or brand_name).strip()
+    brand_name = _clean_company_name(brand_name, _brand_name())
+    maker_name = _clean_company_name(company.get("name_en") or brand_name, brand_name)
     jsonld = {
         "@context": "https://schema.org", "@type": "Product",
         "name": name, "image": img, "sku": sku, "description": desc,
@@ -1107,8 +1151,10 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
   .pp-hero .tag{display:inline-block;margin-bottom:12px;font-size:12.5px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 12px;opacity:.9}
   .pp-body{max-width:860px;margin:0 auto;padding:44px 24px 60px;display:grid;grid-template-columns:1fr 1fr;gap:30px}
   @media(max-width:820px){.pp-body{grid-template-columns:1fr}}
-  .pp-img{background:#0b0f14;border-radius:14px;padding:20px;display:flex;align-items:center;justify-content:center}
-  .pp-img img{max-width:100%;max-height:340px;object-fit:contain}
+  .pp-img{background:#f4f6f8;border:1px solid #e2ecf3;border-radius:14px;padding:20px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .pp-img img{max-width:100%;max-height:360px;object-fit:contain}
+  .pp-img.fit-cover{padding:0;min-height:280px}
+  .pp-img.fit-cover img{width:100%;height:100%;max-height:none;min-height:280px;object-fit:cover}
   .pp-spec h2{font-size:19px;color:#0a2a4a;margin:0 0 12px}
   .pp-spec table{width:100%;border-collapse:collapse;font-size:14px}
   .pp-spec td{border:1px solid #e2ecf3;padding:9px 12px}
@@ -1128,8 +1174,10 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
   .pp-hero .tag{display:inline-block;margin-bottom:12px;font-size:12.5px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 12px;opacity:.9}
   .pp-body{max-width:860px;margin:0 auto;padding:44px 24px 60px;display:grid;grid-template-columns:1fr 1fr;gap:30px}
   @media(max-width:820px){.pp-body{grid-template-columns:1fr}}
-  .pp-img{background:#0b0f14;border-radius:14px;padding:20px;display:flex;align-items:center;justify-content:center}
-  .pp-img img{max-width:100%;max-height:340px;object-fit:contain}
+  .pp-img{background:#f4f6f8;border:1px solid #e2ecf3;border-radius:14px;padding:20px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .pp-img img{max-width:100%;max-height:360px;object-fit:contain}
+  .pp-img.fit-cover{padding:0;min-height:280px}
+  .pp-img.fit-cover img{width:100%;height:100%;max-height:none;min-height:280px;object-fit:cover}
   .pp-spec h2{font-size:19px;color:#0b3a34;margin:0 0 12px}
   .pp-spec table{width:100%;border-collapse:collapse;font-size:14px}
   .pp-spec td{border:1px solid #d8e6e1;padding:9px 12px}
@@ -1176,7 +1224,7 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
   </div>
 </div>
 <div class="pp-body">
-  <div class="pp-img rv"><img src="../../{p.get('image','')}" alt="{_esc(name)}" loading="lazy"></div>
+  <div class="pp-img rv{' fit-cover' if str(p.get('image_fit') or '') == 'cover' else ''}"><img src="../../{p.get('image','')}" alt="{_esc(name)}" loading="lazy"></div>
   <div class="pp-spec rv">
     <a class="pp-back" href="{back_href}" style="margin-bottom:14px">{back_txt}</a>
     <h2>{spec_h}</h2>

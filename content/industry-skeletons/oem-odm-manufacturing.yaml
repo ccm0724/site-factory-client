@@ -13,6 +13,7 @@ keywords: [oem, odm, "oem/odm", "oem odm", "private label", "white label", "marc
 supported_langs: [en-US, es-MX, pt-BR, fr-FR, de-DE, ru-RU, ar-SA, tr-TR, id-ID, th-TH, vi-VN, ja-JP, ko-KR]
 # 区块顺序：先给产品目录，再讲 OEM/ODM 能改什么、打样到量产怎么做
 layout: [hero, trust_strip, catalog, services, process, advantages, faq, contact]
+theme: atlas
 locales:
   es:
     template_id: template-c-oem-es
@@ -432,9 +433,9 @@ locales:
   ru:
     template_id: template-c-oem-ru
     title: "{brand} | {product}"
-    meta_description: "{brand}: производитель OEM/ODM {product} для {market}. Собственная торговая марка, индивидуальная упаковка, образцы и контроль качества по партиям. Запросите предложение."
+    meta_description: "{brand} — производитель OEM/ODM. Продукция: {product}. Назначение: {market}. Собственная торговая марка, индивидуальная упаковка, образцы и контроль качества по партиям. Запросите предложение."
     kicker: "ПРОИЗВОДСТВО OEM / ODM · {years}+ ЛЕТ · {origin}"
-    hero_title: "{product} для {market}"
+    hero_title: "{product} — {brand}"
     hero_image_alt: "Производственный цех {brand} в {origin}"
     hero_text: "{brand} разрабатывает и производит {product} в {origin} под вашей маркой или собственной торговой маркой (OEM/ODM): образцы, контроль качества по партиям и экспортная документация."
     cta_primary: "Запросить предложение"
@@ -481,7 +482,7 @@ locales:
     facts_labels: {lead_time: "Стандартный срок производства", capacity: "Мощность завода", certification: "Контроль качества", response: "Первичный технический ответ"}
     fact_fallbacks:
       lead_time: {value: "По заказу", label: "Срок производства подтверждается в предложении"}
-      capacity: {value: "{years}+ лет", label: "Опыт производства {product}"}
+      capacity: {value: "{years}+ лет", label: "Опыт производства и поставок"}
       certification: {value: "Контроль по партиям", label: "Проверка качества каждой партии"}
       response: {value: "24 ч", label: "Первичный технический ответ (цель)"}
   ar:

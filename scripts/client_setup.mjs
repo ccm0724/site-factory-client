@@ -124,6 +124,30 @@ async function readConfigFile(root) {
   return { config: doc, raw };
 }
 
+/** 事实值清洗：把 "Годовая мощность: 3 млн комплектов" 这类「标签: 数值」拆成纯数值，
+ *  标签交给骨架的 facts_labels / 审计兜底；ISO 9001:2015 这类标准号保持原样。 */
+export function normalizeFactValue(raw) {
+  const value = String(raw ?? "").replace(/\s+/g, " ").trim();
+  const m = /^([^:：]{3,42})[:：]\s*(.{2,42})$/.exec(value);
+  if (!m) return value;
+  const left = m[1].trim();
+  const right = m[2].trim();
+  if (/^(iso|ce|gb|iec|en|astm|din|api|ul|rohs|reach|fda)\b/i.test(left)) return value;
+  if (!/[A-Za-zА-Яа-яЁё\u4e00-\u9fff]{3}/.test(left)) return value;
+  if (!/[0-9A-Za-zА-Яа-яЁё]/.test(right)) return value;
+  return right;
+}
+
+/** 对外的公司英文名必须是纯拉丁公司名：抓到中文站标题（如 "产品与技术-浙江开创环保科技股份有限公司"）时退回品牌名。 */
+export function cleanLatinCompanyName(value, fallback) {
+  const v = String(value ?? "").trim();
+  if (!v) return fallback;
+  if (/[\u4e00-\u9fff]/.test(v)) return fallback;
+  if (/产品|技术|首页|官网|公司简介|contact|home/i.test(v) && v.length > 40) return fallback;
+  if (v.length > 90) return fallback;
+  return v;
+}
+
 export function validateConfig(cfg, { root, images = [] } = {}) {
   const errors = [];
   const warnings = [];
@@ -192,7 +216,9 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
     ["certification", "认证（如 ISO 9001；没有请按真实情况填写，不要编造）"],
     ["response", "技术响应时间（如 24 h）"],
   ]) {
-    if (!text(facts[key])) add(`facts.${key} 还没填：${label}（必须真实，会显示在网站首页第二屏）`);
+    const factValue = normalizeFactValue(text(facts[key]));
+    if (!factValue) add(`facts.${key} 还没填：${label}（必须真实，会显示在网站首页第二屏）`);
+    else if (factValue.length > 24) warnings.push(`facts.${key} 的值偏长（${factValue.length} 字符）：首页事实条会缩小字号显示；建议改成短数值（如 "3 млн комплектов"）`);
   }
 
   const websiteUrl = text(cfg.website_url);
@@ -269,14 +295,14 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
       language_review: site.language_review === true,
     },
     facts: {
-      lead_time: text(facts.lead_time),
-      capacity: text(facts.capacity),
-      certification: text(facts.certification),
-      response: text(facts.response),
+      lead_time: normalizeFactValue(text(facts.lead_time)),
+      capacity: normalizeFactValue(text(facts.capacity)),
+      certification: normalizeFactValue(text(facts.certification)),
+      response: normalizeFactValue(text(facts.response)),
     },
     company: {
       name_zh: text(company.name_zh),
-      name_en: text(company.name_en) || name,
+      name_en: cleanLatinCompanyName(text(company.name_en) || name, brand || name),
       location: text(company.location) || origin,
       founded: text(company.founded),
       employees: text(company.employees),
@@ -604,6 +630,14 @@ export async function runClientSetup(options = {}) {
   );
   report.files.push("content/profile.yaml");
 
+  // 给视觉审片用：真实 SKU + 产品名/标签/规格（intake_profile 在审片时读取，用于把产品图匹配到具体 SKU）
+  try {
+    await fs.writeFile(
+      path.join(root, "state", "vision_products.json"),
+      JSON.stringify(clean.products.map((p) => ({ sku: p.sku, name: p.name, tag: p.tag, bullets: p.bullets })), null, 2) + "\n",
+      "utf8",
+    );
+  } catch { /* 非致命 */ }
   const intakeArgs = ["--site", clean.site.id, "--materials", "content/materials", "--json", "--apply"];
   if (clean.website_url) intakeArgs.push("--url", clean.website_url);
   if (process.env.CLIENT_SETUP_OFFLINE === "1") intakeArgs.push("--offline");
@@ -646,15 +680,65 @@ export async function runClientSetup(options = {}) {
     if (asset.source_file) assetBySource.set(path.basename(asset.source_file), asset.file);
     if (asset.file) assetBySource.set(asset.file, asset.file);
   }
+
+  // 素材智能分配：优先用大模型审片结果（state/asset_curation.json / manifest.curation），
+  // 其次按角色挑「非主视觉」的独立图片轮换，绝不把主视觉图复制给所有产品卡。
+  let curation = null;
+  try {
+    curation = JSON.parse(await fs.readFile(path.join(root, "state", "asset_curation.json"), "utf8"));
+  } catch {
+    curation = null;
+  }
+  const visionFilesBySku = new Map();
+  if (curation && curation.status === "ok") {
+    for (const item of curation.products || []) {
+      if (item && item.sku && item.file) visionFilesBySku.set(item.sku, item.file);
+    }
+    report.steps.push(`大模型素材审片：主视觉 ${curation.best_hero?.file || hero.file}（${curation.best_hero?.score ?? "-"} 分），产品图匹配 ${[...visionFilesBySku.values()].length}/${clean.products.length}`);
+  } else if (curation && curation.status && curation.status !== "ok") {
+    report.warnings.push(`大模型素材审片未生效（${curation.reason || curation.status}），产品图按启发式规则分配`);
+  }
+  const assetByFile = new Map(manifestAssets.filter((a) => a.file).map((a) => [a.file, a]));
+  const roleOfFile = (file) => String(assetByFile.get(file)?.vision?.role || assetByFile.get(file)?.role || "");
+  const fitForFile = (file) => {
+    const role = roleOfFile(file);
+    const visualRole = assetByFile.get(file)?.vision?.role || "";
+    return (visualRole === "product_cutout" || role === "product") ? "contain" : "cover";
+  };
+  const heroFile = path.basename(hero.file);
+  const usage = new Map();
+  const takeUnused = (predicate) => {
+    const pool = manifestAssets
+      .filter((a) => a.file && a.file !== heroFile && predicate(a))
+      .filter((a) => !(a.vision && a.vision.usable === false))
+      .map((a) => a.file)
+      .filter((file, idx, arr) => arr.indexOf(file) === idx);
+    if (!pool.length) return null;
+    pool.sort((a, b) => (usage.get(a) || 0) - (usage.get(b) || 0) || a.localeCompare(b));
+    const chosen = pool[0];
+    usage.set(chosen, (usage.get(chosen) || 0) + 1);
+    return chosen;
+  };
   const pickProductImage = (product) => {
     const wanted = text(product.image);
-    if (!wanted) return null;
-    const hit = assetBySource.get(path.basename(wanted)) || assetBySource.get(wanted);
-    if (!hit) {
-      report.warnings.push(`产品 ${product.sku} 指定的图片 ${wanted} 没在 content/materials/ 找到，改用主视觉图`);
-      return null;
+    if (wanted) {
+      const hit = assetBySource.get(path.basename(wanted)) || assetBySource.get(wanted);
+      if (!hit) {
+        report.warnings.push(`产品 ${product.sku} 指定的图片 ${wanted} 没在 content/materials/ 找到，改为自动分配`);
+      } else {
+        usage.set(hit, (usage.get(hit) || 0) + 1);
+        return hit;
+      }
     }
-    return hit;
+    const visionPick = visionFilesBySku.get(product.sku);
+    if (visionPick && assetByFile.has(visionPick) && visionPick !== heroFile) {
+      usage.set(visionPick, (usage.get(visionPick) || 0) + 1);
+      return visionPick;
+    }
+    // 启发式：先挑产品/白底图，再挑厂区/场景图，按使用次数轮换（保证每张卡有独立图）
+    return takeUnused((a) => ["product", "product_cutout", "product_scene"].includes(a.vision?.role) || a.role === "product")
+      || takeUnused((a) => ["factory", "factory_scene", "scene", "hero"].includes(a.vision?.role) || a.role === "factory" || a.role === "scene")
+      || null;
   };
 
   // ------------------------------------------------------------------
@@ -684,6 +768,7 @@ export async function runClientSetup(options = {}) {
         status: p.status === "hidden" || p.status === "discontinued" ? p.status : "active",
         sites: ["*"],
         image: `img/${img}`,
+        image_fit: fitForFile(img),
         i18n: {
           [clean.site.lang]: {
             name: p.name,
