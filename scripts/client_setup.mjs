@@ -381,11 +381,13 @@ function buildGlossaryTerms(clean) {
   return terms;
 }
 
+// lineWidth: 0 禁止 yaml 库把 >80 字符的长值折叠成多行——下游 Python 管线的 lib_yaml.py 是
+// 严格单行解析器，不认折叠续行（长俄语产品描述实测触发 "unexpected indent at line N" 建站失败）
 function writeYaml(objOrHeader, data) {
   if (typeof objOrHeader === "string") {
-    return `${objOrHeader}\n${stringifyYaml(data)}`;
+    return `${objOrHeader}\n${stringifyYaml(data, { lineWidth: 0 })}`;
   }
-  return `${stringifyYaml(objOrHeader)}`;
+  return `${stringifyYaml(objOrHeader, { lineWidth: 0 })}`;
 }
 
 async function buildProfile(clean) {
@@ -597,7 +599,7 @@ export async function runClientSetup(options = {}) {
   const profile = await buildProfile(clean);
   await fs.writeFile(
     path.join(contentDir, "profile.yaml"),
-    "# 企业画像 — 由 scripts/client_setup.mjs 根据 client.config.yaml 生成；改资料请改 client.config.yaml 后重新初始化\n" + stringifyYaml(profile),
+    "# 企业画像 — 由 scripts/client_setup.mjs 根据 client.config.yaml 生成；改资料请改 client.config.yaml 后重新初始化\n" + stringifyYaml(profile, { lineWidth: 0 }),
     "utf8",
   );
   report.files.push("content/profile.yaml");
@@ -662,12 +664,12 @@ export async function runClientSetup(options = {}) {
   const glossary = { version: 1, terms };
   await fs.writeFile(
     path.join(contentDir, "glossary.yaml"),
-    "# 术语表 — 由 client_setup.mjs 根据 client.config.yaml 生成（可手工补充，重跑初始化会覆盖）\n" + stringifyYaml(glossary),
+    "# 术语表 — 由 client_setup.mjs 根据 client.config.yaml 生成（可手工补充，重跑初始化会覆盖）\n" + stringifyYaml(glossary, { lineWidth: 0 }),
     "utf8",
   );
   await fs.writeFile(
     path.join(contentDir, "terminology.yaml"),
-    "# 本地语言术语库 — 由 client_setup.mjs 生成（供关键词研究与写稿）\n" + stringifyYaml(buildTerminology(clean, terms)),
+    "# 本地语言术语库 — 由 client_setup.mjs 生成（供关键词研究与写稿）\n" + stringifyYaml(buildTerminology(clean, terms), { lineWidth: 0 }),
     "utf8",
   );
   report.files.push("content/glossary.yaml", "content/terminology.yaml");
@@ -695,7 +697,7 @@ export async function runClientSetup(options = {}) {
   };
   await fs.writeFile(
     path.join(contentDir, "catalog.yaml"),
-    "# 产品目录 — 由 client_setup.mjs 根据 client.config.yaml 生成\n" + stringifyYaml(catalog),
+    "# 产品目录 — 由 client_setup.mjs 根据 client.config.yaml 生成\n" + stringifyYaml(catalog, { lineWidth: 0 }),
     "utf8",
   );
   report.files.push("content/catalog.yaml");
@@ -753,7 +755,7 @@ export async function runClientSetup(options = {}) {
     path.join(root, "sites.config.yaml"),
     "# 站点配置 — 由 client_setup.mjs 根据 client.config.yaml 生成\n"
       + "# 单域名多语言：同 domain + 同 deploy.project 的其它语言站点写在这里（一个 base_path: /，其余如 /vi-vn/）\n"
-      + stringifyYaml(sitesConfig),
+      + stringifyYaml(sitesConfig, { lineWidth: 0 }),
     "utf8",
   );
   report.files.push("sites.config.yaml");

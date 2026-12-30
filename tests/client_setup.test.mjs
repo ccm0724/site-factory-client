@@ -328,3 +328,19 @@ test("client_infra 优先使用授权时预建的 workers.dev 子域，工作流
   assert.ok(wf.includes("CF_WORKERS_SUBDOMAIN: ${{ secrets.CF_WORKERS_SUBDOMAIN }}"), "client-setup workflow must pass the preset subdomain env to client_infra");
 });
 
+
+test("client_setup 写出的 YAML 禁止长值折叠（Python lib_yaml 只认单行）：回归 zjkchb 二次 unexpected indent", async () => {
+  // 背景：applyPlan/intake_profile 已改 lineWidth:0，但 client_setup 生成的 profile/glossary/terminology/
+  // catalog/sites.config.yaml 同样会被下游 Python 管线用严格单行解析器 lib_yaml.py 读取；
+  // yaml 库默认按 80 列把长俄语产品描述折叠成缩进续行 → 首次构建仍报 ValueError: unexpected indent。
+  const src = await fs.readFile(path.join(ROOT_DIR, "scripts", "client_setup.mjs"), "utf8");
+  const calls = src.split(/\r?\n/).filter((line) => line.includes("stringifyYaml("));
+  assert.ok(calls.length >= 7, `expected the known YAML writers to exist, got ${calls.length}`);
+  for (const line of calls) {
+    assert.ok(line.includes("lineWidth: 0"), `stringifyYaml must disable line folding: ${line.trim()}`);
+  }
+  const { stringify } = await import("yaml");
+  const longRu = "Мембранные модули MBR для очистки сточных вод, глубокая очистка питьевой воды";
+  const out = stringify({ i18n: { ru: { tag: longRu } } }, { lineWidth: 0 });
+  assert.ok(out.includes(longRu), "long value must stay on one line — folding breaks the Python pipeline parser");
+});
