@@ -781,7 +781,12 @@ def validate_site(dst, site):
             failed = ",".join(name for name, ok in checks.items() if not ok)
             raise SystemExit(f"SEO gate failed: {path} ({failed})")
         for href in re.findall(r"(?:href|src)=\"([^\"]+)\"", html, re.I):
-            if href.lower().startswith(("javascript:", "data:")):
+            low = href.lower()
+            if low.startswith("javascript:"):
+                raise SystemExit(f"SEO gate failed: unsafe URL {href} in {path}")
+            # 历史模板把 favicon 内联为 data:image/svg+xml；自包含图标无害，其他 data:
+            # （text/html、脚本载荷等）一律拦截。新模板已改为真实文件 /favicon.svg。
+            if low.startswith("data:") and not low.startswith("data:image/svg+xml"):
                 raise SystemExit(f"SEO gate failed: unsafe URL {href} in {path}")
 
 

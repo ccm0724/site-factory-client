@@ -302,6 +302,11 @@ function renderCss(primary, accent, theme) {
   return renderSiteCss({ primary, accent, theme });
 }
 
+export function faviconSvg({ brand = "", primary = "#127bbf" } = {}) {
+  const initials = String(brand).replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join("") || "SF";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${primary}"/><text x="32" y="43" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="700" fill="#ffffff">${initials}</text></svg>`;
+}
+
 export function renderSiteTemplate({ skeleton, lang, params, facts, primary = "#127bbf", accent = "#12b287", email = "", phone = "", footerYear = new Date().getFullYear(), factLabels = {}, layout, heroImage = "img/banner1.jpg", theme, copy } = {}) {
   const activeTheme = resolveTheme(theme || skeleton?.theme);
   const copyOverride = copy && typeof copy === "object" ? copy : {};
@@ -611,9 +616,10 @@ ${faqItems}
   };
   const bodyBlocks = activeLayout.map((type) => renderers[type]()).join("\n\n");
 
-  // 自包含 SVG favicon（品牌首字母 + 主色），避免浏览器请求 /favicon.ico 404 和空标签图标
-  const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${primary}"/><text x="32" y="43" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="700" fill="#ffffff">${initials}</text></svg>`;
-  const faviconHref = `data:image/svg+xml,${encodeURIComponent(faviconSvg)}`;
+  // 自托管 SVG favicon（品牌首字母 + 主色）写成真实文件 /favicon.svg：
+  // 不再内联 data:image/svg+xml —— data: 链接会被 05_seo 的 validate_site 判为 unsafe URL，
+  // 而且搜索引擎/浏览器抓取站点图标也依赖真实可访问的图标文件。
+  const faviconHref = "/favicon.svg";
   const ogLocale = String(lang || "").replace(/-/g, "_");
 
   const html = `<!DOCTYPE html>
@@ -938,6 +944,8 @@ export async function scaffoldSite(options) {
   await fs.mkdir(siteDir, { recursive: true });
   await fs.writeFile(indexPath, html, "utf8");
   result.files.index = `sites/${site}/index.html`;
+  await fs.writeFile(path.join(siteDir, "favicon.svg"), faviconSvg({ brand, primary }) + "\n", "utf8");
+  result.files.favicon = `sites/${site}/favicon.svg`;
 
   // Copy image assets only (skip provenance manifests in content/materials/assets/).
   try {
