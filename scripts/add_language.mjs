@@ -41,7 +41,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { extractJson, geminiAsk, resolveGeminiConfig } from "./lib/gemini.mjs";
-import { auditSkeletonHtml } from "./audit_skeleton.mjs";
+import { auditLanguageGroup, auditSkeletonHtml } from "./audit_skeleton.mjs";
 import { listIndustrySkeletons, matchIndustry, scaffoldSite } from "./scaffold_site.mjs";
 import { buildFacts } from "./content_facts.mjs";
 import { SUPPORTED_LANGS, marketHint, timezoneFor } from "./lib/languages.mjs";
@@ -215,6 +215,7 @@ export async function loadClientSite(root = DEFAULT_ROOT) {
       phone: asText(site.phone),
       primary: /^#[0-9a-fA-F]{6}$/.test(asText(site.primary_color)) ? asText(site.primary_color) : "#127bbf",
       accent: /^#[0-9a-fA-F]{6}$/.test(asText(site.accent_color)) ? asText(site.accent_color) : "#12b287",
+      theme: asText(site.theme),
       languages: Array.isArray(site.languages) ? site.languages : [],
       language_review: site.language_review === true,
     },
@@ -869,6 +870,7 @@ export async function ensureLanguage(options = {}) {
           },
           primary: asText(client?.site?.primary) || "#127bbf",
           accent: asText(client?.site?.accent) || "#12b287",
+          theme: asText(client?.site?.theme) || undefined,
           email: asText(client?.site?.email),
           phone: asText(client?.site?.phone),
           assetsFrom: "content/materials/assets",
@@ -884,6 +886,18 @@ export async function ensureLanguage(options = {}) {
       const audit = auditSkeletonHtml(html, { site: target.id, baseDir: path.join(root, "sites", target.id) });
       if (!audit.ok) {
         throw new Error(`子站骨架自检未通过：${audit.failures.map((item) => item.detail).join("；")}`);
+      }
+      // 多语言一致性门禁：子站正文必须是目标语言，且不能与主站首页正文几乎相同（防假翻译/判重）
+      const primaryHtmlPath = path.join(root, "sites", asText(primarySite.id), "index.html");
+      if (existsSync(primaryHtmlPath)) {
+        const groupAudit = auditLanguageGroup([
+          { site: asText(primarySite.id), lang: asText(primarySite.lang), basePath: "/", html: await fs.readFile(primaryHtmlPath, "utf8") },
+          { site: target.id, lang: target.lang, basePath: target.base_path, html },
+        ]);
+        if (!groupAudit.ok) {
+          throw new Error(`子站语言质量门禁未通过：${groupAudit.failures.map((item) => `${item.id} — ${item.detail}`).join("；")}`);
+        }
+        if (groupAudit.checks.length) report.steps.push(`语言一致性门禁通过（${target.lang} 目标文字占比与正文相似度均达标）`);
       }
       for (const warning of result.warnings || []) {
         if (!String(warning).includes("img 已存在")) report.warnings.push(String(warning));

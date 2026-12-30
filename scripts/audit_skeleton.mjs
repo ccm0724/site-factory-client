@@ -9,13 +9,18 @@
  * When baseDir is given, the hero image file is checked on disk (exists, inside the site
  * folder, >= 1KB), so a broken or placeholder background fails the audit.
  *
+ * Same-domain multi-language groups (sites.config.yaml) also get group checks:
+ *   design.language_script_match   — page text must be mostly in the target language's script
+ *   design.language_not_duplicate  — language sub-directory page must not repeat the root page's text
+ *
  *   node scripts/audit_skeleton.mjs --site mbr-es-mx --json
  *   node scripts/audit_skeleton.mjs --all --dir dist --json
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "./lib/site_factory_core.mjs";
+import { parse as parseYaml } from "yaml";
+import { normalizeDomain, parseArgs } from "./lib/site_factory_core.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -186,6 +191,186 @@ export function auditSkeletonHtml(html, { site = "unknown", baseDir } = {}) {
   return { site, ok: failures.length === 0, checks, failures };
 }
 
+// ---------------------------------------------------------------------------
+// 多语言同站组门禁（design.language_*）：防止「假翻译」或内容几乎相同的语言页被搜索引擎判重
+//   1) 语言脚本匹配：页面正文必须主要由目标语言文字组成（如 ru-RU 必须是西里尔字母；
+//      机器翻译失败/回退成主语言或英文时，占比会掉到阈值以下）
+//   2) 正文相似度：语言子目录页与主站首页的正文词元 Jaccard 相似度必须低于阈值
+//      （真正翻译成不同语言后，除品牌名/型号/ISO 等外几乎无共同词元；复制源文案则接近 1）
+// ---------------------------------------------------------------------------
+export const MIN_SCRIPT_SHARE = 0.3;
+export const DUPLICATE_TEXT_SIMILARITY = 0.5;
+const MIN_TEXT_LETTERS = 120;
+const MIN_CONTENT_TOKENS = 25;
+
+const SCRIPT_RULES = {
+  cyrillic: { name: "西里尔字母", re: /\p{Script=Cyrillic}/u },
+  arabic: { name: "阿拉伯字母", re: /\p{Script=Arabic}/u },
+  thai: { name: "泰文", re: /\p{Script=Thai}/u },
+  japanese: { name: "日文假名/汉字", re: /[\u3040-\u30ff\u3400-\u9fff]/u },
+  korean: { name: "韩文谚文", re: /[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/u },
+  han: { name: "汉字", re: /\p{Script=Han}/u },
+  latin: { name: "拉丁字母", re: /\p{Script=Latin}/u },
+};
+
+export function expectedScript(lang) {
+  const primary = String(lang || "").toLowerCase().split(/[-_]/)[0];
+  if (["ru", "uk", "bg", "be", "kk", "sr", "mk", "mn"].includes(primary)) return SCRIPT_RULES.cyrillic;
+  if (["ar", "fa", "ur", "ps"].includes(primary)) return SCRIPT_RULES.arabic;
+  if (primary === "th") return SCRIPT_RULES.thai;
+  if (primary === "ja") return SCRIPT_RULES.japanese;
+  if (primary === "ko") return SCRIPT_RULES.korean;
+  if (primary === "zh") return SCRIPT_RULES.han;
+  if (["en", "es", "pt", "fr", "de", "tr", "id", "vi", "it", "nl", "pl", "ms", "tl", "sv", "da", "no", "fi", "cs", "ro", "hu", "es-mx"].includes(primary)) return SCRIPT_RULES.latin;
+  return null;
+}
+
+/** Visible body text: drop head/style/script/svg/comments/tags/entities. */
+export function extractVisibleText(html) {
+  return String(html || "")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function countMatches(text, re) {
+  const global = new RegExp(re.source, "gu");
+  let count = 0;
+  while (global.exec(text)) count += 1;
+  return count;
+}
+
+export function scriptShare(text, rule) {
+  const letters = countMatches(text, /\p{L}/u);
+  if (!letters) return { letters: 0, hits: 0, share: 0 };
+  const hits = countMatches(text, rule.re);
+  return { letters, hits, share: hits / letters };
+}
+
+function contentTokens(text) {
+  const tokens = new Set();
+  const words = String(text || "").toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || [];
+  for (const word of words) {
+    if (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(word)) {
+      for (let i = 0; i < word.length - 1; i += 1) tokens.add(word.slice(i, i + 2));
+    } else {
+      tokens.add(word);
+    }
+  }
+  return tokens;
+}
+
+export function textSimilarity(a, b) {
+  const left = contentTokens(a);
+  const right = contentTokens(b);
+  if (!left.size || !right.size) return 0;
+  let shared = 0;
+  for (const token of left) if (right.has(token)) shared += 1;
+  return shared / (left.size + right.size - shared);
+}
+
+function normalizeBasePath(value) {
+  const raw = String(value || "/").trim().replace(/^\/+|\/+$/g, "");
+  return raw ? `/${raw}/` : "/";
+}
+
+/**
+ * Group-level audit for same-domain language sub-directory sites.
+ * pages: [{ site, lang, basePath, html }] — basePath "/" is the group root (primary language).
+ * Returns { ok, checks, failures }.
+ */
+export function auditLanguageGroup(pages) {
+  const list = (pages || []).filter((p) => p && p.html);
+  const checks = [];
+  const add = (id, ok, detail, remediation) => checks.push({ id, ok, detail, ...(ok ? {} : { remediation }) });
+  if (list.length < 2) return { ok: true, checks, failures: [] };
+  const entries = list.map((p) => {
+    const text = extractVisibleText(p.html);
+    return { site: p.site, lang: p.lang, basePath: normalizeBasePath(p.basePath), text };
+  });
+  const root = entries.find((p) => p.basePath === "/") || entries[0];
+  const rootTokens = contentTokens(root.text);
+
+  for (const page of entries) {
+    const rule = expectedScript(page.lang);
+    if (rule) {
+      const letters = countMatches(page.text, /\p{L}/u);
+      if (letters >= MIN_TEXT_LETTERS) {
+        const stat = scriptShare(page.text, rule);
+        const sharePct = Math.round(stat.share * 100);
+        add(`design.language_script_match:${page.site}`, stat.share >= MIN_SCRIPT_SHARE,
+          `${page.lang} 页面正文 ${rule.name}占比 ${sharePct}%（${stat.hits}/${stat.letters} 字符，下限 ${Math.round(MIN_SCRIPT_SHARE * 100)}%）`,
+          `页面正文必须是目标语言 ${page.lang}（${rule.name}）。翻译失败/回退成源语言或英文时不能上线：清掉该语言缓存后重跑 node scripts/add_language.mjs --lang ${page.lang} --refresh`);
+      }
+    }
+    if (page !== root) {
+      const tokens = contentTokens(page.text);
+      const sameLang = String(page.lang || "").toLowerCase() === String(root.lang || "").toLowerCase();
+      if (sameLang) {
+        add(`design.language_not_duplicate:${page.site}`, false,
+          `子目录 ${page.basePath} 的语言 ${page.lang} 与主站 ${root.site}（${root.lang}）相同，属于同语言重复内容`,
+          "同一语言只能有一个可访问地址（组根一个 base_path: \"/\"，子目录不能重复）");
+        continue;
+      }
+      if (rootTokens.size < MIN_CONTENT_TOKENS || tokens.size < MIN_CONTENT_TOKENS) {
+        add(`design.language_not_duplicate:${page.site}`, true,
+          `正文过短（主站 ${rootTokens.size} / 子站 ${tokens.size} 词元），跳过相似度检查`,
+          "正常首页应含数百词元；正文过短本身会影响收录");
+        continue;
+      }
+      let shared = 0;
+      for (const token of tokens) if (rootTokens.has(token)) shared += 1;
+      const similarity = shared / (rootTokens.size + tokens.size - shared);
+      const pct = Math.round(similarity * 100);
+      add(`design.language_not_duplicate:${page.site}`, similarity < DUPLICATE_TEXT_SIMILARITY,
+        `子站 ${page.site}（${page.lang}）与主站 ${root.site}（${root.lang}）正文相似度 ${similarity.toFixed(2)}（阈值 ${DUPLICATE_TEXT_SIMILARITY}，共同词元 ${shared}）`,
+        `子站正文几乎和主站一样（相似度 ${pct}%），属于「假翻译/重复内容」：重新生成该语言的语言包与子站（node scripts/add_language.mjs --lang ${page.lang} --refresh），确认标题/正文/产品卖点都译成了目标语言`);
+    }
+  }
+  const failures = checks.filter((c) => !c.ok);
+  return { ok: failures.length === 0, checks, failures };
+}
+
+function loadLanguageGroups(root) {
+  const configPath = path.join(root, "sites.config.yaml");
+  if (!fs.existsSync(configPath)) return [];
+  let doc;
+  try {
+    doc = parseYaml(fs.readFileSync(configPath, "utf8"));
+  } catch {
+    return [];
+  }
+  const rawSites = Array.isArray(doc?.sites) ? doc.sites : [];
+  const groups = new Map();
+  for (const raw of rawSites) {
+    const site = String(raw?.id || "").trim();
+    const domain = normalizeDomain(String(raw?.domain || ""));
+    if (!site || !domain) continue;
+    if (!groups.has(domain)) groups.set(domain, []);
+    groups.get(domain).push({ site, lang: String(raw?.lang || ""), basePath: normalizeBasePath(raw?.base_path) });
+  }
+  return [...groups.values()].filter((members) => members.length >= 2);
+}
+
+function resolveGroupHtml(root, dirName, member, rootMember) {
+  const candidates = [];
+  if (dirName === "sites") {
+    candidates.push(path.join(root, "sites", member.site, "index.html"));
+  } else {
+    candidates.push(path.join(root, dirName, member.site, "index.html"));
+    const sub = member.basePath.replace(/^\/+|\/+$/g, "");
+    candidates.push(path.join(root, dirName, rootMember.site, sub, "index.html"));
+  }
+  for (const candidate of candidates) if (fs.existsSync(candidate)) return candidate;
+  return null;
+}
+
 function listSites(root, dirName) {
   const dir = path.join(root, dirName);
   if (!fs.existsSync(dir)) return [];
@@ -201,6 +386,7 @@ function main() {
   const args = parseArgs(process.argv.slice(2), ["json", "all", "help"]);
   if (args.help) {
     console.log("用法: node scripts/audit_skeleton.mjs (--site <id> | --all) [--dir sites|dist] [--path <html>] [--json]");
+    console.log("  --all / --site 模式会同时检查 sites.config.yaml 里同域名多语言组：design.language_script_match（目标语言文字占比）与 design.language_not_duplicate（子站与主站正文相似度）");
     process.exit(0);
   }
   const root = path.resolve(args.root || DEFAULT_ROOT);
@@ -224,6 +410,29 @@ function main() {
     }
     const result = auditSkeletonHtml(fs.readFileSync(target.file, "utf8"), { site: target.site, baseDir: path.dirname(target.file) });
     results.push({ ...result, path: target.file });
+  }
+  // 多语言同站组：语言脚本匹配 + 子语言与主站正文相似度（避免假翻译/重复内容）
+  if (!args.path) {
+    for (const members of loadLanguageGroups(root)) {
+      const rootMember = members.find((m) => m.basePath === "/") || members[0];
+      const pages = [];
+      for (const member of members) {
+        const file = resolveGroupHtml(root, dirName, member, rootMember);
+        if (!file) continue;
+        pages.push({ site: member.site, lang: member.lang, basePath: member.basePath, html: fs.readFileSync(file, "utf8") });
+      }
+      if (pages.length < 2) continue;
+      const groupAudit = auditLanguageGroup(pages);
+      for (const check of groupAudit.checks) {
+        const pageSite = check.id.split(":").pop();
+        const host = results.find((r) => r.site === pageSite) || results.find((r) => r.site === rootMember.site);
+        if (!host) continue;
+        if (host.checks.some((c) => c.id === check.id)) continue;
+        host.checks.push(check);
+        if (!check.ok) host.failures.push(check);
+        host.ok = host.failures.length === 0;
+      }
+    }
   }
   const ok = results.every((r) => r.ok);
   const payload = { ok, dir: dirName, results };

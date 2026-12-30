@@ -611,6 +611,11 @@ ${faqItems}
   };
   const bodyBlocks = activeLayout.map((type) => renderers[type]()).join("\n\n");
 
+  // 自包含 SVG favicon（品牌首字母 + 主色），避免浏览器请求 /favicon.ico 404 和空标签图标
+  const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${primary}"/><text x="32" y="43" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="700" fill="#ffffff">${initials}</text></svg>`;
+  const faviconHref = `data:image/svg+xml,${encodeURIComponent(faviconSvg)}`;
+  const ogLocale = String(lang || "").replace(/-/g, "_");
+
   const html = `<!DOCTYPE html>
 <html lang="${escapeHtml(lang)}"${dirAttr}>
 <head>
@@ -618,6 +623,9 @@ ${faqItems}
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${title}</title>
 <meta name="description" content="${description}">
+<meta name="theme-color" content="${escapeHtml(primary)}">
+<meta property="og:site_name" content="${escapeHtml(brand)}">
+<meta property="og:locale" content="${escapeHtml(ogLocale)}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:type" content="website">
@@ -627,6 +635,7 @@ ${faqItems}
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="https://${escapeHtml(domain)}/${escapeHtml(heroImage)}">
+<link rel="icon" type="image/svg+xml" href="${faviconHref}">
 <link rel="canonical" href="https://${escapeHtml(domain)}/">
 ${jsonLd}
 <style>${renderCss(primary, accent, activeTheme.id)}</style>
@@ -634,7 +643,9 @@ ${jsonLd}
 <body data-theme="${escapeHtml(activeTheme.id)}">
 ${header}
 
+<main id="main">
 ${bodyBlocks}
+</main>
 
 ${footer}
 </body>
