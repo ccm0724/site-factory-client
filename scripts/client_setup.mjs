@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { normalizeLanguageEntries } from "./add_language.mjs";
 import { resolveGeminiConfig } from "./lib/gemini.mjs";
+import { THEMES } from "./lib/site_design.mjs";
 import { extractTrustBlock, upsertTrustBlock } from "./lib/trust_intake.mjs";
 import { persistTranslatedConfig, translateCjkConfig } from "./lib/translate_config.mjs";
 import {
@@ -209,6 +210,11 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
   if (industry === "auto" && !text(site.sector) && !product && !market) {
     add("site.industry 是 auto 时，请填 site.sector（行业描述，例如 bombas y filtración industrial）帮助自动匹配行业骨架");
   }
+  // 设计模板（可选）：留空按行业骨架的默认主题；填了就必须是已登记模板名，避免静默回落工业风
+  const themeKey = text(site.theme).toLowerCase();
+  if (themeKey && !THEMES[themeKey]) {
+    add(`site.theme 填的模板不存在（"${text(site.theme)}"）：可选 ${Object.keys(THEMES).join(" / ")}，或不填（按行业自动选）`);
+  }
 
   for (const [key, label] of [
     ["lead_time", "交期（如 15–30 días）"],
@@ -291,6 +297,7 @@ export function validateConfig(cfg, { root, images = [] } = {}) {
       phone: text(site.phone),
       primary: /^#[0-9a-fA-F]{6}$/.test(text(site.primary_color)) ? text(site.primary_color) : "#127bbf",
       accent: /^#[0-9a-fA-F]{6}$/.test(text(site.accent_color)) ? text(site.accent_color) : "#12b287",
+      theme: THEMES[themeKey] ? themeKey : "",
       languages: languageCheck.entries,
       language_review: site.language_review === true,
     },
@@ -889,6 +896,7 @@ export async function runClientSetup(options = {}) {
   ];
   if (clean.site.email) scaffoldArgs.push("--email", clean.site.email);
   if (clean.site.phone) scaffoldArgs.push("--phone", clean.site.phone);
+  if (clean.site.theme) scaffoldArgs.push("--theme", clean.site.theme);
   const scaffoldRun = runNode(root, "scaffold_site.mjs", scaffoldArgs, { allowFail: true });
   if (scaffoldRun.status !== 0) {
     let message = (scaffoldRun.stderr || scaffoldRun.stdout || "").trim();

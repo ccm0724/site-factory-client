@@ -344,3 +344,14 @@ test("client_setup 写出的 YAML 禁止长值折叠（Python lib_yaml 只认单
   const out = stringify({ i18n: { ru: { tag: longRu } } }, { lineWidth: 0 });
   assert.ok(out.includes(longRu), "long value must stay on one line — folding breaks the Python pipeline parser");
 });
+
+test("validateConfig: site.theme 支持已登记模板，非法值明确报错不静默回落", () => {
+  const base = validConfig();
+  const ok = validateConfig({ ...base, site: { ...base.site, theme: "poster" } }, { root: "/tmp/client", images: ["hero.jpg"] });
+  assert.equal(ok.errors.length, 0, ok.errors.join("; "));
+  assert.equal(ok.clean.site.theme, "poster");
+  const empty = validateConfig(base, { root: "/tmp/client", images: ["hero.jpg"] });
+  assert.equal(empty.clean.site.theme, "");
+  const bad = validateConfig({ ...base, site: { ...base.site, theme: "fancy" } }, { root: "/tmp/client", images: ["hero.jpg"] });
+  assert.ok(bad.errors.some((e) => e.includes("site.theme") && e.includes("poster")), "非法主题必须报错并列出可选项");
+});

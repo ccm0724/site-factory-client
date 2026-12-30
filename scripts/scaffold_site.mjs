@@ -58,7 +58,7 @@ import {
   isRtl,
   timezoneFor,
 } from "./lib/languages.mjs";
-import { THEMES, renderSiteCss, resolveTheme } from "./lib/site_design.mjs";
+import { THEMES, TWO_COL_HEROES, renderSiteCss, resolveTheme } from "./lib/site_design.mjs";
 import { localizeSiteCopy } from "./lib/copy_localize.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -440,23 +440,41 @@ ${navLinks}
       </div>
     </div>`;
   const heroImageTag = `  <img class="hero-bg" src="${escapeHtml(heroImagePath)}" alt="${heroAlt}" fetchpriority="high" decoding="async">`;
-  const heroBlock = () => activeTheme.hero === "split"
-    ? `<!-- HERO -->
-<div class="hero hero--split" id="top" data-skeleton="hero" data-hero-image="${escapeHtml(heroImagePath)}" data-theme="${escapeHtml(activeTheme.id)}">
+  // 双栏主视觉：split / banner / index / poster 共用同一套 DOM（.hero-grid > .hero-copy + .hero-media），版式差异全在主题 CSS；
+  // minimal：标题先行 + 下方通栏实景图；immersive / centered：整幅背景图上的文案区。
+  const heroLayout = activeTheme.hero;
+  const heroClass = `hero--${heroLayout}`;
+  const heroBlock = () => {
+    if (TWO_COL_HEROES.includes(heroLayout)) {
+      return `<!-- HERO -->
+<div class="hero ${heroClass}" id="top" data-skeleton="hero" data-hero-image="${escapeHtml(heroImagePath)}" data-theme="${escapeHtml(activeTheme.id)}">
   <div class="wrap hero-grid">
 ${heroInner}
     <div class="hero-media">
 ${heroImageTag}
     </div>
   </div>
-</div>`
-    : `<!-- HERO -->
-<div class="hero hero--immersive" id="top" data-skeleton="hero" data-hero-image="${escapeHtml(heroImagePath)}" data-theme="${escapeHtml(activeTheme.id)}">
+</div>`;
+    }
+    if (heroLayout === "minimal") {
+      return `<!-- HERO -->
+<div class="hero ${heroClass}" id="top" data-skeleton="hero" data-hero-image="${escapeHtml(heroImagePath)}" data-theme="${escapeHtml(activeTheme.id)}">
+  <div class="wrap">
+${heroInner}
+  </div>
+  <div class="wrap hero-strip">
+${heroImageTag}
+  </div>
+</div>`;
+    }
+    return `<!-- HERO -->
+<div class="hero ${heroClass}" id="top" data-skeleton="hero" data-hero-image="${escapeHtml(heroImagePath)}" data-theme="${escapeHtml(activeTheme.id)}">
 ${heroImageTag}
   <div class="wrap">
 ${heroInner}
   </div>
 </div>`;
+  };
 
   const trustStripBlock = () => `<!-- SKELETON:TRUST_STRIP:START (rendered from content/site-facts.yaml by 04_build.py) -->
 <div class="${escapeHtml(locale.facts_strip_class || "stats")}" data-skeleton="trust-strip" aria-label="${escapeHtml(locale.facts_aria || "Key factory facts")}">

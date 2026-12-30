@@ -22,6 +22,8 @@ site:
   phone: ""              # 选填：联系电话（会显示在网站联系区）
   primary_color: "#127bbf"   # 选填：品牌主色（#RRGGBB），默认蓝色
   accent_color: "#12b287"    # 选填：强调色（#RRGGBB），默认青绿
+  theme: ""                  # 选填：页面模板（留空 = 按行业自动选）。可选：industrial 工业实景 / editorial 编辑分栏 / atlas 硬朗图册 /
+                             #   showcase 居中品牌 / bento 产品优先 / spec 技术规格 / mono 极简黑白 / poster 深色海报 / minimal 留白图文
   languages: []              # 选填：同一个域名下再开其它语言（单域名+语言子目录），例如 [vi-VN] 或 [{ lang: vi-VN, base_path: /vi-vn/ }]
                              #   初始化时会调用 AI（星核广场 Gemini）自动翻译术语/产品/工具文案、生成子站模板与事实库；
                              #   需要在 GitHub Secrets 里配置 XINGHE_API_KEY（没有配就先跳过，之后跑 node scripts/add_language.mjs 补齐）

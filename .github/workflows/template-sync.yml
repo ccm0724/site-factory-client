@@ -1,0 +1,38 @@
+name: template sync
+
+# 模板自动升级：公开模板仓（ccm0724/site-factory-client）发了新版式/脚本修复后，
+# 本仓库每周自动把受管文件同步过来并触发「client setup」重建发布——客户不需要做任何操作。
+# 受管范围见模板仓 .template-manifest.json（scripts/、pipelines/、content/industry-skeletons/ 等）；
+# client.config.yaml、content/materials/、content/drafts/、sites/ 等客户内容永不被覆盖。
+# 想立刻升级：Actions → template sync → Run workflow。
+on:
+  schedule:
+    - cron: "20 1 * * 1"   # 每周一 01:20 UTC（北京时间 09:20）
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: template-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 同步最新模板并触发重建
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEMPLATE_REPO: ccm0724/site-factory-client
+        run: node scripts/template_sync.mjs

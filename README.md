@@ -217,9 +217,11 @@ glossary: []
 | 每周一 09:00 | 搜索周报（点击/曝光/涨跌页/Google 更新）→ AI 生成标题/描述优化 → 低风险自动上线，其余发钉钉确认页 | 看钉钉；点链接选同意/不用改 |
 | 每天 09:00–23:00 每小时 | 把你在钉钉确认页点过「同意」的修改写回并上线 | 无 |
 | 每周四 09:30 | 自动写 1 篇新文章（数字/认证必须有事实出处，校验不过自动返修）→ 上线 | 无 |
+| 每周一 09:20 | **模板自动升级**（template sync）：把最新版式/脚本同步进本仓库并自动重建发布；客户内容文件永不被覆盖 | 无（想立刻升级可在 Actions 手动 Run workflow） |
 | 每次改仓库 | 自动检查代码语法和基础测试 | 无 |
 
 **常用操作：**
+- **换页面模板（可选）**：在 `client.config.yaml` 的 `site.theme` 填一个模板名后提交即可，会自动重建。可选：`industrial` 工业实景 / `editorial` 编辑分栏 / `atlas` 硬朗图册 / `showcase` 居中品牌 / `bento` 产品优先 / `spec` 技术规格 / `mono` 极简黑白 / `poster` 深色海报 / `minimal` 留白图文；留空 = 按行业自动选。
 - **改公司资料 / 上下架产品**：直接在 GitHub 网页里改 `client.config.yaml`（改公司信息、`facts`、`products` 列表：加产品就加一项，下架产品就把那一项删掉或注释掉，至少保留 2 个），点 **Commit changes** 提交到 `main` 即可 —— 仓库会自动触发「client setup」重新生成并发布（约 5–8 分钟，已写好的文章不会丢），不用手动点。也可以把这张表交给 WorkBuddy，让它帮你改。
 - **换图 / 加图**：往 `content/materials/` 上传图片并 Commit，同样会自动重跑初始化。
 - **绑定自己的域名（自动）**：先把域名接入 Cloudflare（Cloudflare 控制台 → 添加站点 → 填域名 → 选 Free → 到注册商把 NS 改成 Cloudflare 给的两个地址，等状态变 Active）→ 然后 Actions → **bind domain** → Run workflow → 填域名（如 `www.yourbrand.com`）。工作流会自动建 DNS、把域名加到 Pages 自定义域名、改好 `site.domain`、刷新 Google 验证标签，并自动重跑「client setup」发布到新域名。域名生效需几分钟到几十分钟，期间网页可能短暂打不开，属于正常。

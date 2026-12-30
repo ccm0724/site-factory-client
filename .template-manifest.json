@@ -1,7 +1,8 @@
 {
   "version": 1,
-  "generated_at": "2026-12-30T06:57:46.564Z",
+  "generated_at": "2026-12-30T07:27:19.076Z",
   "files": [
+    ".github/workflows/template-sync.yml",
     ".workbuddy/skills/site-factory-ops/SKILL.md",
     "AGENTS.md",
     "assets/site-factory-tools.js",
@@ -64,6 +65,7 @@
     "scripts/seo_ai_review.mjs",
     "scripts/seo_apply_reviews.mjs",
     "scripts/seo_weekly_audit.mjs",
+    "scripts/template_sync.mjs",
     "scripts/trust_intake.mjs",
     "tests/client_setup.test.mjs"
   ]
