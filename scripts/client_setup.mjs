@@ -961,11 +961,11 @@ export async function runClientSetup(options = {}) {
     if (pendingKeys.length) {
       const shown = pendingKeys.slice(0, 6).join("、");
       report.warnings.push(
-        `信任台账还缺 ${pendingKeys.length} 项（${shown}${pendingKeys.length > 6 ? " 等" : ""}）：补齐并人工核对后运行 node scripts/trust_intake.mjs --site ${clean.site.id} --confirm；在这之前站点以 noindex 上线（不收录）`,
+        `信任台账还缺 ${pendingKeys.length} 项（${shown}${pendingKeys.length > 6 ? " 等" : ""}）：补齐并人工核对后运行 node scripts/trust_intake.mjs --site ${clean.site.id} --confirm；在这之前只有 /about/ /quality/ /cases/ /factory/ 四个信任页以 noindex 上线（首页/产品/文章正常收录；若联系信息仍是占位示例则全站 noindex 直至替换为真实资料）`,
       );
     } else {
       report.warnings.push(
-        `信任台账必填项已齐，但还没写核验日期：核对后运行 node scripts/trust_intake.mjs --site ${clean.site.id} --confirm（之后 preview 站自动解除 noindex）`,
+        `信任台账必填项已齐，但还没写核验日期：核对后运行 node scripts/trust_intake.mjs --site ${clean.site.id} --confirm（之后 4 个信任页自动解除 noindex，首页/产品/文章不受影响）`,
       );
     }
   }

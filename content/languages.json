@@ -144,7 +144,14 @@
         "trust_factory_location": "Plant location",
         "trust_factory_photos_heading": "Inside the plant",
         "trust_factory_video_heading": "Plant video",
-        "trust_factory_empty": "Factory photos and video are being collected and will be published here."
+        "trust_factory_empty": "Factory photos and video are being collected and will be published here.",
+        "nav_products": "Products",
+        "blog_view_all": "View all articles →",
+        "blog_back": "← All articles",
+        "related_articles": "Related articles",
+        "related_products": "Related products",
+        "other_products": "Other products",
+        "breadcrumb_label": "Breadcrumb"
       }
     },
     {
@@ -289,7 +296,14 @@
         "trust_factory_location": "Ubicación de la planta",
         "trust_factory_photos_heading": "Dentro de la planta",
         "trust_factory_video_heading": "Video de la planta",
-        "trust_factory_empty": "Las fotos y el video de fábrica se están recopilando y se publicarán aquí."
+        "trust_factory_empty": "Las fotos y el video de fábrica se están recopilando y se publicarán aquí.",
+        "nav_products": "Productos",
+        "blog_view_all": "Ver todos los artículos →",
+        "blog_back": "← Todos los artículos",
+        "related_articles": "Artículos relacionados",
+        "related_products": "Productos relacionados",
+        "other_products": "Otros productos",
+        "breadcrumb_label": "Ruta de navegación"
       }
     },
     {
@@ -434,7 +448,14 @@
         "trust_factory_location": "Localização da fábrica",
         "trust_factory_photos_heading": "Dentro da fábrica",
         "trust_factory_video_heading": "Vídeo da fábrica",
-        "trust_factory_empty": "As fotos e o vídeo da fábrica estão sendo reunidos e serão publicados aqui."
+        "trust_factory_empty": "As fotos e o vídeo da fábrica estão sendo reunidos e serão publicados aqui.",
+        "nav_products": "Produtos",
+        "blog_view_all": "Ver todos os artigos →",
+        "blog_back": "← Todos os artigos",
+        "related_articles": "Artigos relacionados",
+        "related_products": "Produtos relacionados",
+        "other_products": "Outros produtos",
+        "breadcrumb_label": "Trilha de navegação"
       }
     },
     {
@@ -579,7 +600,14 @@
         "trust_factory_location": "Localisation de l'usine",
         "trust_factory_photos_heading": "À l'intérieur de l'usine",
         "trust_factory_video_heading": "Vidéo de l'usine",
-        "trust_factory_empty": "Les photos et la vidéo de l'usine sont en cours de collecte et seront publiées ici."
+        "trust_factory_empty": "Les photos et la vidéo de l'usine sont en cours de collecte et seront publiées ici.",
+        "nav_products": "Produits",
+        "blog_view_all": "Voir tous les articles →",
+        "blog_back": "← Tous les articles",
+        "related_articles": "Articles similaires",
+        "related_products": "Produits associés",
+        "other_products": "Autres produits",
+        "breadcrumb_label": "Fil d'Ariane"
       }
     },
     {
@@ -724,7 +752,14 @@
         "trust_factory_location": "Werksstandort",
         "trust_factory_photos_heading": "Im Werk",
         "trust_factory_video_heading": "Werksvideo",
-        "trust_factory_empty": "Werksfotos und -video werden gesammelt und dann hier veröffentlicht."
+        "trust_factory_empty": "Werksfotos und -video werden gesammelt und dann hier veröffentlicht.",
+        "nav_products": "Produkte",
+        "blog_view_all": "Alle Artikel ansehen →",
+        "blog_back": "← Alle Artikel",
+        "related_articles": "Verwandte Artikel",
+        "related_products": "Passende Produkte",
+        "other_products": "Weitere Produkte",
+        "breadcrumb_label": "Brotkrumennavigation"
       }
     },
     {
@@ -869,7 +904,14 @@
         "trust_factory_location": "Расположение завода",
         "trust_factory_photos_heading": "Внутри завода",
         "trust_factory_video_heading": "Видео завода",
-        "trust_factory_empty": "Фото и видео завода собираются и будут опубликованы здесь."
+        "trust_factory_empty": "Фото и видео завода собираются и будут опубликованы здесь.",
+        "nav_products": "Продукция",
+        "blog_view_all": "Все статьи →",
+        "blog_back": "← Все статьи",
+        "related_articles": "Похожие статьи",
+        "related_products": "Сопутствующая продукция",
+        "other_products": "Другая продукция",
+        "breadcrumb_label": "Навигационная цепочка"
       }
     },
     {
@@ -1014,7 +1056,14 @@
         "trust_factory_location": "موقع المصنع",
         "trust_factory_photos_heading": "داخل المصنع",
         "trust_factory_video_heading": "فيديو المصنع",
-        "trust_factory_empty": "تُجمع صور وفيديو المصنع حاليًا وستنشر هنا."
+        "trust_factory_empty": "تُجمع صور وفيديو المصنع حاليًا وستنشر هنا.",
+        "nav_products": "المنتجات",
+        "blog_view_all": "عرض جميع المقالات ←",
+        "blog_back": "→ جميع المقالات",
+        "related_articles": "مقالات ذات صلة",
+        "related_products": "منتجات ذات صلة",
+        "other_products": "منتجات أخرى",
+        "breadcrumb_label": "مسار التنقل"
       }
     },
     {
@@ -1159,7 +1208,14 @@
         "trust_factory_location": "Fabrika konumu",
         "trust_factory_photos_heading": "Fabrikanın içinden",
         "trust_factory_video_heading": "Fabrika videosu",
-        "trust_factory_empty": "Fabrika fotoğrafları ve videosu toplanıyor ve burada yayımlanacak."
+        "trust_factory_empty": "Fabrika fotoğrafları ve videosu toplanıyor ve burada yayımlanacak.",
+        "nav_products": "Ürünler",
+        "blog_view_all": "Tüm yazıları gör →",
+        "blog_back": "← Tüm yazılar",
+        "related_articles": "İlgili yazılar",
+        "related_products": "İlgili ürünler",
+        "other_products": "Diğer ürünler",
+        "breadcrumb_label": "Sayfa yolu"
       }
     },
     {
@@ -1304,7 +1360,14 @@
         "trust_factory_location": "Lokasi pabrik",
         "trust_factory_photos_heading": "Di dalam pabrik",
         "trust_factory_video_heading": "Video pabrik",
-        "trust_factory_empty": "Foto dan video pabrik sedang dikumpulkan dan akan dipublikasikan di sini."
+        "trust_factory_empty": "Foto dan video pabrik sedang dikumpulkan dan akan dipublikasikan di sini.",
+        "nav_products": "Produk",
+        "blog_view_all": "Lihat semua artikel →",
+        "blog_back": "← Semua artikel",
+        "related_articles": "Artikel terkait",
+        "related_products": "Produk terkait",
+        "other_products": "Produk lainnya",
+        "breadcrumb_label": "Jejak navigasi"
       }
     },
     {
@@ -1449,7 +1512,14 @@
         "trust_factory_location": "ที่ตั้งโรงงาน",
         "trust_factory_photos_heading": "ภายในโรงงาน",
         "trust_factory_video_heading": "วิดีโอโรงงาน",
-        "trust_factory_empty": "ภาพถ่ายและวิดีโอโรงงานอยู่ระหว่างการรวบรวมและจะเผยแพร่ที่นี่"
+        "trust_factory_empty": "ภาพถ่ายและวิดีโอโรงงานอยู่ระหว่างการรวบรวมและจะเผยแพร่ที่นี่",
+        "nav_products": "สินค้า",
+        "blog_view_all": "ดูบทความทั้งหมด →",
+        "blog_back": "← บทความทั้งหมด",
+        "related_articles": "บทความที่เกี่ยวข้อง",
+        "related_products": "สินค้าที่เกี่ยวข้อง",
+        "other_products": "สินค้าอื่น ๆ",
+        "breadcrumb_label": "เส้นทางการนำทาง"
       }
     },
     {
@@ -1594,7 +1664,14 @@
         "trust_factory_location": "Địa điểm nhà máy",
         "trust_factory_photos_heading": "Bên trong nhà máy",
         "trust_factory_video_heading": "Video nhà máy",
-        "trust_factory_empty": "Hình ảnh và video nhà máy đang được thu thập và sẽ được đăng tại đây."
+        "trust_factory_empty": "Hình ảnh và video nhà máy đang được thu thập và sẽ được đăng tại đây.",
+        "nav_products": "Sản phẩm",
+        "blog_view_all": "Xem tất cả bài viết →",
+        "blog_back": "← Tất cả bài viết",
+        "related_articles": "Bài viết liên quan",
+        "related_products": "Sản phẩm liên quan",
+        "other_products": "Sản phẩm khác",
+        "breadcrumb_label": "Đường dẫn"
       }
     },
     {
@@ -1739,7 +1816,14 @@
         "trust_factory_location": "工場所在地",
         "trust_factory_photos_heading": "工場内の様子",
         "trust_factory_video_heading": "工場動画",
-        "trust_factory_empty": "工場の写真と動画は現在収集中で、準備ができ次第こちらに掲載します。"
+        "trust_factory_empty": "工場の写真と動画は現在収集中で、準備ができ次第こちらに掲載します。",
+        "nav_products": "製品",
+        "blog_view_all": "すべての記事を見る →",
+        "blog_back": "← 記事一覧",
+        "related_articles": "関連記事",
+        "related_products": "関連製品",
+        "other_products": "その他の製品",
+        "breadcrumb_label": "パンくずリスト"
       }
     },
     {
@@ -1884,7 +1968,14 @@
         "trust_factory_location": "공장 위치",
         "trust_factory_photos_heading": "공장 내부",
         "trust_factory_video_heading": "공장 영상",
-        "trust_factory_empty": "공장 사진과 영상은 수집 중이며 준비되는 대로 이곳에 게시합니다."
+        "trust_factory_empty": "공장 사진과 영상은 수집 중이며 준비되는 대로 이곳에 게시합니다.",
+        "nav_products": "제품",
+        "blog_view_all": "모든 글 보기 →",
+        "blog_back": "← 모든 글",
+        "related_articles": "관련 글",
+        "related_products": "관련 제품",
+        "other_products": "기타 제품",
+        "breadcrumb_label": "브레드크럼"
       }
     }
   ]

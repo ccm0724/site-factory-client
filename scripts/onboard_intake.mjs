@@ -1016,8 +1016,8 @@ export async function buildOnboardPlan(options = {}) {
       auto: preview.autoPaths,
       pending,
       note: pending.length
-        ? "这些信任资料补齐前，站点可以上线但会被 noindex（不收录）；把证书扫描件 / 案例资料 / 工厂照片视频放进 content/materials/，或在 client.config.yaml 的 trust: 里填好，重新提交即可自动起草"
-        : "信任台账必填项已能从现有资料起草齐全；建站后人工核对并运行 node scripts/trust_intake.mjs --site <站点代号> --confirm 写入核验日期即可解除 noindex",
+        ? "这些信任资料补齐前，站点可以上线：首页/产品/文章/工具照常被收录，只有 /about/ /quality/ /cases/ /factory/ 四个信任页暂以 noindex 上线（若联系信息仍是占位示例，则全站 noindex 直至替换为真实资料）；把证书扫描件 / 案例资料 / 工厂照片视频放进 content/materials/，或在 client.config.yaml 的 trust: 里填好，重新提交即可自动起草"
+        : "信任台账必填项已能从现有资料起草齐全；建站后人工核对并运行 node scripts/trust_intake.mjs --site <站点代号> --confirm 写入核验日期，即可解除 4 个信任页的 noindex（首页/产品/文章照常收录）",
     };
   }
 
@@ -1182,7 +1182,7 @@ export function formatPlan(plan, { applied = null } = {}) {
   }
   if (plan.trust) {
     const pending = plan.trust.pending || [];
-    lines.push(`信任台账：自动起草 ${plan.trust.auto?.length || 0} 项，${pending.length ? `还缺 ${pending.length} 项（补齐前上线会被 noindex）` : "必填项已齐（建站后人工核对并 --confirm）"}`);
+    lines.push(`信任台账：自动起草 ${plan.trust.auto?.length || 0} 项，${pending.length ? `还缺 ${pending.length} 项（补齐前仅 4 个信任页 noindex，首页/产品/文章正常收录）` : "必填项已齐（建站后人工核对并 --confirm 解除信任页 noindex）"}`);
     for (const item of pending.slice(0, 6)) lines.push(`  - [ ] ${item.key}：${item.label}`);
   }
   for (const warning of plan.warnings || []) lines.push(`! ${warning}`);
@@ -1250,10 +1250,10 @@ export function renderPlanMarkdown(plan) {
     if (plan.trust.auto?.length) lines.push(`- 已能从官网 / 上传资料自动起草：${plan.trust.auto.join("、")}`);
     else lines.push("- 官网 / 上传资料里暂时没识别到可核验的信任字段");
     if (pending.length) {
-      lines.push(`- 还需要人工补充 / 核验（${pending.length} 项；补齐前站点以 noindex 上线）：`);
+      lines.push(`- 还需要人工补充 / 核验（${pending.length} 项；补齐前仅 /about/ /quality/ /cases/ /factory/ 四个信任页 noindex，其余页面正常收录）：`);
       for (const item of pending) lines.push(`  - [ ] \`${item.key}\`：${item.label}`);
     } else {
-      lines.push("- 必填项已齐：建站后人工核对，再运行 `node scripts/trust_intake.mjs --site <站点代号> --confirm` 写入核验日期");
+      lines.push("- 必填项已齐：建站后人工核对，再运行 `node scripts/trust_intake.mjs --site <站点代号> --confirm` 写入核验日期（解除 4 个信任页的 noindex）");
     }
     if (plan.trust.note) lines.push(`- 说明：${plan.trust.note}`);
     lines.push("");

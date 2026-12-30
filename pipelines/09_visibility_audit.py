@@ -241,8 +241,12 @@ def audit_site(site, routes, all_sites=None, routes_by_site=None):
             )
     expected_urls = set()
     for item in peers:
+        item_dist = site_dist_dir(item, BASE)
         for peer_route in (routes_by_site.get(item["id"]) or {}):
             if peer_route in ("/404.html", "/404"):
+                continue
+            # noindex 页面（未核验的信任页等）不应出现在 sitemap 里，期望集合同步排除
+            if route_is_noindex(item_dist, peer_route):
                 continue
             expected_urls.add(site_url(item, peer_route))
     audit_sitemap(result, group_dir, domain, expected_urls)
@@ -317,24 +321,73 @@ def audit_trust(result, site, dist):
     )
 
     if mode == "preview" and not ev["complete"]:
-        leaked = []
-        total = 0
-        for path in sorted(dist.rglob("*.html")):
-            if path.name == "404.html" or (path.name.startswith("google") and path.name.endswith(".html")):
-                continue
-            total += 1
-            text = path.read_text(encoding="utf-8", errors="replace")
-            if not re.search(r'<meta\s+name=["\']robots["\']', text, re.I):
-                leaked.append(path.relative_to(dist).as_posix())
-        add_check(
-            result,
-            "trust-noindex",
-            "Incomplete preview site is set to noindex",
-            "PASS" if not leaked else "FAIL",
-            10,
-            "Trust",
-            evidence=",".join(leaked[:5]) if leaked else f"{total}/{total} pages noindex",
-        )
+        if ev.get("placeholders"):
+            leaked = []
+            total = 0
+            for path in sorted(dist.rglob("*.html")):
+                if path.name == "404.html" or (path.name.startswith("google") and path.name.endswith(".html")):
+                    continue
+                total += 1
+                text = path.read_text(encoding="utf-8", errors="replace")
+                if not re.search(r'<meta\s+name=["\']robots["\']', text, re.I):
+                    leaked.append(path.relative_to(dist).as_posix())
+            add_check(
+                result,
+                "trust-noindex",
+                "Incomplete preview site is set to noindex",
+                "PASS" if not leaked else "FAIL",
+                10,
+                "Trust",
+                evidence=",".join(leaked[:5]) if leaked else f"{total}/{total} pages noindex",
+            )
+        else:
+            # 仅台账缺项（无占位）：只有未核验的 4 个信任页 noindex，其余页面应保持可收录
+            trust_missing = []
+            unexpected = []
+            trust_seen = 0
+            indexable = 0
+            for path in sorted(dist.rglob("*.html")):
+                if path.name == "404.html" or (path.name.startswith("google") and path.name.endswith(".html")):
+                    continue
+                rel = path.relative_to(dist).as_posix()
+                if rel == "index.html":
+                    route = "/"
+                elif rel.endswith("/index.html"):
+                    route = "/" + rel[: -len("index.html")]
+                else:
+                    route = "/" + rel
+                text = path.read_text(encoding="utf-8", errors="replace")
+                has_noindex = bool(re.search(r'<meta[^>]+robots[^>]+noindex', text, re.I))
+                if route in TRUST_ROUTES:
+                    trust_seen += 1
+                    if not has_noindex:
+                        trust_missing.append(route)
+                elif has_noindex:
+                    unexpected.append(route)
+                else:
+                    indexable += 1
+            ok = not trust_missing and not unexpected
+            if ok:
+                evidence = (
+                    f"{trust_seen}/{len(TRUST_ROUTES)} trust pages noindex, "
+                    f"{indexable} indexable pages open"
+                )
+            else:
+                parts = []
+                if trust_missing:
+                    parts.append("trust pages missing noindex: " + ",".join(trust_missing))
+                if unexpected:
+                    parts.append("indexable pages wrongly noindex: " + ",".join(unexpected[:5]))
+                evidence = "; ".join(parts)
+            add_check(
+                result,
+                "trust-noindex",
+                "Unverified trust pages are noindex while the rest of the site stays indexable",
+                "PASS" if ok else "FAIL",
+                10,
+                "Trust",
+                evidence=evidence,
+            )
 
 
 def page_title_from_html(html):
@@ -346,6 +399,17 @@ def route_path(dist, route):
     if route.endswith("/"):
         return dist / route.strip("/") / "index.html"
     return dist / route.lstrip("/")
+
+
+def route_is_noindex(dist, route):
+    """True when the built page for `route` carries a robots noindex meta in <head>."""
+    path = route_path(dist, route)
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    head = text.split("</head>", 1)[0] if "</head>" in text else text
+    return bool(re.search(r'<meta[^>]+robots[^>]+noindex', head, re.I))
 
 
 def structured_types(blocks):
@@ -510,7 +574,7 @@ def local_llms_target(group_dir, url):
 
 def is_article_route(route):
     return (
-        route not in ("/", "/404", "/404.html")
+        route not in ("/", "/404", "/404.html", "/blog/", "/blog")
         and route not in TRUST_ROUTES
         and not route.startswith(("/products/", "/tools/"))
     )

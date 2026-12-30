@@ -75,10 +75,12 @@ def main():
         enrich_articles(dst, sid, site, passed_by_site.get(sid, []))
         enrich_products(dst, sid, site, sites, routes_by_site)
         enrich_tools(dst, sid, site, sites, routes_by_site)
+        switched = inject_language_switcher(dst, site, cfg["sites"], routes_by_site)
         validate_site(dst, site)
         log.append(
             f"  OK {sid}: base_path={site_base_path(site)} routes={len(routes)}, "
-            "llms.txt, canonical/hreflang gate, JSON-LD, 404"
+            f"llms.txt, canonical/hreflang gate, JSON-LD, 404"
+            + (f", lang-switch={switched}" if switched else "")
         )
 
     # 每个发布组在组根目录写一份 sitemap.xml + robots.txt
@@ -96,6 +98,74 @@ def main():
 
 def xml_text(value):
     return escape(str(value), quote=True)
+
+
+def route_file(dst, route):
+    """Map a site route ("/", "/about/", "/products/x/") to its built HTML file."""
+    rel = str(route or "/").lstrip("/")
+    if not rel:
+        return Path(dst) / "index.html"
+    if str(route).endswith("/"):
+        return Path(dst) / rel / "index.html"
+    return Path(dst) / rel
+
+
+def html_has_noindex(html):
+    head = html.split("</head>", 1)[0] if "</head>" in html else html
+    return bool(re.search(r"<meta[^>]+robots[^>]+noindex", head, re.I))
+
+
+def route_is_noindex(dst, route):
+    path = route_file(dst, route)
+    try:
+        return html_has_noindex(path.read_text(encoding="utf-8"))
+    except OSError:
+        return False
+
+
+def lang_badge(lang):
+    return str(lang or "").replace("_", "-").split("-")[0].upper()
+
+
+def inject_language_switcher(dst, site, sites, routes_by_site):
+    """单域名多语言组：在页头注入可见语言切换器（同路由优先，目标语言没有该页则回其首页）。
+
+    hreflang 只在 <head> 里，用户和爬虫都看不到页面级入口；可见切换器同时改善体验、内链与抓取。
+    链接用 public_path（已含 /vi-vn/ 前缀），无需再做 base_path 改写。
+    """
+    group_root = site.get("group_root") or site["id"]
+    peers = [
+        s for s in sites
+        if (s.get("group_root") or s["id"]) == group_root and s.get("domain") == site.get("domain")
+    ]
+    if len(peers) < 2:
+        return 0
+    routes = routes_by_site.get(site["id"]) or {}
+    changed = 0
+    for route in routes:
+        if route in ("/404.html", "/404"):
+            continue
+        path = route_file(dst, route)
+        if not path.is_file():
+            continue
+        html = path.read_text(encoding="utf-8")
+        if 'class="lang-switch"' in html or '<nav class="menu"' not in html:
+            continue
+        items = []
+        for peer in peers:
+            peer_routes = routes_by_site.get(peer["id"]) or {}
+            target_route = route if (peer["id"] == site["id"] or route in peer_routes) else "/"
+            href = public_path(peer, target_route)
+            code = str(peer["lang"]).replace("_", "-").split("-")[0].lower()
+            current = ' aria-current="true"' if peer["id"] == site["id"] else ""
+            items.append(
+                f'<a href="{xml_text(href)}" hreflang="{xml_text(code)}" lang="{xml_text(code)}"{current}>'
+                f'{xml_text(lang_badge(peer["lang"]))}</a>'
+            )
+        nav = '<nav class="lang-switch" aria-label="Language">' + "".join(items) + "</nav>\n    "
+        path.write_text(html.replace('<nav class="menu"', nav + '<nav class="menu"', 1), encoding="utf-8")
+        changed += 1
+    return changed
 
 
 def route_priority(route):
@@ -182,8 +252,12 @@ def write_sitemap(dst, group, all_sites, routes_by_site):
     ]
     for site in group["sites"]:
         routes = routes_by_site.get(site["id"]) or {}
+        site_dist = site_dist_dir(site, BASE)
         for route in sorted(routes):
             if route == "/404.html":
+                continue
+            # noindex 页面（例如未核验的信任页、占位告警页）不进 sitemap：告诉 Google 收录却禁止索引会互相矛盾
+            if route_is_noindex(site_dist, route):
                 continue
             url = site_url(site, route)
             lastmod = routes[route].get("lastmod") or dt.date.today().isoformat()
@@ -553,6 +627,7 @@ def enrich_articles(dst, sid, site, filenames):
         published = source_fm.get("date") or dt.date.fromtimestamp(source.stat().st_mtime).isoformat()
         brand_name = _brand_name()
         view = trust_view(site, BASE)
+        og_image = _first_image_name(dst)
         article = {
             "@context": "https://schema.org",
             "@type": "Article",
@@ -570,6 +645,15 @@ def enrich_articles(dst, sid, site, filenames):
             },
             "mainEntityOfPage": url,
         }
+        # 富结果/AI 引用：Article 带 image（Google 图文摘要要求）、关键词与栏目
+        if og_image:
+            article["image"] = [site_url(site, f"/img/{og_image}")]
+        kw_value = source_fm.get("keyword") or ""
+        if kw_value:
+            article["keywords"] = kw_value
+        section_value = source_fm.get("cluster") or source_fm.get("topic_cluster") or source_fm.get("intent") or ""
+        if section_value:
+            article["articleSection"] = section_value
         if view["team"]:
             lead = view["team"][0]
             article["reviewedBy"] = {
@@ -583,7 +667,6 @@ def enrich_articles(dst, sid, site, filenames):
             f'<script type="application/ld+json">{json.dumps(article, ensure_ascii=False)}</script>'
             f'<script type="application/ld+json">{json.dumps(breadcrumb, ensure_ascii=False)}</script>',
         )
-        og_image = _first_image_name(dst)
         image_meta = ""
         if og_image:
             image_url = site_url(site, f"/img/{og_image}")

@@ -391,9 +391,9 @@ def main():
         foot_raw = tpl[foot_m.start():]
         foot_end = foot_raw.find("</footer>")
         head_assets = _template_head_assets(tpl[:body_m.end()])
-        head = tpl[body_m.end():head_m.end()] + "\n"
+        head = _fix_inner_nav_anchors(tpl[body_m.end():head_m.end()] + "\n")
         foot = foot_raw[:foot_end + len("</footer>")]
-        foot = _add_trust_footer_links(foot, site["lang"])
+        foot = _fix_inner_nav_anchors(_add_trust_footer_links(foot, site["lang"]))
 
         posts = by_site.get(sid, [])
         domain = site["domain"]
@@ -406,8 +406,13 @@ def main():
             }
         }
 
-        # 3. 逐篇构建文章页
-        cards = []
+        # 3. 逐篇构建文章页：先读全部稿件元数据，用于生成「相关文章」内链
+        site_products = _site_products(sid, lang)
+        product_links = [
+            {"sku": prod["sku"], "name": ploc.get("name", prod["sku"]), "tag": ploc.get("tag", "")}
+            for prod, ploc in site_products
+        ]
+        articles_meta = []
         for fn in posts:
             p = os.path.join(BASE, "content", "drafts", sid, fn)
             md = open(p, encoding="utf-8").read()
@@ -419,22 +424,36 @@ def main():
             kw = fm.get("keyword", "")
             # 日期来自稿件元数据或源稿 mtime，绝不随重建日期漂移。
             date = fm.get("date") or dt.date.fromtimestamp(os.path.getmtime(p)).isoformat()
-
-            art_html = _article_page(head, foot, head_assets, fm, body, sid, lang, domain, date)
-            out = os.path.join(dst, slug, "index.html")
+            articles_meta.append({
+                "path": p, "fm": fm, "body": body, "slug": slug,
+                "title": title, "kw": kw, "date": date,
+            })
+        articles_sorted = sorted(articles_meta, key=lambda a: str(a["date"]), reverse=True)
+        cards = []
+        for art in articles_meta:
+            rel_articles = [
+                {"slug": o["slug"], "title": o["title"], "date": o["date"]}
+                for o in articles_sorted
+                if o["slug"] != art["slug"]
+            ][:3]
+            art_html = _article_page(
+                head, foot, head_assets, art["fm"], art["body"], sid, lang, domain, art["date"],
+                related_articles=rel_articles, related_products=product_links[:2],
+            )
+            out = os.path.join(dst, art["slug"], "index.html")
             os.makedirs(os.path.dirname(out), exist_ok=True)
             open(out, "w", encoding="utf-8").write(art_html)
-            cards.append({"slug": slug, "title": title, "kw": kw, "date": date,
-                          "desc": _excerpt(body, 150)})
-            built.append(f"{sid}/{slug}/")
-            site_routes[f"/{slug}/"] = {
-                "source": p,
-                "lastmod": date,
+            cards.append({"slug": art["slug"], "title": art["title"], "kw": art["kw"],
+                          "date": art["date"], "desc": _excerpt(art["body"], 150)})
+            built.append(f"{sid}/{art['slug']}/")
+            site_routes[f"/{art['slug']}/"] = {
+                "source": art["path"],
+                "lastmod": art["date"],
             }
 
-        # 4. 首页插入文章列表区（FAQ 区前）
+        # 4. 首页插入文章列表区（FAQ 区前）+ 文章归档页 /blog/（旧文章不做孤岛）
         if cards:
-            list_sec = _posts_section(cards, sid, lang)
+            list_sec = _posts_section(cards, sid, lang, total=len(cards))
             anchor = _faq_anchor(tpl)
             if anchor:
                 new_idx = tpl.replace(anchor, list_sec + anchor, 1)
@@ -442,6 +461,20 @@ def main():
                 log.append(f"  ✓ {sid}: {len(cards)} 篇文章页 + 首页文章区")
             else:
                 failures.append(f"{sid}: FAQ anchor missing; homepage article list not inserted")
+            blog_cards = [
+                {"slug": c["slug"], "title": c["title"], "date": c["date"], "desc": c["desc"]}
+                for c in sorted(cards, key=lambda c: str(c["date"]), reverse=True)
+            ]
+            blog_html = _blog_index_page(head, foot, head_assets, blog_cards, sid, lang, domain)
+            out_blog = os.path.join(dst, "blog", "index.html")
+            os.makedirs(os.path.dirname(out_blog), exist_ok=True)
+            open(out_blog, "w", encoding="utf-8").write(blog_html)
+            built.append(f"{sid}/blog/")
+            site_routes["/blog/"] = {
+                "source": os.path.join(dst, "blog", "index.html"),
+                "lastmod": max(str(c["date"]) for c in blog_cards),
+            }
+            log.append(f"  ✓ {sid}: 文章归档页 /blog/（{len(blog_cards)} 篇）")
         else:
             log.append(f"  · {sid}: 本轮无过审文章，首页保持")
 
@@ -453,14 +486,31 @@ def main():
         catalog_path = os.path.join(BASE, "content", "catalog.yaml")
         catalog_mod = dt.date.fromtimestamp(os.path.getmtime(catalog_path)).isoformat()
 
-        # 4.5b 产品内页：/products/<sku>/（复用文章页头脚 + 规格表 + Product JSON-LD）
+        # 4.5b 产品内页：/products/<sku>/（复用文章页头脚 + 规格表 + Product JSON-LD + 相关产品/文章内链）
+        product_names = {prod["sku"]: ploc.get("name", prod["sku"]) for prod, ploc in site_products}
+        product_tags = {prod["sku"]: ploc.get("tag", "") for prod, ploc in site_products}
+        recent_cards = [
+            {"slug": c["slug"], "title": c["title"], "date": c["date"]}
+            for c in sorted(cards, key=lambda c: str(c["date"]), reverse=True)
+        ]
         for p in vis_products:
             loc = p.get("i18n", {}).get(lang)
             if not loc:
                 continue
+            others = [
+                {"sku": other["sku"], "name": product_names.get(other["sku"], other["sku"]),
+                 "tag": product_tags.get(other["sku"], "")}
+                for other, _oloc in site_products
+                if other["sku"] != p["sku"]
+            ][:3]
             out = os.path.join(dst, "products", p["sku"], "index.html")
             os.makedirs(os.path.dirname(out), exist_ok=True)
-            open(out, "w", encoding="utf-8").write(_product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile))
+            open(out, "w", encoding="utf-8").write(
+                _product_page(
+                    head, foot, head_assets, p, loc, sid, lang, domain, profile,
+                    related_products=others, related_articles=recent_cards[:2],
+                )
+            )
             built.append(f"{sid}/products/{p['sku']}/")
             site_routes[f"/products/{p['sku']}/"] = {
                 "source": catalog_path,
@@ -574,15 +624,25 @@ def main():
             rewritten = _rewrite_site_base(dst, site["domain"], base_path)
             log.append(f"  ✓ {sid}: 语言子目录 {base_path} 链接前缀已改写 {rewritten} 页")
 
-        # 4.11 信任闸门（trust_mode）：demo 只记录；preview 不完整自动全站 noindex；
+        # 4.11 信任闸门（trust_mode）：demo 只记录；preview 未完成时——
+        #   · 发现占位/虚假联系信息 → 全站 noindex（宁可暂不收录，也不让假资料被 Google 收录）；
+        #   · 仅台账缺项（无占位）→ 只把未核验的 4 个信任页 noindex，首页/产品/文章/工具照常收录，
+        #     补齐并确认后信任页自动恢复收录（不再因为缺证书扫描件而整站零收录）。
         # live 不完整直接构建失败，禁止带着占位内容/空台账上线。
         trust_eval = evaluate_site_trust(site, BASE, dst)
         if trust_eval["mode"] == "preview" and not trust_eval["complete"]:
-            blocked = _apply_noindex(dst)
-            log.append(
-                f"  ! {sid}: 信任台账未完成，已对 {blocked} 页注入 noindex"
-                "（preview 模式：可部署但不收录，补齐台账后自动解除）"
-            )
+            if trust_eval["placeholders"]:
+                blocked = _apply_noindex(dst)
+                log.append(
+                    f"  ! {sid}: 发现占位/示例联系信息 {trust_eval['placeholder_count']} 处，已对 {blocked} 页注入 noindex"
+                    "（替换为真实资料后自动解除）"
+                )
+            else:
+                blocked = _apply_noindex(dst, only=TRUST_ROUTES)
+                log.append(
+                    f"  ! {sid}: 信任台账未完成，仅 {blocked} 个信任页 noindex（首页/产品页/文章正常收录；"
+                    "补齐台账并确认后信任页自动解除）"
+                )
         elif trust_eval["mode"] == "live" and not trust_eval["complete"]:
             detail = []
             if trust_eval["missing"]:
@@ -856,6 +916,55 @@ def _template_head_assets(head_html):
     styles = re.findall(r"<style\b[^>]*>.*?</style>", head_html, re.I | re.S)
     return "\n".join(links + styles)
 
+
+def _fix_inner_nav_anchors(fragment):
+    """内页复用的页头里，首页锚点链接（#products/#contact/#top）在内页不存在、点了没反应：
+    统一改为回首页锚点：href="#products" → href="/#products"，href="#top" → href="/"。"""
+    def repl(match):
+        value = match.group(1)
+        if not value.startswith("#"):
+            return match.group(0)
+        return 'href="/"' if value.lower() == "#top" else f'href="/{value}"'
+
+    return re.sub(r'href="([^"]*)"', repl, fragment)
+
+
+def _label(lang, key, default):
+    return lang_ui(lang).get(key) or default
+
+
+def _site_products(sid, lang):
+    """该站在售产品（与 _render_catalog 同规则）：[(product, i18n_locale)]，供内链/相关产品复用。"""
+    path = os.path.join(BASE, "content", "catalog.yaml")
+    if not os.path.exists(path):
+        return []
+    catalog = load_yaml(path)
+    out = []
+    for product in catalog.get("products", []):
+        sites = product.get("sites", ["*"])
+        if "*" not in sites and sid not in sites:
+            continue
+        if product.get("status", "active") != "active":
+            continue
+        loc = (product.get("i18n") or {}).get(lang)
+        if loc:
+            out.append((product, loc))
+    return out
+
+
+def _crumbs(parts, lang):
+    """可见面包屑（Google 结果里会展示路径，用户也能看出层级）。parts: [(label, href|None)]"""
+    label = _label(lang, "breadcrumb_label", "Breadcrumb")
+    items = []
+    for idx, (text_value, href) in enumerate(parts):
+        if idx:
+            items.append('<span class="crumb-sep" aria-hidden="true">›</span>')
+        if href:
+            items.append(f'<a href="{href}">{_esc(text_value)}</a>')
+        else:
+            items.append(f'<span aria-current="page">{_esc(text_value)}</span>')
+    return f'<nav class="crumbs" aria-label="{_esc(label)}">' + "".join(items) + "</nav>"
+
 # ---------- helpers ----------
 
 def _inject_founder_video(html, sid, lang):
@@ -1100,8 +1209,8 @@ def _split_md(text):
     return fm, m.group(2)
 
 
-def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=None):
-    """产品内页：复用站点母版头脚 + 规格表 + Product JSON-LD（富摘要资格）+ 询盘 CTA。"""
+def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=None, related_products=None, related_articles=None):
+    """产品内页：复用站点母版头脚 + 规格表 + Product JSON-LD（富摘要资格）+ 相关产品/文章内链 + 询盘 CTA。"""
     sku = p["sku"]
     name = loc.get("name", sku)
     url = f"https://{domain}/products/{sku}/"
@@ -1109,11 +1218,11 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
     bullets = loc.get("bullets", [])
     copy = lang_ui(lang)
     lan_anchors = anchors(lang)
-    is_vi = lang.lower().startswith("vi")
     page_dir = dir_attr(lang)
 
     # 规格表：有冒号（: 或 ：）拆成 key/value 两列；没有冒号的整行跨两列，避免出现孤零零的 "·" 列
     spec_rows = []
+    spec_props = []
     for b in bullets:
         text_b = str(b or "")
         if ":" in text_b or "：" in text_b:
@@ -1121,6 +1230,7 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
             key_part, val_part = text_b.split(sep, 1)
             if key_part.strip() and val_part.strip():
                 spec_rows.append(f"<tr><td>{_esc(key_part.strip())}</td><td>{_esc(val_part.strip())}</td></tr>")
+                spec_props.append({"@type": "PropertyValue", "name": key_part.strip(), "value": val_part.strip()})
                 continue
         spec_rows.append(f'<tr><td colspan="2">{_esc(text_b)}</td></tr>')
     spec_rows = "".join(spec_rows)
@@ -1139,56 +1249,87 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
         "@context": "https://schema.org", "@type": "Product",
         "name": name, "image": img, "sku": sku, "description": desc,
         "url": url, "mainEntityOfPage": url,
+        "inLanguage": lang.replace("_", "-"),
         "brand": {"@type": "Brand", "name": brand_name},
         "manufacturer": {"@type": "Organization", "name": maker_name},
     }
+    if loc.get("tag"):
+        jsonld["category"] = loc["tag"]
+    if spec_props:
+        jsonld["additionalProperty"] = spec_props[:8]
 
-    if not is_vi:
-        hero_css = """<style>
-  .pp-hero{background:linear-gradient(100deg,rgba(10,42,74,.97),rgba(13,58,99,.9) 55%,rgba(26,143,201,.6));color:#fff;padding:50px 0 40px}
+    home_txt = copy.get("home_label", "Home")
+    products_txt = _label(lang, "nav_products", "Products")
+    crumbs = _crumbs([(home_txt, "/"), (products_txt, back_href), (name, None)], lang)
+
+    rel_products_html = ""
+    if related_products:
+        rel_title = _label(lang, "other_products", "Other products")
+        links = "".join(
+            f'<a href="/products/{_esc(other["sku"])}/"><b>{_esc(other["name"])}</b>'
+            + (f'<span>{_esc(other.get("tag", ""))}</span>' if other.get("tag") else "")
+            + "</a>"
+            for other in related_products
+        )
+        rel_products_html = (
+            f'  <section class="pp-rel" aria-label="{_esc(rel_title)}">\n'
+            f'    <h2>{_esc(rel_title)}</h2>\n'
+            f'    <div class="pp-rel-grid">{links}</div>\n'
+            "  </section>"
+        )
+    rel_articles_html = ""
+    if related_articles:
+        rel_title = _label(lang, "related_articles", "Related articles")
+        links = "".join(
+            f'<li><a href="/{_esc(a["slug"])}/"><b>{_esc(a["title"])}</b><span>{_esc(a["date"])}</span></a></li>'
+            for a in related_articles
+        )
+        rel_articles_html = (
+            f'  <section class="pp-rel" aria-label="{_esc(rel_title)}">\n'
+            f'    <h2>{_esc(rel_title)}</h2>\n'
+            f'    <ul class="pp-rel-list">{links}</ul>\n'
+            "  </section>"
+        )
+
+    hero_css = """<style>
+  .pp-hero{background:linear-gradient(100deg,var(--brand-ink,#0a2a4a),var(--brand,#0d3a63));color:#fff;padding:clamp(34px,4.4vw,52px) 0 clamp(28px,3.6vw,40px)}
   .pp-hero .wrap{max-width:860px;margin:0 auto;padding:0 24px}
-  .pp-hero h1{font-size:29px;line-height:1.3;max-width:740px}
+  .pp-hero h1{font-size:clamp(1.65rem,3.2vw,2rem);line-height:1.25;max-width:740px;color:#fff;font-weight:var(--hweight,700);letter-spacing:-.015em;text-wrap:balance}
   .pp-hero .tag{display:inline-block;margin-bottom:12px;font-size:12.5px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 12px;opacity:.9}
-  .pp-body{max-width:860px;margin:0 auto;padding:44px 24px 60px;display:grid;grid-template-columns:1fr 1fr;gap:30px}
+  .pp-body{max-width:860px;margin:0 auto;padding:clamp(28px,3.6vw,44px) 24px clamp(40px,5vw,60px);display:grid;grid-template-columns:1fr 1fr;gap:30px}
   @media(max-width:820px){.pp-body{grid-template-columns:1fr}}
-  .pp-img{background:#f4f6f8;border:1px solid #e2ecf3;border-radius:14px;padding:20px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .pp-img{background:#f4f6f8;border:1px solid var(--line,#e2ecf3);border-radius:14px;padding:20px;display:flex;align-items:center;justify-content:center;overflow:hidden}
   .pp-img img{max-width:100%;max-height:360px;object-fit:contain}
   .pp-img.fit-cover{padding:0;min-height:280px}
   .pp-img.fit-cover img{width:100%;height:100%;max-height:none;min-height:280px;object-fit:cover}
-  .pp-spec h2{font-size:19px;color:#0a2a4a;margin:0 0 12px}
+  .pp-spec h2{font-size:19px;color:var(--ink,#0a2a4a);margin:0 0 12px}
   .pp-spec table{width:100%;border-collapse:collapse;font-size:14px}
-  .pp-spec td{border:1px solid #e2ecf3;padding:9px 12px}
-  .pp-spec td:first-child{background:#eef6fb;color:#0d3a63;font-weight:600;width:42%}
-  .pp-cta{grid-column:1/-1;background:linear-gradient(135deg,#0a2a4a,#0d3a63);border-radius:14px;color:#fff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+  .pp-spec td{border:1px solid var(--line,#e2ecf3);padding:9px 12px}
+  .pp-spec td:first-child{background:var(--brand-soft,#eef6fb);color:var(--ink,#0d3a63);font-weight:600;width:42%}
+  .pp-cta{grid-column:1/-1;background:linear-gradient(135deg,var(--brand-ink,#0a2a4a),var(--brand,#0d3a63));border-radius:14px;color:#fff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
   .pp-cta h3{color:#fff;margin:0;font-size:17px}
-  .pp-cta p{color:#c6ddef;margin:4px 0 0;font-size:14px}
-  .pp-cta a{background:#12b287;color:#fff;text-decoration:none;padding:11px 24px;border-radius:999px;font-weight:600}
-  .pp-back{display:inline-block;margin-bottom:20px;color:#1a8fc9;text-decoration:none;font-weight:600}
+  .pp-cta p{color:rgba(255,255,255,.82);margin:4px 0 0;font-size:14px}
+  .pp-cta a{background:var(--accent,#12b287);color:#fff;text-decoration:none;padding:11px 24px;border-radius:999px;font-weight:600}
+  .pp-back{display:inline-block;margin-bottom:20px;color:var(--brand-ink,#1a8fc9);text-decoration:none;font-weight:600}
+  .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:rgba(255,255,255,.85);margin:0 0 14px;line-height:1.5}
+  .crumbs a{color:#fff;text-decoration:none;font-weight:500;opacity:.92}
+  .crumbs a:hover{text-decoration:underline}
+  .crumbs [aria-current]{opacity:.8}
+  .crumb-sep{opacity:.55}
+  .pp-rel{grid-column:1/-1;border-top:1px solid var(--line,#e2ecf3);padding-top:22px}
+  .pp-rel h2{font-size:18px;margin:0 0 12px;color:var(--ink,#0a2a4a)}
+  .pp-rel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  .pp-rel-grid a{display:block;background:var(--surface,#fff);border:1px solid var(--line,#e2ecf3);border-radius:10px;padding:14px 16px;text-decoration:none}
+  .pp-rel-grid a:hover{border-color:var(--brand,#1a8fc9)}
+  .pp-rel-grid b{display:block;font-size:14.5px;font-weight:600;color:var(--ink,#0a2a4a);line-height:1.45}
+  .pp-rel-grid span{display:block;margin-top:4px;font-size:12px;color:var(--muted,#5b7188)}
+  .pp-rel-list{list-style:none;margin:0;display:grid;gap:8px}
+  .pp-rel-list a{display:flex;justify-content:space-between;gap:14px;align-items:baseline;text-decoration:none;padding:10px 14px;border:1px solid var(--line,#e2ecf3);border-radius:10px;background:var(--surface,#fff)}
+  .pp-rel-list a:hover{border-color:var(--brand,#1a8fc9)}
+  .pp-rel-list b{font-size:14.5px;font-weight:600;color:var(--ink,#0a2a4a);line-height:1.45}
+  .pp-rel-list span{font-size:12px;color:var(--muted,#5b7188);white-space:nowrap}
 </style>"""
-        spec_h = copy.get("product_specs", "Technical specifications")
-    else:
-        hero_css = """<style>
-  .pp-hero{background:linear-gradient(100deg,#0b3a34,#0e4a41 60%,#116355);color:#fff;padding:50px 0 40px}
-  .pp-hero .wrap{max-width:860px;margin:0 auto;padding:0 24px}
-  .pp-hero h1{font-size:29px;line-height:1.3;max-width:740px}
-  .pp-hero .tag{display:inline-block;margin-bottom:12px;font-size:12.5px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 12px;opacity:.9}
-  .pp-body{max-width:860px;margin:0 auto;padding:44px 24px 60px;display:grid;grid-template-columns:1fr 1fr;gap:30px}
-  @media(max-width:820px){.pp-body{grid-template-columns:1fr}}
-  .pp-img{background:#f4f6f8;border:1px solid #e2ecf3;border-radius:14px;padding:20px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-  .pp-img img{max-width:100%;max-height:360px;object-fit:contain}
-  .pp-img.fit-cover{padding:0;min-height:280px}
-  .pp-img.fit-cover img{width:100%;height:100%;max-height:none;min-height:280px;object-fit:cover}
-  .pp-spec h2{font-size:19px;color:#0b3a34;margin:0 0 12px}
-  .pp-spec table{width:100%;border-collapse:collapse;font-size:14px}
-  .pp-spec td{border:1px solid #d8e6e1;padding:9px 12px}
-  .pp-spec td:first-child{background:#e9f5f1;color:#0b3a34;font-weight:600;width:42%}
-  .pp-cta{grid-column:1/-1;background:linear-gradient(135deg,#0b3a34,#116355);border-radius:14px;color:#fff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
-  .pp-cta h3{color:#fff;margin:0;font-size:17px}
-  .pp-cta p{color:#bfe0d6;margin:4px 0 0;font-size:14px}
-  .pp-cta a{background:#e8762c;color:#fff;text-decoration:none;padding:11px 24px;border-radius:999px;font-weight:600}
-  .pp-back{display:inline-block;margin-bottom:20px;color:#e8762c;text-decoration:none;font-weight:600}
-</style>"""
-        spec_h = copy.get("product_specs", "Technical specifications")
+    spec_h = copy.get("product_specs", "Technical specifications")
     back_txt = copy.get("product_back", "← Back to products")
     cta_h = copy.get("product_cta_title", "Request a technical quote")
     cta_p = copy.get("product_cta_text", "")
@@ -1219,6 +1360,7 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
 {head}
 <div class="pp-hero">
   <div class="wrap">
+    {crumbs}
     <span class="tag">{_esc(loc.get('tag',''))}</span>
     <h1>{_esc(name)}</h1>
   </div>
@@ -1234,6 +1376,8 @@ def _product_page(head, foot, head_assets, p, loc, sid, lang, domain, profile=No
     <div><h3>{cta_h}</h3><p>{cta_p}</p></div>
     <a href="{contact_href}">{cta_b}</a>
   </div>
+{rel_products_html}
+{rel_articles_html}
 </div>
 {foot}
 </body>
@@ -1307,40 +1451,84 @@ def _safe_url(raw):
         return "#"
     return _esc(url)
 
-def _article_page(head, foot, head_assets, fm, body, sid, lang, domain, date):
+def _article_page(head, foot, head_assets, fm, body, sid, lang, domain, date, related_articles=None, related_products=None):
     title = fm.get("title", "Artículo")
     kw = fm.get("keyword", "")
     slug = fm["slug"]
     url = f"https://{domain}/{slug}/"
     desc = fm.get("description") or _excerpt(body, 150)
     copy = lang_ui(lang)
-    back_txt = copy.get("article_back", "← Back to home")
+    home_txt = copy.get("home_label", "Home")
+    blog_txt = copy.get("blog_title", "Technical guides")
+    back_txt = _label(lang, "blog_back", "← All articles")
     cta_h = copy.get("article_cta_title", "Need a technical quote?")
     cta_p = copy.get("article_cta_text", "")
     cta_b = copy.get("article_cta_button", "Request a quote →")
     contact_href = f"/#{anchors(lang).get('contact', 'contact')}"
     page_dir = dir_attr(lang)
+    crumbs = _crumbs([(home_txt, "/"), (blog_txt, "/blog/"), (title, None)], lang)
+
+    rel_products_html = ""
+    if related_products:
+        rel_title = _label(lang, "related_products", "Related products")
+        items = "".join(
+            f'<li><a href="/products/{_esc(p["sku"])}/"><b>{_esc(p["name"])}</b>'
+            + (f'<span>{_esc(p.get("tag", ""))}</span>' if p.get("tag") else "")
+            + "</a></li>"
+            for p in related_products
+        )
+        rel_products_html = (
+            f'  <aside class="rel-block" aria-label="{_esc(rel_title)}">\n'
+            f'    <h2>{_esc(rel_title)}</h2>\n'
+            f'    <ul class="rel-list">{items}</ul>\n'
+            "  </aside>"
+        )
+    rel_articles_html = ""
+    if related_articles:
+        rel_title = _label(lang, "related_articles", "Related articles")
+        items = "".join(
+            f'<li><a href="/{_esc(a["slug"])}/"><b>{_esc(a["title"])}</b><span>{_esc(a["date"])}</span></a></li>'
+            for a in related_articles
+        )
+        rel_articles_html = (
+            f'  <aside class="rel-block" aria-label="{_esc(rel_title)}">\n'
+            f'    <h2>{_esc(rel_title)}</h2>\n'
+            f'    <ul class="rel-list">{items}</ul>\n'
+            "  </aside>"
+        )
     article_css = """
 <style>
-  .art-hero{background:linear-gradient(100deg,rgba(10,42,74,.97),rgba(13,58,99,.9) 55%,rgba(26,143,201,.6));color:#fff;padding:58px 0 46px}
+  .art-hero{background:linear-gradient(100deg,var(--brand-ink,#0a2a4a),var(--brand,#0d3a63));color:#fff;padding:clamp(40px,5vw,58px) 0 clamp(32px,4vw,46px)}
   .art-hero .wrap{max-width:860px;margin:0 auto;padding:0 24px}
-  .art-hero .meta{font-size:13px;opacity:.75;margin-bottom:10px}
-  .art-hero h1{font-size:31px;line-height:1.3;max-width:760px}
-  .art-hero .kw{display:inline-block;margin-top:14px;font-size:12.5px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 12px;opacity:.85}
-  article.post{max-width:860px;margin:0 auto;padding:46px 24px 60px}
-  article.post h2{font-size:23px;margin:34px 0 12px;color:#0a2a4a}
-  article.post h3{font-size:18px;margin:26px 0 10px;color:#0d3a63}
-  article.post p{margin:12px 0;font-size:16px;color:#2c4258;line-height:1.85}
-  article.post ul{margin:12px 0 12px 22px;font-size:15.5px;color:#2c4258;line-height:1.8}
-  article.post blockquote{border-left:4px solid #1a8fc9;background:#e6f4fb;padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+  .art-hero .meta{font-size:13px;opacity:.78;margin-bottom:10px}
+  .art-hero h1{font-size:clamp(1.7rem,3.4vw,2.05rem);line-height:1.25;max-width:760px;color:#fff;font-weight:var(--hweight,700);letter-spacing:-.015em;text-wrap:balance}
+  .art-hero .kw{display:inline-block;margin-top:14px;font-size:12.5px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:4px 12px;opacity:.88}
+  article.post{max-width:860px;margin:0 auto;padding:clamp(26px,4vw,46px) 24px clamp(40px,5vw,60px)}
+  article.post h2{font-size:23px;margin:34px 0 12px;color:var(--ink,#0a2a4a)}
+  article.post h3{font-size:18px;margin:26px 0 10px;color:var(--ink,#0d3a63)}
+  article.post p{margin:12px 0;font-size:16px;color:var(--ink-2,#2c4258);line-height:1.85}
+  article.post ul{margin:12px 0 12px 22px;font-size:15.5px;color:var(--ink-2,#2c4258);line-height:1.8}
+  article.post a{color:var(--brand-ink,#1a8fc9)}
+  article.post blockquote{border-left:4px solid var(--brand,#1a8fc9);background:var(--brand-soft,#e6f4fb);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
   article.post blockquote p{margin:0;font-size:15px}
   article.post table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14.5px}
-  article.post td{border:1px solid #e2ecf3;padding:9px 12px}
-  article.post .back{display:inline-block;margin-bottom:22px;color:#1a8fc9;text-decoration:none;font-weight:600}
-  .cta-inline{background:linear-gradient(135deg,#0a2a4a,#0d3a63);border-radius:14px;color:#fff;padding:26px 28px;margin:34px 0}
+  article.post td{border:1px solid var(--line,#e2ecf3);padding:9px 12px}
+  .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted,#5b7188);margin:0 0 18px;line-height:1.5}
+  .crumbs a{color:var(--brand-ink,#1a8fc9);text-decoration:none;font-weight:500}
+  .crumbs a:hover{text-decoration:underline}
+  .crumb-sep{opacity:.5}
+  article.post .back{display:inline-block;margin-bottom:22px;color:var(--brand-ink,#1a8fc9);text-decoration:none;font-weight:600}
+  .cta-inline{background:linear-gradient(135deg,var(--brand-ink,#0a2a4a),var(--brand,#0d3a63));border-radius:14px;color:#fff;padding:26px 28px;margin:34px 0}
   .cta-inline h3{color:#fff;margin:0 0 8px}
-  .cta-inline p{color:#c6ddef;margin:0 0 14px;font-size:14.5px}
-  .cta-inline a{background:#12b287;color:#fff;text-decoration:none;padding:11px 24px;border-radius:999px;font-weight:600;display:inline-block}
+  .cta-inline p{color:rgba(255,255,255,.82);margin:0 0 14px;font-size:14.5px}
+  .cta-inline a{background:var(--accent,#12b287);color:#fff;text-decoration:none;padding:11px 24px;border-radius:999px;font-weight:600;display:inline-block}
+  .rel-block{margin:30px 0 0;border-top:1px solid var(--line,#e2ecf3);padding-top:22px}
+  .rel-block h2{font-size:18px;margin:0 0 12px;color:var(--ink,#0a2a4a)}
+  .rel-list{list-style:none;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+  .rel-list li a{display:block;background:var(--surface,#fff);border:1px solid var(--line,#e2ecf3);border-radius:10px;padding:12px 14px;text-decoration:none}
+  .rel-list li a:hover{border-color:var(--brand,#1a8fc9)}
+  .rel-list li b{display:block;font-size:14.5px;font-weight:600;color:var(--ink,#0a2a4a);line-height:1.45}
+  .rel-list li span{display:block;margin-top:4px;font-size:12px;color:var(--muted,#5b7188)}
 </style>
 """
     html = f"""<!DOCTYPE html>
@@ -1367,18 +1555,140 @@ def _article_page(head, foot, head_assets, fm, body, sid, lang, domain, date):
   </div>
 </div>
 <article class="post">
-  <a class="back" href="/">{back_txt}</a>
+  {crumbs}
+  <a class="back" href="/blog/">{back_txt}</a>
 {_md2html(body)}
   <div class="cta-inline">
     <h3>{cta_h}</h3>
     <p>{cta_p}</p>
     <a href="{contact_href}">{cta_b}</a>
   </div>
+{rel_products_html}
+{rel_articles_html}
 </article>
 {foot}
 </body>
 </html>"""
     return html
+
+
+def _blog_index_page(head, foot, head_assets, cards, sid, lang, domain):
+    """文章归档页 /blog/：列出全部已发布文章（首页只展示最新 6 篇，旧文章不能变成孤岛）。"""
+    copy = lang_ui(lang)
+    brand = _brand_name()
+    home_txt = copy.get("home_label", "Home")
+    blog_txt = copy.get("blog_title", "Technical guides")
+    blog_text = copy.get("blog_text", "")
+    readmore = copy.get("readmore", "Read more →")
+    page_dir = dir_attr(lang)
+    blog_url = f"https://{domain}/blog/"
+    desc = blog_text or f"{blog_txt} — {brand}"
+    if len(desc) < 70:
+        desc = f"{desc} — {brand}, {sid}."
+    desc = _within_chars(desc, 155)
+    crumbs = _crumbs([(home_txt, "/"), (blog_txt, None)], lang)
+    share_img = _default_share_image(sid, domain)
+    image_meta = ""
+    if share_img:
+        image_meta = (
+            f'<meta property="og:image" content="{share_img}">\n'
+            f'<meta name="twitter:image" content="{share_img}">\n'
+        )
+    crumb_ld = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": home_txt, "item": f"https://{domain}/"},
+            {"@type": "ListItem", "position": 2, "name": blog_txt, "item": blog_url},
+        ],
+    }
+    collection_ld = {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "name": blog_txt,
+        "description": desc,
+        "url": blog_url,
+        "inLanguage": lang.replace("_", "-"),
+        "isPartOf": {"@type": "WebSite", "name": brand, "url": f"https://{domain}/"},
+        "mainEntity": {
+            "@type": "ItemList",
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": idx,
+                    "url": f"https://{domain}/{c['slug']}/",
+                    "name": c["title"],
+                }
+                for idx, c in enumerate(cards, 1)
+            ],
+        },
+    }
+    items = "".join(
+        f'''      <a class="pc" href="/{_esc(c['slug'])}/">
+        <span class="pc-date">{_esc(c['date'])}</span>
+        <b>{_esc(c['title'])}</b>
+        <span class="pc-desc">{_esc(c['desc'])}</span>
+        <span class="pc-more">{_esc(readmore)}</span>
+      </a>\n'''
+        for c in cards
+    )
+    css = """
+<style>
+  .art-hero{background:linear-gradient(100deg,var(--brand-ink,#0a2a4a),var(--brand,#0d3a63));color:#fff;padding:clamp(34px,4.6vw,54px) 0 clamp(28px,3.6vw,42px)}
+  .art-hero .wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+  .art-hero h1{font-size:clamp(1.8rem,3.6vw,2.35rem);line-height:1.18;margin:10px 0 8px;color:#fff;font-weight:var(--hweight,700);letter-spacing:-.02em}
+  .art-hero .lede{color:rgba(255,255,255,.84);font-size:15.5px;margin:0;max-width:680px;line-height:1.65}
+  .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted,#5b7188);margin:0 0 18px;line-height:1.5}
+  .art-hero .crumbs{margin:0;color:rgba(255,255,255,.85)}
+  .crumbs a{color:var(--brand-ink,#1a8fc9);text-decoration:none;font-weight:500}
+  .art-hero .crumbs a{color:#fff}
+  .crumb-sep{opacity:.55}
+  .blog-page{max-width:1160px;margin:0 auto;padding:clamp(30px,4vw,52px) 24px clamp(46px,6vw,72px)}
+  .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+  .pc{display:flex;flex-direction:column;gap:8px;background:var(--surface,#fff);border:1px solid var(--line,#e2ecf3);border-radius:var(--radius,14px);padding:22px;text-decoration:none;box-shadow:var(--shadow-1,0 4px 18px rgba(10,42,74,.08));transition:transform .2s ease,border-color .2s ease}
+  .pc:hover{transform:translateY(-3px);border-color:var(--brand,#1a8fc9)}
+  .pc-date{font-size:12px;color:var(--muted,#5b7188);letter-spacing:.08em}
+  .pc b{font-size:16.5px;color:var(--ink,#0a2a4a);line-height:1.45;font-weight:600}
+  .pc-desc{font-size:13.5px;color:var(--muted,#5b7188);line-height:1.6}
+  .pc-more{margin-top:auto;padding-top:6px;font-size:13.5px;color:var(--brand-ink,#1a8fc9);font-weight:600}
+</style>
+"""
+    return f"""<!DOCTYPE html>
+<html lang="{lang}"{page_dir}>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{_esc(_title_tag(blog_txt))}</title>
+<meta name="description" content="{_esc(desc)}">
+<meta property="og:title" content="{_esc(blog_txt)}">
+<meta property="og:description" content="{_esc(desc)}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{blog_url}">
+{image_meta}<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{_esc(blog_txt)}">
+<meta name="twitter:description" content="{_esc(desc)}">
+<link rel="canonical" href="{blog_url}">
+<script type="application/ld+json">{json.dumps(collection_ld, ensure_ascii=False)}</script>
+<script type="application/ld+json">{json.dumps(crumb_ld, ensure_ascii=False)}</script>
+{head_assets}
+{css}
+</head>
+<body>
+{head}
+<div class="art-hero">
+  <div class="wrap">
+    {crumbs}
+    <h1>{_esc(blog_txt)}</h1>
+    {f'<p class="lede">{_esc(blog_text)}</p>' if blog_text else ''}
+  </div>
+</div>
+<main class="blog-page">
+  <div class="pc-grid">
+{items}  </div>
+</main>
+{foot}
+</body>
+</html>"""
 
 
 def _default_share_image(sid, domain):
@@ -2247,14 +2557,27 @@ def _trust_pages(head, foot, head_assets, site, view, notice, domain):
     }
 
 
-def _apply_noindex(dst):
-    """Inject a robots noindex meta into every HTML page that does not have one."""
+def _apply_noindex(dst, only=None):
+    """Inject a robots noindex meta into HTML pages that do not have one.
+
+    only=None  → every page (placeholder/fake contact protection);
+    only={"/about/", ...} → only those route pages (unverified trust pages,
+    while the rest of the site stays indexable).
+    """
+    targets = None
+    if only:
+        targets = {
+            os.path.normpath(os.path.join(dst, str(route).strip("/"), "index.html"))
+            for route in only
+        }
     count = 0
     for root, _dirs, files in os.walk(dst):
         for name in files:
             if not name.lower().endswith(".html") or name.lower().startswith("google"):
                 continue
-            path = os.path.join(root, name)
+            path = os.path.normpath(os.path.join(root, name))
+            if targets is not None and path not in targets:
+                continue
             with open(path, encoding="utf-8") as fh:
                 html_text = fh.read()
             if re.search(r'<meta\s+name=["\']robots["\']', html_text, re.I):
@@ -2310,49 +2633,45 @@ def _status_page(head, foot, head_assets, sid, lang, code):
 </body>
 </html>"""
 
-def _posts_section(cards, sid, lang):
-    """首页文章列表区块（模板A/B 各自配色，插在 FAQ 锚点前）"""
+def _posts_section(cards, sid, lang, total=None):
+    """首页文章列表区块：展示最新 6 篇 + 全部文章入口 /blog/（避免旧文章成为孤岛）。"""
     copy = lang_ui(lang)
     is_vi = lang.lower().startswith("vi")
     kicker = copy.get("blog_kicker", "BLOG")
     h2 = copy.get("blog_title", "Technical guides")
     p = copy.get("blog_text", "")
     readmore = copy.get("readmore", "Read more →")
+    view_all = _label(lang, "blog_view_all", "View all articles →")
+    count = len(cards) if total is None else total
 
     items = []
     for c in cards[:6]:
-        items.append(f'''      <a class="pc rv" href="{c['slug']}/">
-        <span class="pc-date">{c['date']}</span>
+        items.append(f'''      <a class="pc rv" href="/{_esc(c['slug'])}/">
+        <span class="pc-date">{_esc(c['date'])}</span>
         <b>{_esc(c['title'])}</b>
         <span class="pc-desc">{_esc(c['desc'])}</span>
-        <span class="pc-more">{readmore}</span>
+        <span class="pc-more">{_esc(readmore)}</span>
       </a>''')
 
-    css_a = """
+    accent = "var(--accent,#e8762c)" if is_vi else "var(--brand-ink,#1a8fc9)"
+    css = f"""
 <style>
-  .posts-sec{padding:64px 0}
-  .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
-  .pc{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid #e2ecf3;border-radius:14px;padding:22px;text-decoration:none;box-shadow:0 4px 18px rgba(10,42,74,.08);transition:transform .25s ease}
-  .pc:hover{transform:translateY(-4px)}
-  .pc-date{font-size:12px;color:#5b7188;letter-spacing:1px}
-  .pc b{font-size:16.5px;color:#0a2a4a;line-height:1.45}
-  .pc-desc{font-size:13.5px;color:#5b7188;line-height:1.6}
-  .pc-more{margin-top:auto;font-size:13.5px;color:#1a8fc9;font-weight:600}
+  .posts-sec{{padding:64px 0}}
+  .pc-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}}
+  .pc{{display:flex;flex-direction:column;gap:8px;background:var(--surface,#fff);border:1px solid var(--line,#e2ecf3);border-radius:var(--radius,14px);padding:22px;text-decoration:none;box-shadow:var(--shadow-1,0 4px 18px rgba(10,42,74,.08));transition:transform .25s ease,border-color .2s ease}}
+  .pc:hover{{transform:translateY(-4px);border-color:var(--brand,#1a8fc9)}}
+  .pc-date{{font-size:12px;color:var(--muted,#5b7188);letter-spacing:.08em}}
+  .pc b{{font-size:16.5px;color:var(--ink,#0a2a4a);line-height:1.45;font-weight:600}}
+  .pc-desc{{font-size:13.5px;color:var(--muted,#5b7188);line-height:1.6}}
+  .pc-more{{margin-top:auto;font-size:13.5px;color:{accent};font-weight:600}}
+  .pc-all{{margin-top:22px;font-size:14.5px}}
+  .pc-all a{{color:{accent};font-weight:650;text-decoration:none}}
+  .pc-all a:hover{{text-decoration:underline;text-underline-offset:3px}}
 </style>
 """
-    css_b = """
-<style>
-  .posts-sec{padding:64px 0;background:#f5f9f7}
-  .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
-  .pc{display:flex;flex-direction:column;gap:8px;background:#fff;border-left:4px solid #e8762c;border-radius:0 12px 12px 0;padding:22px;text-decoration:none;transition:transform .25s ease}
-  .pc:hover{transform:translateY(-4px)}
-  .pc-date{font-size:12px;color:#5b7188;letter-spacing:1px}
-  .pc b{font-size:16.5px;color:#0b3a34;line-height:1.45}
-  .pc-desc{font-size:13.5px;color:#4a6a63;line-height:1.6}
-  .pc-more{margin-top:auto;font-size:13.5px;color:#e8762c;font-weight:600}
-</style>
-"""
-    css = css_b if is_vi else css_a
+    view_all_html = (
+        f'    <p class="pc-all rv"><a href="/blog/">{_esc(view_all)}</a></p>\n' if count > 0 else ""
+    )
     sec = f"""
 {css}
 <section class="posts-sec" id="blog">
@@ -2365,7 +2684,7 @@ def _posts_section(cards, sid, lang):
     <div class="pc-grid">
 {chr(10).join(items)}
     </div>
-  </div>
+{view_all_html}  </div>
 </section>
 """
     return sec

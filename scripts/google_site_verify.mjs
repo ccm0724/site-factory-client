@@ -150,7 +150,9 @@ export async function verifyGoogleSite({
 
   let access;
   try {
-    access = await getGoogleAccessToken(creds, { fetchImpl });
+    // 同时需要站点归属验证（siteverification）与 Search Console 读写（webmasters，用于登记站点 + 提交 sitemap）
+    const scope = "https://www.googleapis.com/auth/siteverification https://www.googleapis.com/auth/webmasters";
+    access = await getGoogleAccessToken(creds, { fetchImpl, scope });
   } catch (error) {
     return { ok: false, verified: false, site_url: siteUrl, error: String(error?.message || error) };
   }
@@ -162,8 +164,8 @@ export async function verifyGoogleSite({
     const list = await readJson(listRes);
     const items = Array.isArray(list.items) ? list.items : [];
     if (listRes.ok && items.some((item) => normalizeSiteUrl(item?.site?.identifier) === siteUrl)) {
-      await ensureGscSite(fetchImpl, access, siteUrl, log);
-      return { ok: true, verified: true, already: true, site_url: siteUrl };
+      const sitemapSubmitted = await ensureGscSite(fetchImpl, access, siteUrl, log);
+      return { ok: true, verified: true, already: true, site_url: siteUrl, sitemap_submitted: sitemapSubmitted };
     }
   } catch {
     // 列表失败不阻塞，继续尝试验证
@@ -183,8 +185,8 @@ export async function verifyGoogleSite({
     });
     const data = await readJson(insertRes);
     if (insertRes.ok) {
-      await ensureGscSite(fetchImpl, access, siteUrl, log);
-      return { ok: true, verified: true, already: false, site_url: siteUrl, attempts: i };
+      const sitemapSubmitted = await ensureGscSite(fetchImpl, access, siteUrl, log);
+      return { ok: true, verified: true, already: false, site_url: siteUrl, attempts: i, sitemap_submitted: sitemapSubmitted };
     }
     const message = String(data?.error?.message || data?.error || `HTTP ${insertRes.status}`);
     lastError = message;
@@ -212,6 +214,26 @@ async function ensureGscSite(fetchImpl, access, siteUrl, log) {
   } catch (error) {
     log(`[google_verify] Search Console 登记站点失败：${error?.message || error}（不影响验证结果）`);
   }
+  // 登记后主动提交 sitemap：只登记不提交，Google 发现新站会慢很多天
+  return submitGscSitemap(fetchImpl, access, siteUrl, log);
+}
+
+async function submitGscSitemap(fetchImpl, access, siteUrl, log) {
+  const sitemapUrl = `${siteUrl}sitemap.xml`;
+  try {
+    const res = await fetchImpl(
+      `${GSC_API}/sites/${encodeURIComponent(siteUrl)}/sitemaps/${encodeURIComponent(sitemapUrl)}`,
+      { method: "PUT", headers: { Authorization: `Bearer ${access}` } },
+    );
+    if (res.ok || res.status === 409) {
+      log(`[google_verify] Search Console 已提交 sitemap ${sitemapUrl}`);
+      return true;
+    }
+    log(`[google_verify] Search Console 提交 sitemap 返回 HTTP ${res.status}（不影响验证结果）`);
+  } catch (error) {
+    log(`[google_verify] Search Console 提交 sitemap 失败：${error?.message || error}（不影响验证结果）`);
+  }
+  return false;
 }
 
 function parseArgs(argv) {

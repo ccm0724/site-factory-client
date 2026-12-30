@@ -74,6 +74,10 @@ jobs:
           npx --yes wrangler pages deploy "dist/${SITE_ID}" --project-name="${PAGES_PROJECT}" --branch=main --commit-dirty=true
           python pipelines/06_publish.py --mark-published --site="${SITE_ID}" --deployment-id=cloudflare-pages
 
+      - name: 提交收录索引（IndexNow，可选）
+        if: env.INDEXNOW_KEY != ''
+        run: python pipelines/07_indexnow.py --live || echo "IndexNow 提交未成功（不影响上线；每日发布会补提交）"
+
       - name: 自动完成 Google 站点验证（Search Console 收录）
         if: env.GOOGLE_CREDENTIALS_JSON != '' || env.GSC_SERVICE_ACCOUNT_JSON != ''
         run: node scripts/google_site_verify.mjs --attempts 4 --delay-ms 5000 || echo "Google 站点验证暂未通过（页面可能还没生效），每日发布会自动重试"

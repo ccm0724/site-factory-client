@@ -657,6 +657,15 @@ export async function writeArticle({
   const poolFile = path.join(root, "content", "topics", "pool.yaml");
   const topics = (await readYaml(poolFile, [])) || [];
   const existing = await readDraftMetas(root, site);
+  // 文章内链不止能链产品页：信任页（关于/质量/案例/工厂）建立 E-E-A-T，/blog/ 归档与往期文章
+  // 把新稿接入站内链接网络（避免旧文章成为只靠 sitemap 的孤岛）。
+  for (const route of ["/blog/", "/about/", "/quality/", "/cases/", "/factory/"]) {
+    if (!links.includes(route)) links.push(route);
+  }
+  for (const item of [...existing].sort((a, b) => String(b.slug).localeCompare(String(a.slug))).slice(0, 8)) {
+    const route = `/${item.slug}/`;
+    if (item.slug && !links.includes(route)) links.push(route);
+  }
 
   const resolved = await resolveTopic({
     root, site, lang, config, topics, args: { topic, slug, title, keyword, intent, cluster, "topic-id": topicId }, factsDoc, existing,

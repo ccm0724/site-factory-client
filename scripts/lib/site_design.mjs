@@ -319,6 +319,10 @@ export function renderSiteCss({ primary = "#127bbf", accent = "#12b287", theme =
   nav.menu a:hover{color:var(--brand)}
   nav.menu a.nav-cta{background:var(--accent);color:#fff !important;padding:10px 20px;border-radius:8px;font-weight:650;font-size:14px}
   nav.menu a.nav-cta:hover{background:var(--accent-ink)}
+  .lang-switch{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .lang-switch a{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-decoration:none;color:var(--ink-2);border:1px solid var(--line);border-radius:999px;padding:4px 9px;line-height:1.2}
+  .lang-switch a:hover{border-color:var(--brand);color:var(--brand)}
+  .lang-switch a[aria-current="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
 
   /* Buttons */
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;padding:14px 26px;border-radius:8px;font-weight:650;font-size:15px;line-height:1;border:1px solid transparent;transition:background .18s ease,border-color .18s ease,transform .18s ease}

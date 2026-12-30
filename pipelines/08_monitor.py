@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 import datetime as dt
 import json
 import os
+import re
 import socket
 import ssl
 import sys
@@ -172,7 +173,13 @@ def check_sitemap(dist, site):
         return {"ok": False, "error": f"XML parse: {exc}"}
     namespace = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
     urls = [node.text or "" for node in root.findall(f"{namespace}url/{namespace}loc")]
-    valid = urls and all(url.startswith(f"https://{site['domain']}/") for url in urls)
+    if not urls:
+        # 占位联系方式保护会全站 noindex，sitemap 因此故意为空——只要首页确实 noindex 就算一致
+        home = dist / "index.html"
+        head = home.read_text(encoding="utf-8", errors="replace").split("</head>", 1)[0] if home.is_file() else ""
+        protected = bool(re.search(r"<meta[^>]+robots[^>]+noindex", head, re.I))
+        return {"ok": protected, "urls": 0, "error": "" if protected else "empty sitemap"}
+    valid = all(url.startswith(f"https://{site['domain']}/") for url in urls)
     return {"ok": valid, "urls": len(urls)}
 
 
